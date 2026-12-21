@@ -33,7 +33,15 @@
 
     @unless ($emailIsVerified)
         <div role="status" class="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
-            Votre adresse email n’est pas encore validée : un email vous a été envoyé.
+            @if ($verificationOutcome === \App\Enums\VerificationEmailOutcome::Sent)
+                {{ __('profile.verification_sent') }}
+            @elseif ($verificationOutcome === \App\Enums\VerificationEmailOutcome::Throttled)
+                {{ trans_choice('profile.verification_throttled', $verificationRetryMinutes ?? 1) }}
+            @elseif ($verificationOutcome === \App\Enums\VerificationEmailOutcome::Failed)
+                {{ __('profile.verification_failed') }}
+            @else
+                {{ __('profile.verification_pending') }}
+            @endif
             Tant qu’elle ne l’est pas, l’application reste fermée.
             <a href="{{ route('verification.notice') }}" class="font-medium underline">Renvoyer l’email</a>
         </div>

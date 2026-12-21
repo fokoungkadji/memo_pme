@@ -19,6 +19,10 @@ enum ActivityAction: string
     case EmailVerified = 'email.verified';
     case PasswordResetRequested = 'password.reset_requested';
     case PasswordReset = 'password.reset';
+    case ProfileUpdated = 'profile.updated';
+    case EmailChanged = 'email.changed';
+    case PasswordChanged = 'password.changed';
+    case AccountDeleted = 'account.deleted';
     case DocumentUpload = 'document.upload';
     case DocumentDelete = 'document.delete';
     case AiRequest = 'ai.request';

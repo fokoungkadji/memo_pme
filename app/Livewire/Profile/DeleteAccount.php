@@ -2,9 +2,11 @@
 
 namespace App\Livewire\Profile;
 
+use App\Enums\ActivityAction;
 use App\Exceptions\LastAdminException;
 use App\Livewire\Concerns\ConfirmsCurrentPassword;
 use App\Models\User;
+use App\Services\ActivityLogger;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -23,14 +25,20 @@ class DeleteAccount extends Component
      * Supprime le compte de l'utilisateur connecté après confirmation par mot
      * de passe. Les documents, conversations et messages disparaissent par
      * cascade en base ; les fichiers stockés sont supprimés ici.
+     *
+     * La ligne de journal `account.deleted` (sans donnée personnelle) est écrite avant la
+     * suppression, pour garder l'IP : `user_id` passe à null ensuite. Elle est écrite hors de
+     * la transaction, car `ActivityLogger` avale ses erreurs et masquerait un interblocage que
+     * la transaction doit pouvoir rejouer ; elle est retirée si la suppression est refusée.
      */
-    public function delete(): void
+    public function delete(ActivityLogger $activityLogger): void
     {
         try {
             $validated = $this->validate(['password' => ['required', 'string', 'max:255']]);
             $isConfirmed = $this->currentPasswordIsConfirmed('password', $validated['password'], 'account-deletion');
         } catch (ValidationException $exception) {
             $this->reset('password');
+            $this->announceFailedAttempt();
 
             throw $exception;
         }
@@ -38,15 +46,21 @@ class DeleteAccount extends Component
         $this->reset('password');
 
         if (! $isConfirmed) {
+            $this->announceFailedAttempt();
+
             return;
         }
 
         /** @var User $user */
         $user = Auth::user();
 
+        $deletionLog = $activityLogger->record(ActivityAction::AccountDeleted, $user);
+
         try {
             $filePaths = $this->deleteUser($user);
         } catch (LastAdminException $exception) {
+            $deletionLog?->delete();
+            $this->announceFailedAttempt();
             $this->addError('password', $exception->getMessage());
 
             return;
@@ -56,6 +70,16 @@ class DeleteAccount extends Component
         $this->endSession($user);
 
         $this->redirect('/');
+    }
+
+    /**
+     * Efface les messages de succès des autres formulaires du profil (voir DismissesSuccessMessage).
+     * Appelée seulement quand la suppression échoue : après une suppression réussie, l'utilisateur
+     * n'existe plus et la page est redirigée, aucune requête ne doit partir derrière.
+     */
+    private function announceFailedAttempt(): void
+    {
+        $this->dispatch('profile-action-started', source: $this->getId());
     }
 
     public function render(): View
