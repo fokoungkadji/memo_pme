@@ -13,9 +13,8 @@ use App\Livewire\Documents\ShowDocument;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('throttle:60,1')->group(function (): void {
-    Route::get('/', function () {
-        return view('welcome');
-    });
+    // Accueil provisoire (retravaillé à la tâche 14) : invités et connectés.
+    Route::view('/', 'home')->name('home');
 });
 
 Route::middleware(['throttle:60,1', 'guest'])->group(function (): void {

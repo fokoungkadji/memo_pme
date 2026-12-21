@@ -68,7 +68,9 @@ class DeleteAccount extends Component
         $documents->deleteFiles($filePaths);
         $this->endSession($user);
 
-        $this->redirect('/');
+        // Posé après invalidate() : la nouvelle session (invitée) garde le message.
+        session()->flash('status', __('profile.account_deleted'));
+        $this->redirectRoute('home');
     }
 
     /**
