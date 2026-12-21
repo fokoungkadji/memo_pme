@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Auth;
 
+use App\Events\InactiveAccountLoginAttempted;
 use App\Models\User;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Lockout;
@@ -21,7 +22,16 @@ class Login extends Component
 {
     private const MAX_ATTEMPTS = 5;
 
-    private const DECAY_SECONDS = 60;
+    public const DECAY_SECONDS = 60;
+
+    /**
+     * Limite par IP, tous emails confondus : sans elle, un robot qui change d'email
+     * à chaque essai n'atteint jamais la limite email+IP. Même ordre de grandeur
+     * que l'inscription (`Register`).
+     */
+    private const IP_MAX_ATTEMPTS = 20;
+
+    private const IP_DECAY_SECONDS = 600;
 
     public string $email = '';
 
@@ -52,7 +62,7 @@ class Login extends Component
         $user = User::where('email', $this->email)->first();
 
         if (! $this->passwordMatches($user)) {
-            RateLimiter::hit($this->throttleKey(), self::DECAY_SECONDS);
+            $this->hitRateLimiters();
             event(new Failed('web', $user, ['email' => $this->email]));
             $this->addError('email', __('auth.failed'));
             $this->reset('password');
@@ -61,13 +71,16 @@ class Login extends Component
         }
 
         if (! $user->is_active) {
-            RateLimiter::hit($this->throttleKey(), self::DECAY_SECONDS);
+            $this->hitRateLimiters();
+            event(new InactiveAccountLoginAttempted($user));
             $this->addError('email', __('auth.inactive'));
             $this->reset('password');
 
             return;
         }
 
+        // Seul le compteur email+IP est remis à zéro : un compte valide ne doit pas
+        // permettre d'effacer le compteur par IP.
         RateLimiter::clear($this->throttleKey());
 
         Auth::login($user, $this->remember);
@@ -100,7 +113,9 @@ class Login extends Component
 
     private function ensureIsNotRateLimited(): void
     {
-        if (! RateLimiter::tooManyAttempts($this->throttleKey(), self::MAX_ATTEMPTS)) {
+        $blockedKey = $this->blockedThrottleKey();
+
+        if ($blockedKey === null) {
             return;
         }
 
@@ -108,9 +123,36 @@ class Login extends Component
 
         throw ValidationException::withMessages([
             'email' => __('auth.throttle', [
-                'seconds' => RateLimiter::availableIn($this->throttleKey()),
+                'seconds' => RateLimiter::availableIn($blockedKey),
             ]),
         ]);
+    }
+
+    /**
+     * Clé du compteur qui bloque la requête (email+IP, sinon IP seule), ou null.
+     */
+    private function blockedThrottleKey(): ?string
+    {
+        if (RateLimiter::tooManyAttempts($this->throttleKey(), self::MAX_ATTEMPTS)) {
+            return $this->throttleKey();
+        }
+
+        if (RateLimiter::tooManyAttempts($this->ipThrottleKey(), self::IP_MAX_ATTEMPTS)) {
+            return $this->ipThrottleKey();
+        }
+
+        return null;
+    }
+
+    private function hitRateLimiters(): void
+    {
+        RateLimiter::hit($this->throttleKey(), self::DECAY_SECONDS);
+        RateLimiter::hit($this->ipThrottleKey(), self::IP_DECAY_SECONDS);
+    }
+
+    private function ipThrottleKey(): string
+    {
+        return 'login-ip|'.request()->ip();
     }
 
     private function throttleKey(): string
