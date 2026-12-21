@@ -171,6 +171,7 @@ return [
         'name' => 'nom',
         'email' => 'adresse email',
         'password' => 'mot de passe',
+        'current_password' => 'mot de passe actuel',
         'password_confirmation' => 'confirmation du mot de passe',
     ],
 ];
