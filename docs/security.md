@@ -105,7 +105,8 @@ Trois niveaux :
      supprimer ses documents ;
    - un autre utilisateur ne peut rien faire sur un document qui ne lui appartient pas ;
    - un administrateur actif peut consulter et supprimer un document (cahier des
-     charges, section 14), mais pas le modifier ;
+     charges, section 14), mais pas le modifier : ce droit servira à l'espace
+     d'administration, pas aux pages `/documents`, qui sont réservées au propriétaire ;
    - un compte désactivé n'a aucun droit (`before()`), même sur ses propres documents.
 3. **Gate `access-admin`** (`AppServiceProvider`) : réservé aux administrateurs dont le
    compte est actif (`User::isActiveAdmin()`). Les routes de l'espace d'administration
@@ -114,6 +115,14 @@ Trois niveaux :
 Une Policy contrôle un document précis ; elle ne filtre pas une liste. Les listes
 partent donc toujours de la relation de l'utilisateur (`$user->documents()`), et la
 recherche vectorielle filtre par `user_id` dans la requête SQL elle-même.
+
+Un document précis (détail, modification, suppression, téléchargement, y compris dans
+les actions Livewire) est lui aussi chargé par `$user->documents()->findOrFail($id)`,
+jamais par la liaison de modèle de la route. Le document d'un autre utilisateur donne
+ainsi la même page 404 qu'un identifiant inexistant : un 403 révélerait que
+l'identifiant existe, et les identifiants se suivent (recette du 21/12/2026). La
+Policy est contrôlée ensuite (compte désactivé : 403 sur ses propres documents).
+Tests : `ShowDocumentTest`, `DeleteDocumentTest`, `DownloadDocumentTest`.
 
 Le dernier administrateur actif ne peut pas être supprimé (`User::booted()`,
 `LastAdminException`).
@@ -234,9 +243,10 @@ La CI (`.github/workflows/ci.yml`) lance à chaque push et chaque pull request :
 
 ## 13. Règles pour les prochaines fonctionnalités
 
-- **Droits** : chaque action sur un document appelle `$this->authorize('view' | 'update'
-  | 'delete', $document)` ; chaque liste part de `$user->documents()` ; l'espace
-  d'administration est protégé par `can:access-admin`.
+- **Droits** : chaque document est chargé par `$user->documents()->findOrFail($id)`
+  (404 pour celui d'un autre, jamais 403), puis chaque action appelle
+  `$this->authorize('view' | 'update' | 'delete', $document)` ; chaque liste part de
+  `$user->documents()` ; l'espace d'administration est protégé par `can:access-admin`.
 - **Identifiants venus du navigateur** : propriétés Livewire `#[Locked]`, et le modèle
   est rechargé depuis la relation de l'utilisateur, jamais avec `Document::find($id)`.
 - **SQL brut** (recherche vectorielle `VEC_DISTANCE`) : paramètres liés uniquement

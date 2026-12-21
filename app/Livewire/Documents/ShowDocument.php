@@ -15,9 +15,11 @@ use Livewire\Component;
  * Détail d'un document : métadonnées, modification du titre et de la description,
  * téléchargement et suppression.
  *
- * L'identifiant est verrouillé et chaque action recharge le document puis
- * redemande la DocumentPolicy : un administrateur actif peut consulter et
- * supprimer le document d'un autre, jamais le modifier.
+ * Le document est toujours chargé par la relation de l'utilisateur connecté : celui
+ * d'un autre utilisateur (administrateur compris) donne la même erreur 404 qu'un
+ * document inexistant, sans révéler qu'il existe. L'identifiant est verrouillé et
+ * chaque action recharge le document puis redemande la DocumentPolicy (un compte
+ * désactivé n'a aucun droit, même sur ses documents).
  */
 #[Layout('components.layouts.app')]
 class ShowDocument extends Component
@@ -32,9 +34,10 @@ class ShowDocument extends Component
     #[Locked]
     public bool $saved = false;
 
-    public function mount(Document $document): void
+    public function mount(int $document): void
     {
-        $this->authorize('view', $document);
+        $this->documentId = $document;
+        $document = $this->document();
 
         $this->documentId = $document->id;
         $this->title = $document->title;
@@ -92,11 +95,14 @@ class ShowDocument extends Component
      * Recharge le document à chaque requête (rien n'est gardé côté navigateur hormis
      * l'identifiant verrouillé) et redemande le droit de le voir : même une simple mise
      * à jour de propriété, qui ne fait que recalculer la vue, passe par ici. Les actions
-     * vérifient en plus leur propre droit (modifier, supprimer).
+     * vérifient en plus leur propre droit (modifier, supprimer). Passer par la relation
+     * donne une 404 pour le document d'un autre, identique à celle d'un document absent.
      */
     private function document(): Document
     {
-        $document = Document::query()->findOrFail($this->documentId);
+        /** @var User $user */
+        $user = Auth::user();
+        $document = $user->documents()->findOrFail($this->documentId);
         $this->authorize('view', $document);
 
         return $document;

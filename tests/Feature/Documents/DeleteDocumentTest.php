@@ -33,7 +33,7 @@ class DeleteDocumentTest extends TestCase
         $document = $this->storedDocumentFor($user);
 
         Livewire::actingAs($user)
-            ->test(ShowDocument::class, ['document' => $document])
+            ->test(ShowDocument::class, ['document' => $document->id])
             ->call('delete')
             ->assertRedirect(route('documents.index'));
 
@@ -48,7 +48,7 @@ class DeleteDocumentTest extends TestCase
         DocumentChunk::factory()->for($document)->create(['user_id' => $user->id]);
 
         Livewire::actingAs($user)
-            ->test(ShowDocument::class, ['document' => $document])
+            ->test(ShowDocument::class, ['document' => $document->id])
             ->call('delete');
 
         $this->assertSame(0, DocumentChunk::query()->count());
@@ -60,7 +60,7 @@ class DeleteDocumentTest extends TestCase
         $document = $this->storedDocumentFor($user);
 
         Livewire::actingAs($user)
-            ->test(ShowDocument::class, ['document' => $document])
+            ->test(ShowDocument::class, ['document' => $document->id])
             ->call('delete');
 
         $log = ActivityLog::query()->sole();
@@ -73,8 +73,8 @@ class DeleteDocumentTest extends TestCase
         $document = $this->storedDocumentFor(User::factory()->create());
 
         Livewire::actingAs(User::factory()->create())
-            ->test(ShowDocument::class, ['document' => $document])
-            ->assertForbidden();
+            ->test(ShowDocument::class, ['document' => $document->id])
+            ->assertNotFound();
 
         $this->assertModelExists($document);
         Storage::disk('documents')->assertExists($document->file_path);
@@ -85,7 +85,7 @@ class DeleteDocumentTest extends TestCase
     {
         $user = User::factory()->create();
         $document = $this->storedDocumentFor($user);
-        $component = Livewire::actingAs($user)->test(ShowDocument::class, ['document' => $document]);
+        $component = Livewire::actingAs($user)->test(ShowDocument::class, ['document' => $document->id]);
 
         $user->forceFill(['is_active' => false])->save();
 
@@ -93,17 +93,29 @@ class DeleteDocumentTest extends TestCase
         $this->assertModelExists($document);
     }
 
-    public function test_an_admin_can_delete_the_document_of_another_user(): void
+    public function test_an_admin_cannot_delete_the_document_of_another_user_from_the_documents_pages(): void
     {
         $document = $this->storedDocumentFor(User::factory()->create());
 
         Livewire::actingAs(User::factory()->admin()->create())
-            ->test(ShowDocument::class, ['document' => $document])
-            ->call('delete')
-            ->assertRedirect(route('documents.index'));
+            ->test(ShowDocument::class, ['document' => $document->id])
+            ->assertNotFound();
 
-        $this->assertModelMissing($document);
-        Storage::disk('documents')->assertMissing($document->file_path);
+        $this->assertModelExists($document);
+        Storage::disk('documents')->assertExists($document->file_path);
+    }
+
+    public function test_deleting_a_document_that_changed_owner_gives_a_not_found_error(): void
+    {
+        $user = User::factory()->create();
+        $document = $this->storedDocumentFor($user);
+        $component = Livewire::actingAs($user)->test(ShowDocument::class, ['document' => $document->id]);
+
+        $document->forceFill(['user_id' => User::factory()->create()->id])->save();
+
+        $component->call('delete')->assertNotFound();
+        $this->assertModelExists($document);
+        Storage::disk('documents')->assertExists($document->file_path);
     }
 
     public function test_the_document_is_deleted_even_if_its_file_is_already_missing(): void
@@ -112,7 +124,7 @@ class DeleteDocumentTest extends TestCase
         $document = Document::factory()->for($user)->create();
 
         Livewire::actingAs($user)
-            ->test(ShowDocument::class, ['document' => $document])
+            ->test(ShowDocument::class, ['document' => $document->id])
             ->call('delete')
             ->assertRedirect(route('documents.index'));
 
@@ -128,7 +140,7 @@ class DeleteDocumentTest extends TestCase
         Storage::shouldReceive('disk')->with('documents')->andReturn($disk);
 
         Livewire::actingAs($user)
-            ->test(ShowDocument::class, ['document' => $document])
+            ->test(ShowDocument::class, ['document' => $document->id])
             ->call('delete')
             ->assertRedirect(route('documents.index'));
 

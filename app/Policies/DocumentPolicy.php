@@ -8,10 +8,13 @@ use App\Models\User;
 /**
  * Droits sur les documents : chaque utilisateur ne voit et ne modifie que ses
  * propres documents. L'administrateur actif peut les consulter et les supprimer
- * (cahier des charges, section 14), mais pas les modifier.
+ * (cahier des charges, section 14), mais pas les modifier : ce droit est réservé au
+ * futur espace d'administration (`can:access-admin`).
  *
- * La Policy contrôle un document précis. Les listes doivent en plus partir de la
- * relation (`$user->documents()`) : une Policy ne filtre pas une requête.
+ * La Policy contrôle un document précis. Les pages `/documents` chargent en plus
+ * chaque document par la relation (`$user->documents()->findOrFail()`) : le document
+ * d'un autre donne une 404, comme un document inexistant, et même un administrateur
+ * n'y accède pas par ces pages. Une Policy ne filtre pas non plus une liste.
  */
 class DocumentPolicy
 {
