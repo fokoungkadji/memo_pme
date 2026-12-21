@@ -201,6 +201,12 @@ L'en-tête `X-Powered-By` (version de PHP) est retiré. En développement, quand
 - Le même contrôle refuse un disque de documents (`DOCUMENT_DISK`) public, servi par
   HTTP (`serve`, `url`), inconnu ou placé sous `public/` ou `storage/app/public` : les
   documents ne sortent que par la route de téléchargement protégée par la DocumentPolicy.
+- Une requête Livewire modifiée à la main reçoit un refus HTTP, jamais une erreur 500 :
+  419 pour une empreinte de composant invalide (elle peut aussi venir d'une page restée
+  ouverte trop longtemps), 403 pour une propriété verrouillée ou inconnue, une méthode
+  inconnue, un hook de cycle de vie ou une propriété calculée appelés depuis le navigateur
+  (`bootstrap/app.php`). Ces refus ne sont pas journalisés comme des pannes : sinon,
+  n'importe qui remplirait le journal (`tests/Feature/Security/ForgedLivewireRequestTest.php`).
 - `.env.example` liste les valeurs obligatoires en production : `APP_ENV=production`,
   `APP_DEBUG=false`, `LOG_LEVEL=warning`, `SESSION_SECURE_COOKIE=true`, un vrai
   serveur SMTP. Aucun secret n'est versionné (`.env` est ignoré par git).
@@ -219,6 +225,15 @@ L'en-tête `X-Powered-By` (version de PHP) est retiré. En développement, quand
   par email et IP, 20 échecs en 10 minutes par IP), inscription (20 essais en
   10 minutes par IP), mot de passe oublié, réinitialisation, renvoi de l'email de
   validation, confirmation du mot de passe actuel (5 essais par minute).
+- La page de réinitialisation vérifie le jeton dès son ouverture et compte chaque lien
+  refusé dans la même limite par IP que l'envoi du formulaire : la page ne sert pas à
+  essayer des jetons, et le message est le même pour un jeton faux, expiré ou un email
+  inconnu.
+- Quand l'email du compte change, l'ancienne adresse reçoit une alerte avec la date
+  (`EmailChangedNotification`), sans la nouvelle adresse ni lien d'annulation (un lien
+  dans un email serait une cible de hameçonnage). Elle n'est envoyée que si l'ancienne
+  adresse avait été validée : l'application n'écrit pas à une adresse jamais prouvée,
+  qui pourrait appartenir à un tiers.
 - Le journal d'activité (`app/Services/ActivityLogger.php`) enregistre la date,
   l'utilisateur, l'action et l'adresse IP, sans aucun texte libre ni secret.
 - La route Sanctum `sanctum/csrf-cookie` est coupée (`config/sanctum.php`) : l'API
@@ -237,7 +252,8 @@ La CI (`.github/workflows/ci.yml`) lance à chaque push et chaque pull request :
 | Point | Décision | Raison |
 |---|---|---|
 | Épingler les actions GitHub sur un SHA de commit | non fait | gain faible pour un projet étudiant ; demande de suivre chaque mise à jour à la main. Les permissions de la CI sont limitées à `contents: read`. |
-| Message « email déjà utilisé » à l'inscription | conservé | révèle qu'un compte existe, mais c'est un compromis courant et l'inscription est limitée à 20 essais en 10 minutes par IP. L'éviter demanderait d'envoyer un email « vous avez déjà un compte ». |
+| Message « email déjà utilisé » à l'inscription (recette, n° 5) | conservé, choix assumé | révèle qu'un compte existe, mais c'est un compromis courant et l'inscription est limitée à 20 essais en 10 minutes par IP. L'éviter demanderait d'envoyer un email « vous avez déjà un compte ». La connexion, le mot de passe oublié et la réinitialisation, eux, donnent le même message que le compte existe ou non. |
+| `login.failed` journalisé sans `user_id` (recette, n° 19) | conservé, choix assumé | le journal ne contient aucun texte libre : l'email saisi n'est pas enregistré (il peut contenir une faute de frappe, le mot de passe tapé dans le mauvais champ, ou l'adresse d'un tiers). Rattacher l'échec au compte quand l'email existe ferait du journal une liste des comptes visés et traiterait différemment comptes existants et inconnus. La date et l'IP suffisent pour repérer une attaque, et les limites de la connexion (par email et IP, puis par IP) bloquent les essais répétés. |
 | Alertes de l'outil AgentShield (`/security-scan`) | faux positifs | les « clés Azure » sont les empreintes `integrity` de `package-lock.json` ; les « défenses de prompt » visent CLAUDE.md, qui contient des consignes de développement et n'est pas un prompt envoyé à un modèle. |
 | `ServerTokens Prod` et `expose_php = Off` | à faire sur le serveur | réglages d'Apache et de PHP, hors du dépôt. L'application retire déjà `X-Powered-By`. |
 
