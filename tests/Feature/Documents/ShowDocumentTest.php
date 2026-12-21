@@ -32,14 +32,49 @@ class ShowDocumentTest extends TestCase
             ->assertSee(route('documents.download', $document));
     }
 
-    public function test_another_user_cannot_see_the_document(): void
+    public function test_another_user_gets_a_not_found_page_for_the_document(): void
     {
         $document = Document::factory()->create(['title' => 'Secret']);
 
         $this->actingAs(User::factory()->create())
             ->get(route('documents.show', $document))
-            ->assertForbidden()
+            ->assertNotFound()
             ->assertDontSee('Secret');
+    }
+
+    public function test_the_document_of_another_user_cannot_be_told_apart_from_a_missing_one(): void
+    {
+        $document = Document::factory()->create();
+        $user = User::factory()->create();
+
+        $forbidden = $this->actingAs($user)->get(route('documents.show', $document));
+        $missing = $this->actingAs($user)->get('/documents/'.($document->id + 1000));
+
+        $forbidden->assertNotFound();
+        $missing->assertNotFound();
+        $this->assertSame($this->withoutNonce($missing->getContent()), $this->withoutNonce($forbidden->getContent()));
+    }
+
+    public function test_an_admin_gets_a_not_found_page_for_the_document_of_another_user(): void
+    {
+        $document = Document::factory()->create(['title' => 'Secret']);
+
+        $this->actingAs(User::factory()->admin()->create())
+            ->get(route('documents.show', $document))
+            ->assertNotFound()
+            ->assertDontSee('Secret');
+    }
+
+    public function test_an_action_on_a_document_that_changed_owner_gives_a_not_found_error(): void
+    {
+        $user = User::factory()->create();
+        $document = Document::factory()->for($user)->create(['title' => 'Avant']);
+        $component = Livewire::actingAs($user)->test(ShowDocument::class, ['document' => $document->id]);
+
+        $document->forceFill(['user_id' => User::factory()->create()->id])->save();
+
+        $component->call('save')->assertNotFound();
+        $this->assertSame('Avant', $document->refresh()->title);
     }
 
     public function test_an_unknown_document_gives_a_not_found_page(): void
@@ -49,13 +84,20 @@ class ShowDocumentTest extends TestCase
             ->assertNotFound();
     }
 
+    public function test_an_identifier_too_large_for_an_integer_gives_a_not_found_page(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->get('/documents/99999999999999999999999')
+            ->assertNotFound();
+    }
+
     public function test_the_owner_can_update_the_title_and_description(): void
     {
         $user = User::factory()->create();
         $document = Document::factory()->for($user)->create();
 
         Livewire::actingAs($user)
-            ->test(ShowDocument::class, ['document' => $document])
+            ->test(ShowDocument::class, ['document' => $document->id])
             ->set('title', '  Nouveau titre  ')
             ->set('description', 'Nouvelle description')
             ->call('save')
@@ -67,13 +109,42 @@ class ShowDocumentTest extends TestCase
         $this->assertSame('Nouvelle description', $document->description);
     }
 
+    public function test_the_browser_tab_title_follows_the_new_title(): void
+    {
+        $user = User::factory()->create();
+        $document = Document::factory()->for($user)->create(['title' => 'Avant']);
+
+        Livewire::actingAs($user)
+            ->test(ShowDocument::class, ['document' => $document->id])
+            ->set('title', '  Nouveau titre  ')
+            ->call('save')
+            ->assertDispatched('page-title-updated', title: 'Nouveau titre');
+
+        $this->actingAs($user)
+            ->get(route('documents.show', $document))
+            ->assertSee('<title>Nouveau titre — '.config('app.name').'</title>', false)
+            ->assertSee('<meta name="application-name" content="'.e(config('app.name')).'">', false);
+    }
+
+    public function test_the_browser_tab_title_is_kept_when_the_new_title_is_refused(): void
+    {
+        $user = User::factory()->create();
+        $document = Document::factory()->for($user)->create(['title' => 'Avant']);
+
+        Livewire::actingAs($user)
+            ->test(ShowDocument::class, ['document' => $document->id])
+            ->set('title', '')
+            ->call('save')
+            ->assertNotDispatched('page-title-updated');
+    }
+
     public function test_an_empty_description_is_stored_as_null(): void
     {
         $user = User::factory()->create();
         $document = Document::factory()->for($user)->create();
 
         Livewire::actingAs($user)
-            ->test(ShowDocument::class, ['document' => $document])
+            ->test(ShowDocument::class, ['document' => $document->id])
             ->set('description', '   ')
             ->call('save')
             ->assertHasNoErrors();
@@ -87,7 +158,7 @@ class ShowDocumentTest extends TestCase
         $document = Document::factory()->for($user)->create(['title' => 'Avant']);
 
         Livewire::actingAs($user)
-            ->test(ShowDocument::class, ['document' => $document])
+            ->test(ShowDocument::class, ['document' => $document->id])
             ->set('title', '')
             ->call('save')
             ->assertHasErrors(['title' => 'required']);
@@ -104,32 +175,15 @@ class ShowDocumentTest extends TestCase
         $this->expectException(CannotUpdateLockedPropertyException::class);
 
         Livewire::actingAs($user)
-            ->test(ShowDocument::class, ['document' => $document])
+            ->test(ShowDocument::class, ['document' => $document->id])
             ->set('documentId', $other->id);
-    }
-
-    public function test_an_admin_can_view_but_not_edit_the_document_of_another_user(): void
-    {
-        $document = Document::factory()->create(['title' => 'Avant']);
-        $admin = User::factory()->admin()->create();
-
-        Livewire::actingAs($admin)
-            ->test(ShowDocument::class, ['document' => $document])
-            ->assertOk()
-            ->assertSee('Avant')
-            ->assertDontSee('Enregistrer')
-            ->set('title', 'Piraté')
-            ->call('save')
-            ->assertForbidden();
-
-        $this->assertSame('Avant', $document->refresh()->title);
     }
 
     public function test_access_is_checked_again_on_each_action(): void
     {
         $user = User::factory()->create();
         $document = Document::factory()->for($user)->create(['title' => 'Avant']);
-        $component = Livewire::actingAs($user)->test(ShowDocument::class, ['document' => $document]);
+        $component = Livewire::actingAs($user)->test(ShowDocument::class, ['document' => $document->id]);
 
         $user->forceFill(['is_active' => false])->save();
 
@@ -141,10 +195,18 @@ class ShowDocumentTest extends TestCase
     {
         $user = User::factory()->create();
         $document = Document::factory()->for($user)->create(['title' => 'Secret']);
-        $component = Livewire::actingAs($user)->test(ShowDocument::class, ['document' => $document]);
+        $component = Livewire::actingAs($user)->test(ShowDocument::class, ['document' => $document->id]);
 
         $user->forceFill(['is_active' => false])->save();
 
         $component->set('description', 'sans action')->assertForbidden();
+    }
+
+    /**
+     * Le nonce de la CSP change à chaque réponse : on le retire pour comparer deux pages.
+     */
+    private function withoutNonce(string|false $html): string
+    {
+        return (string) preg_replace('/nonce="[^"]*"/', 'nonce=""', (string) $html);
     }
 }

@@ -30,13 +30,36 @@ class DownloadDocumentTest extends TestCase
         $this->assertSame('contenu du contrat', $response->streamedContent());
     }
 
-    public function test_another_user_cannot_download_the_document(): void
+    public function test_another_user_gets_a_not_found_page_when_downloading_the_document(): void
     {
         $document = $this->storedDocumentFor(User::factory()->create(), 'secret');
 
-        $this->actingAs(User::factory()->create())
+        $response = $this->actingAs(User::factory()->create())->get(route('documents.download', $document));
+
+        $response->assertNotFound()->assertDontSee('secret');
+    }
+
+    public function test_an_admin_gets_a_not_found_page_when_downloading_the_document_of_another_user(): void
+    {
+        $document = $this->storedDocumentFor(User::factory()->create(), 'secret');
+
+        $this->actingAs(User::factory()->admin()->create())
             ->get(route('documents.download', $document))
-            ->assertForbidden();
+            ->assertNotFound();
+    }
+
+    public function test_an_unknown_document_gives_a_not_found_page(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->get('/documents/999999/telecharger')
+            ->assertNotFound();
+    }
+
+    public function test_an_identifier_too_large_for_an_integer_gives_a_not_found_page(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->get('/documents/99999999999999999999999/telecharger')
+            ->assertNotFound();
     }
 
     public function test_guests_cannot_download_a_document(): void

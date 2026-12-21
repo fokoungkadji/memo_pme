@@ -3,9 +3,10 @@
      class="space-y-5">
     <div>
         <label for="password" class="block text-sm font-medium">Mot de passe</label>
+        {{-- aria-invalid et la référence à l'erreur suivent la visibilité de l'erreur : syncAria() dans resources/js/app.js. --}}
         <input id="password" type="password" x-model="password" x-on:input="markEdited()" autocomplete="new-password" required
-               aria-describedby="password-help password-strength @error('password') password-error @enderror"
-               @error('password') aria-invalid="true" @enderror
+               x-ref="password" x-effect="syncAria"
+               @error('password') aria-describedby="password-help password-strength password-error" aria-invalid="true" @else aria-describedby="password-help password-strength" @enderror
                class="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-base shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30">
         <p id="password-help" class="mt-1 text-xs text-slate-500">{{ \App\Livewire\Auth\Register::MIN_LENGTH }} caractères minimum, avec au moins une majuscule, une minuscule et un chiffre.</p>
         @error('password')

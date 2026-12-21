@@ -10,11 +10,13 @@ use App\Livewire\Concerns\DismissesSuccessMessage;
 use App\Livewire\Concerns\LimitsAttempts;
 use App\Livewire\Concerns\LogsOutOtherDevices;
 use App\Models\User;
+use App\Notifications\EmailChangedNotification;
 use App\Services\ActivityLogger;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -85,6 +87,8 @@ class UpdateProfile extends Component
 
         $currentPassword = $this->current_password;
         $this->reset('current_password');
+        $previousEmail = $user->email;
+        $previousEmailWasVerified = $user->hasVerifiedEmail();
 
         if (! $this->persist($user, $validated, $emailChanged)) {
             return;
@@ -99,6 +103,10 @@ class UpdateProfile extends Component
         if ($emailChanged) {
             $this->logoutOtherDevicesKeepingThisOne($currentPassword);
             $this->sendVerificationEmail($user);
+
+            if ($previousEmailWasVerified) {
+                $this->warnPreviousAddress($previousEmail);
+            }
         }
 
         $this->saved = true;
@@ -202,6 +210,21 @@ class UpdateProfile extends Component
         } catch (Throwable $exception) {
             report($exception);
             $this->verificationOutcome = VerificationEmailOutcome::Failed;
+        }
+    }
+
+    /**
+     * Prévient l'ancienne adresse que l'email du compte a changé. Seulement si elle avait été
+     * validée : une adresse jamais prouvée peut appartenir à un tiers, à qui l'application
+     * n'a pas à écrire. Comme elle n'est plus validée après un changement, chaque adresse
+     * reçoit au plus une alerte. Une panne d'envoi est rapportée et n'annule rien.
+     */
+    private function warnPreviousAddress(string $previousEmail): void
+    {
+        try {
+            Notification::route('mail', $previousEmail)->notify(new EmailChangedNotification(now()));
+        } catch (Throwable $exception) {
+            report($exception);
         }
     }
 

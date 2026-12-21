@@ -18,4 +18,10 @@ return [
         'expiry' => 'Ce lien est valable :count minutes et ne peut servir qu’une seule fois.',
         'ignore' => 'Si vous n’êtes pas à l’origine de cette demande, ignorez ce message : votre mot de passe actuel reste inchangé.',
     ],
+    // Alerte seulement : ni la nouvelle adresse ni lien (pas d'annulation par email).
+    'email_changed' => [
+        'subject' => 'Votre adresse email a été modifiée — :app',
+        'intro' => 'L’adresse email de votre compte :app a été remplacée le :date. Ce message est envoyé à votre ancienne adresse, qui ne recevra plus les emails du compte.',
+        'warning' => 'Si vous n’êtes pas à l’origine de ce changement, votre compte est peut-être utilisé par quelqu’un d’autre : contactez l’administrateur de :app sans attendre.',
+    ],
 ];

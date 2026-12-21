@@ -40,6 +40,19 @@ class RegisterTest extends TestCase
             ->assertSee('x-data="passwordFields($wire.$entangle(\'password\'), $wire.$entangle(\'password_confirmation\'), '.Register::MIN_LENGTH.')"', false);
     }
 
+    public function test_the_password_error_marks_the_field_only_through_the_alpine_sync(): void
+    {
+        // syncAria() (resources/js/app.js) retire aria-invalid et la référence à l'erreur
+        // dès que l'erreur est masquée, puis les remet si elle réapparaît.
+        Livewire::test(Register::class)
+            ->set('password', 'court')
+            ->call('register')
+            ->assertSeeHtml('x-ref="password"')
+            ->assertSeeHtml('x-effect="syncAria"')
+            ->assertSeeHtml('aria-invalid="true"')
+            ->assertSeeHtml('aria-describedby="password-help password-strength password-error"');
+    }
+
     public function test_authenticated_users_are_redirected_away_from_registration(): void
     {
         $this->actingAs(User::factory()->create())

@@ -1,5 +1,9 @@
 <div>
     <h1 class="text-xl font-semibold">Vérifiez votre boîte mail</h1>
+
+    @if ($linkWasRefused)
+        <div role="alert" class="mt-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">{{ __('auth.verification_link_refused') }}</div>
+    @endif
     <p class="mt-2 text-sm text-slate-600">
         Nous avons envoyé un lien de validation à <strong class="break-all font-semibold text-slate-900">{{ $email }}</strong>.
         Cliquez dessus pour activer votre compte. Le lien est valable {{ config('auth.verification.expire', 60) }} minutes.

@@ -36,9 +36,52 @@ class ResetPasswordTest extends TestCase
     public function test_the_email_is_prefilled_from_the_link(): void
     {
         $user = $this->userWithOldPassword();
+        $token = Password::createToken($user);
 
-        $this->get(route('password.reset', ['token' => 'abc', 'email' => $user->email]))
+        $this->get(route('password.reset', ['token' => $token, 'email' => $user->email]))
             ->assertSee($user->email);
+    }
+
+    public function test_an_expired_link_is_announced_as_soon_as_the_page_opens(): void
+    {
+        $user = $this->userWithOldPassword();
+        $token = Password::createToken($user);
+        $this->travel(61)->minutes();
+
+        $this->get(route('password.reset', ['token' => $token, 'email' => $user->email]))
+            ->assertOk()
+            ->assertSee('Ce lien de réinitialisation n’est pas valide ou a expiré.')
+            ->assertSee('Demander un nouveau lien')
+            ->assertSee(route('password.request'), escape: false)
+            ->assertDontSee('Réinitialiser le mot de passe');
+    }
+
+    public function test_a_wrong_token_and_an_unknown_email_give_the_same_page_on_opening(): void
+    {
+        $user = $this->userWithOldPassword();
+        Password::createToken($user);
+
+        foreach ([['jeton-invalide', $user->email], ['jeton-invalide', 'inconnu@example.com'], ['jeton-invalide', '']] as [$token, $email]) {
+            $this->get(route('password.reset', ['token' => $token, 'email' => $email]))
+                ->assertOk()
+                ->assertSee('Ce lien de réinitialisation n’est pas valide ou a expiré.')
+                ->assertDontSee('Réinitialiser le mot de passe');
+        }
+    }
+
+    public function test_opening_invalid_links_counts_toward_the_failure_limit(): void
+    {
+        $user = $this->userWithOldPassword();
+        $token = Password::createToken($user);
+
+        for ($attempt = 1; $attempt <= 10; $attempt++) {
+            $this->get(route('password.reset', ['token' => 'jeton-invalide-'.$attempt, 'email' => $user->email]))->assertOk();
+        }
+
+        $this->get(route('password.reset', ['token' => $token, 'email' => $user->email]))
+            ->assertOk()
+            ->assertSee('Trop de demandes')
+            ->assertDontSee('Réinitialiser le mot de passe');
     }
 
     public function test_authenticated_users_are_redirected_away(): void

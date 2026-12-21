@@ -114,6 +114,31 @@ const passwordFields = (password, confirmation, minLength) => ({
     get showServerError() {
         return !this.edited || !this.isValid || this.confirmationConflicts;
     },
+
+    /**
+     * Le champ n'est signalé invalide (aria-invalid, référence à l'erreur) que tant que
+     * l'erreur du serveur est visible. Appelée par x-effect : relancée à chaque frappe.
+     * Sans erreur du serveur, les attributs rendus par Blade sont déjà les bons.
+     */
+    syncAria() {
+        const errorIsVisible = this.showServerError;
+        const input = this.$refs.password;
+
+        if (!input || !this.$root.querySelector('#password-error')) {
+            return;
+        }
+
+        const describedBy = ['password-help', 'password-strength'];
+
+        if (errorIsVisible) {
+            input.setAttribute('aria-invalid', 'true');
+            describedBy.push('password-error');
+        } else {
+            input.removeAttribute('aria-invalid');
+        }
+
+        input.setAttribute('aria-describedby', describedBy.join(' '));
+    },
 });
 
 /**
@@ -182,7 +207,47 @@ const confirmPanel = () => ({
     },
 });
 
+/**
+ * Liens de pagination : après un changement de page, ramène en haut de la liste
+ * (la section qui contient la pagination), ou en haut de la page à défaut.
+ */
+const paginationLinks = () => ({
+    scrollUp() {
+        const target = this.$el.closest('section') ?? document.body;
+        target.scrollIntoView({ block: 'start' });
+    },
+});
+
+/**
+ * Menu de l'en-tête sur petit écran : replié par défaut, fermé par Échap.
+ */
+const mobileMenu = () => ({
+    open: false,
+
+    toggle() {
+        this.open = !this.open;
+    },
+
+    close() {
+        this.open = false;
+    },
+});
+
+/**
+ * Titre de l'onglet après une modification (événement Livewire `page-title-updated`) :
+ * « <titre> — <nom de l'application> », comme le rend le layout. document.title
+ * n'interprète pas le HTML : aucun risque XSS avec le titre saisi.
+ */
+window.addEventListener('page-title-updated', (event) => {
+    const appName = document.querySelector('meta[name="application-name"]')?.content ?? '';
+    const title = String(event.detail?.title ?? '');
+
+    document.title = appName === '' ? title : `${title} — ${appName}`;
+});
+
 document.addEventListener('alpine:init', () => {
+    Alpine.data('mobileMenu', mobileMenu);
+    Alpine.data('paginationLinks', paginationLinks);
     Alpine.data('passwordFields', passwordFields);
     Alpine.data('deleteAccount', deleteAccount);
     Alpine.data('headerName', headerName);

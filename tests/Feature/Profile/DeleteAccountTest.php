@@ -39,11 +39,24 @@ class DeleteAccountTest extends TestCase
             ->set('password', self::PASSWORD)
             ->call('delete')
             ->assertHasNoErrors()
-            ->assertRedirect('/')
+            ->assertRedirect(route('home'))
             ->assertNotDispatched('profile-action-started');
 
         $this->assertDatabaseMissing('users', ['id' => $user->id]);
         $this->assertGuest();
+    }
+
+    public function test_a_confirmation_message_is_shown_after_the_deletion(): void
+    {
+        $user = $this->userWithKnownPassword();
+
+        Livewire::actingAs($user)
+            ->test(DeleteAccount::class)
+            ->set('password', self::PASSWORD)
+            ->call('delete');
+
+        $this->assertSame('Votre compte et vos documents ont été supprimés définitivement.', session('status'));
+        $this->get(route('home'))->assertSee('Votre compte et vos documents ont été supprimés définitivement.');
     }
 
     public function test_a_failed_attempt_tells_the_other_forms_to_clear_their_success_message(): void
@@ -253,7 +266,7 @@ class DeleteAccountTest extends TestCase
             ->set('password', self::PASSWORD)
             ->call('delete')
             ->assertHasNoErrors()
-            ->assertRedirect('/');
+            ->assertRedirect(route('home'));
 
         $this->assertDatabaseMissing('users', ['id' => $user->id]);
         $this->assertGuest();

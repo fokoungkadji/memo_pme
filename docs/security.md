@@ -105,7 +105,8 @@ Trois niveaux :
      supprimer ses documents ;
    - un autre utilisateur ne peut rien faire sur un document qui ne lui appartient pas ;
    - un administrateur actif peut consulter et supprimer un document (cahier des
-     charges, section 14), mais pas le modifier ;
+     charges, section 14), mais pas le modifier : ce droit servira à l'espace
+     d'administration, pas aux pages `/documents`, qui sont réservées au propriétaire ;
    - un compte désactivé n'a aucun droit (`before()`), même sur ses propres documents.
 3. **Gate `access-admin`** (`AppServiceProvider`) : réservé aux administrateurs dont le
    compte est actif (`User::isActiveAdmin()`). Les routes de l'espace d'administration
@@ -114,6 +115,14 @@ Trois niveaux :
 Une Policy contrôle un document précis ; elle ne filtre pas une liste. Les listes
 partent donc toujours de la relation de l'utilisateur (`$user->documents()`), et la
 recherche vectorielle filtre par `user_id` dans la requête SQL elle-même.
+
+Un document précis (détail, modification, suppression, téléchargement, y compris dans
+les actions Livewire) est lui aussi chargé par `$user->documents()->findOrFail($id)`,
+jamais par la liaison de modèle de la route. Le document d'un autre utilisateur donne
+ainsi la même page 404 qu'un identifiant inexistant : un 403 révélerait que
+l'identifiant existe, et les identifiants se suivent (recette du 21/12/2026). La
+Policy est contrôlée ensuite (compte désactivé : 403 sur ses propres documents).
+Tests : `ShowDocumentTest`, `DeleteDocumentTest`, `DownloadDocumentTest`.
 
 Le dernier administrateur actif ne peut pas être supprimé (`User::booted()`,
 `LastAdminException`).
@@ -192,6 +201,12 @@ L'en-tête `X-Powered-By` (version de PHP) est retiré. En développement, quand
 - Le même contrôle refuse un disque de documents (`DOCUMENT_DISK`) public, servi par
   HTTP (`serve`, `url`), inconnu ou placé sous `public/` ou `storage/app/public` : les
   documents ne sortent que par la route de téléchargement protégée par la DocumentPolicy.
+- Une requête Livewire modifiée à la main reçoit un refus HTTP, jamais une erreur 500 :
+  419 pour une empreinte de composant invalide (elle peut aussi venir d'une page restée
+  ouverte trop longtemps), 403 pour une propriété verrouillée ou inconnue, une méthode
+  inconnue, un hook de cycle de vie ou une propriété calculée appelés depuis le navigateur
+  (`bootstrap/app.php`). Ces refus ne sont pas journalisés comme des pannes : sinon,
+  n'importe qui remplirait le journal (`tests/Feature/Security/ForgedLivewireRequestTest.php`).
 - `.env.example` liste les valeurs obligatoires en production : `APP_ENV=production`,
   `APP_DEBUG=false`, `LOG_LEVEL=warning`, `SESSION_SECURE_COOKIE=true`, un vrai
   serveur SMTP. Aucun secret n'est versionné (`.env` est ignoré par git).
@@ -210,6 +225,15 @@ L'en-tête `X-Powered-By` (version de PHP) est retiré. En développement, quand
   par email et IP, 20 échecs en 10 minutes par IP), inscription (20 essais en
   10 minutes par IP), mot de passe oublié, réinitialisation, renvoi de l'email de
   validation, confirmation du mot de passe actuel (5 essais par minute).
+- La page de réinitialisation vérifie le jeton dès son ouverture et compte chaque lien
+  refusé dans la même limite par IP que l'envoi du formulaire : la page ne sert pas à
+  essayer des jetons, et le message est le même pour un jeton faux, expiré ou un email
+  inconnu.
+- Quand l'email du compte change, l'ancienne adresse reçoit une alerte avec la date
+  (`EmailChangedNotification`), sans la nouvelle adresse ni lien d'annulation (un lien
+  dans un email serait une cible de hameçonnage). Elle n'est envoyée que si l'ancienne
+  adresse avait été validée : l'application n'écrit pas à une adresse jamais prouvée,
+  qui pourrait appartenir à un tiers.
 - Le journal d'activité (`app/Services/ActivityLogger.php`) enregistre la date,
   l'utilisateur, l'action et l'adresse IP, sans aucun texte libre ni secret.
 - La route Sanctum `sanctum/csrf-cookie` est coupée (`config/sanctum.php`) : l'API
@@ -228,15 +252,17 @@ La CI (`.github/workflows/ci.yml`) lance à chaque push et chaque pull request :
 | Point | Décision | Raison |
 |---|---|---|
 | Épingler les actions GitHub sur un SHA de commit | non fait | gain faible pour un projet étudiant ; demande de suivre chaque mise à jour à la main. Les permissions de la CI sont limitées à `contents: read`. |
-| Message « email déjà utilisé » à l'inscription | conservé | révèle qu'un compte existe, mais c'est un compromis courant et l'inscription est limitée à 20 essais en 10 minutes par IP. L'éviter demanderait d'envoyer un email « vous avez déjà un compte ». |
+| Message « email déjà utilisé » à l'inscription (recette, n° 5) | conservé, choix assumé | révèle qu'un compte existe, mais c'est un compromis courant et l'inscription est limitée à 20 essais en 10 minutes par IP. L'éviter demanderait d'envoyer un email « vous avez déjà un compte ». La connexion, le mot de passe oublié et la réinitialisation, eux, donnent le même message que le compte existe ou non. |
+| `login.failed` journalisé sans `user_id` (recette, n° 19) | conservé, choix assumé | le journal ne contient aucun texte libre : l'email saisi n'est pas enregistré (il peut contenir une faute de frappe, le mot de passe tapé dans le mauvais champ, ou l'adresse d'un tiers). Rattacher l'échec au compte quand l'email existe ferait du journal une liste des comptes visés et traiterait différemment comptes existants et inconnus. La date et l'IP suffisent pour repérer une attaque, et les limites de la connexion (par email et IP, puis par IP) bloquent les essais répétés. |
 | Alertes de l'outil AgentShield (`/security-scan`) | faux positifs | les « clés Azure » sont les empreintes `integrity` de `package-lock.json` ; les « défenses de prompt » visent CLAUDE.md, qui contient des consignes de développement et n'est pas un prompt envoyé à un modèle. |
 | `ServerTokens Prod` et `expose_php = Off` | à faire sur le serveur | réglages d'Apache et de PHP, hors du dépôt. L'application retire déjà `X-Powered-By`. |
 
 ## 13. Règles pour les prochaines fonctionnalités
 
-- **Droits** : chaque action sur un document appelle `$this->authorize('view' | 'update'
-  | 'delete', $document)` ; chaque liste part de `$user->documents()` ; l'espace
-  d'administration est protégé par `can:access-admin`.
+- **Droits** : chaque document est chargé par `$user->documents()->findOrFail($id)`
+  (404 pour celui d'un autre, jamais 403), puis chaque action appelle
+  `$this->authorize('view' | 'update' | 'delete', $document)` ; chaque liste part de
+  `$user->documents()` ; l'espace d'administration est protégé par `can:access-admin`.
 - **Identifiants venus du navigateur** : propriétés Livewire `#[Locked]`, et le modèle
   est rechargé depuis la relation de l'utilisateur, jamais avec `Document::find($id)`.
 - **SQL brut** (recherche vectorielle `VEC_DISTANCE`) : paramètres liés uniquement

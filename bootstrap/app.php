@@ -3,6 +3,7 @@
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetNoReferrerPolicy;
+use App\Livewire\Auth\VerifyEmail;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -10,6 +11,14 @@ use Illuminate\Foundation\Http\HealthCheck;
 use Illuminate\Http\Request;
 use Illuminate\Session\Middleware\AuthenticateSession;
 use Illuminate\Support\Facades\Route;
+use Livewire\Exceptions\MethodNotFoundException;
+use Livewire\Exceptions\PublicPropertyNotFoundException;
+use Livewire\Features\SupportComputed\CannotCallComputedDirectlyException;
+use Livewire\Features\SupportLifecycleHooks\DirectlyCallingLifecycleHooksNotAllowedException;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
+use Livewire\Mechanisms\HandleComponents\CorruptComponentPayloadException;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -39,4 +48,40 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
+        // Lien de validation refusé (signature absente ou expirée, autre compte, ancienne adresse) :
+        // retour à la page de vérification, qui l'explique et propose un nouvel email. Rien n'est validé.
+        $exceptions->render(function (HttpException $e, Request $request) {
+            if ($e->getStatusCode() === 403 && $request->routeIs('verification.verify') && $request->user() !== null) {
+                return redirect()->route('verification.notice')->with(VerifyEmail::LINK_REFUSED_FLASH_KEY, true);
+            }
+
+            return null;
+        });
+
+        // Requêtes Livewire modifiées à la main : un refus HTTP (jamais journalisé par Laravel)
+        // plutôt qu'une erreur 500 journalisée, sinon n'importe qui remplirait le journal.
+        // Une empreinte invalide peut aussi venir d'une page restée ouverte trop longtemps : 419,
+        // que Livewire traite comme une page expirée. Le reste ne vient que d'une requête forgée : 403.
+        // Seulement sur la route de mise à jour Livewire : ailleurs (rendu d'une page, mount()),
+        // l'exception est un bogue et doit rester une erreur rapportée.
+        $isLivewireUpdate = fn (): bool => request()->route()?->named('*livewire.update') === true;
+
+        $exceptions->map(
+            CorruptComponentPayloadException::class,
+            fn (CorruptComponentPayloadException $e) => $isLivewireUpdate() ? new HttpException(419, '', $e) : $e,
+        );
+
+        foreach ([
+            CannotUpdateLockedPropertyException::class,
+            MethodNotFoundException::class,
+            PublicPropertyNotFoundException::class,
+            DirectlyCallingLifecycleHooksNotAllowedException::class,
+            CannotCallComputedDirectlyException::class,
+        ] as $forgedRequestException) {
+            $exceptions->map(
+                $forgedRequestException,
+                fn (Throwable $e) => $isLivewireUpdate() ? new AccessDeniedHttpException('', $e) : $e,
+            );
+        }
     })->create();
