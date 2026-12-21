@@ -182,7 +182,19 @@ const confirmPanel = () => ({
     },
 });
 
+/**
+ * Liens de pagination : après un changement de page, ramène en haut de la liste
+ * (la section qui contient la pagination), ou en haut de la page à défaut.
+ */
+const paginationLinks = () => ({
+    scrollUp() {
+        const target = this.$el.closest('section') ?? document.body;
+        target.scrollIntoView({ block: 'start' });
+    },
+});
+
 document.addEventListener('alpine:init', () => {
+    Alpine.data('paginationLinks', paginationLinks);
     Alpine.data('passwordFields', passwordFields);
     Alpine.data('deleteAccount', deleteAccount);
     Alpine.data('headerName', headerName);

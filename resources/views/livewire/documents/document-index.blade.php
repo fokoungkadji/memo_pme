@@ -63,9 +63,7 @@
                     @endforeach
                 </ul>
 
-                <div class="mt-4">
-                    {{ $documents->links() }}
-                </div>
+                {{ $documents->links() }}
             @endif
         </section>
     </div>

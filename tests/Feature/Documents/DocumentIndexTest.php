@@ -172,4 +172,33 @@ class DocumentIndexTest extends TestCase
             ->assertSee('Document A')
             ->assertDontSee('Vous n’avez encore aucun document');
     }
+
+    public function test_the_pagination_is_in_french(): void
+    {
+        config(['documents.per_page' => 2]);
+        $user = User::factory()->create();
+        Document::factory()->for($user)->count(3)->create();
+
+        $this->actingAs($user)
+            ->get(route('documents.index'))
+            ->assertOk()
+            ->assertSee('Résultats 1 à 2 sur 3')
+            ->assertSee('aria-label="Pagination"', false)
+            ->assertSee('aria-label="Aller à la page 2"', false)
+            ->assertSee('aria-label="Page suivante"', false)
+            ->assertDontSee(['Showing', 'results', 'Go to page', 'Pagination Navigation']);
+    }
+
+    public function test_the_pagination_follows_the_light_theme_of_the_application(): void
+    {
+        config(['documents.per_page' => 2]);
+        $user = User::factory()->create();
+        Document::factory()->for($user)->count(3)->create();
+
+        $html = (string) $this->actingAs($user)->get(route('documents.index'))->getContent();
+
+        $this->assertStringNotContainsString('dark:', $html);
+        $this->assertStringNotContainsString('&amp;laquo;', $html);
+        $this->assertStringNotContainsString('&amp;raquo;', $html);
+    }
 }
