@@ -1,0 +1,136 @@
+# Base de données de Mémo_PME
+
+MariaDB 11.7 ou plus (type `VECTOR`). Le schéma est défini par les migrations Laravel
+(`database/migrations/`). Le script SQL livrable est `database/sql/memo_pme.sql`.
+
+## Schéma
+
+```mermaid
+erDiagram
+    users ||--o{ documents : "possède"
+    users ||--o{ document_chunks : "propriétaire"
+    users ||--o{ conversations : "ouvre"
+    users |o--o{ ai_requests : "consomme"
+    users |o--o{ purchases : "achète"
+    users |o--o{ activity_logs : "déclenche"
+    users ||--o{ personal_access_tokens : "API"
+    documents ||--o{ document_chunks : "découpé en"
+    conversations ||--o{ messages : "contient"
+    messages }o--o{ document_chunks : "sources (message_sources)"
+    purchases ||--o| invoices : "facturé par"
+
+    users {
+        bigint id PK
+        string email UK
+        enum role "user, admin"
+        bool is_active
+        int credits_balance
+        int free_requests_left
+    }
+    documents {
+        bigint id PK
+        bigint user_id FK
+        string title
+        enum type "txt, pdf, docx"
+        longtext extracted_text
+    }
+    document_chunks {
+        bigint id PK
+        bigint document_id FK
+        bigint user_id FK
+        int position
+        text content
+        vector embedding "VECTOR(768) + index"
+    }
+    conversations {
+        bigint id PK
+        bigint user_id FK
+    }
+    messages {
+        bigint id PK
+        bigint conversation_id FK
+        enum role "user, assistant"
+        text content
+    }
+    ai_requests {
+        bigint id PK
+        bigint user_id FK "nullable"
+        string model
+        int input_tokens
+        int output_tokens
+        decimal estimated_cost
+    }
+    ai_pricing {
+        bigint id PK
+        string model UK
+        decimal input_price_per_million
+        decimal output_price_per_million
+    }
+    purchases {
+        bigint id PK
+        bigint user_id FK "nullable"
+        enum type "credit_pack, subscription"
+        enum status "pending, paid, failed, refunded"
+        int amount_cents
+    }
+    invoices {
+        bigint id PK
+        bigint purchase_id FK
+        string number UK
+        string pdf_path
+        string xml_path
+    }
+    activity_logs {
+        bigint id PK
+        bigint user_id FK "nullable"
+        string action
+        string ip_address
+    }
+```
+
+Tables techniques de Laravel (non dessinées) : `password_reset_tokens`, `sessions`, `cache`,
+`cache_locks`, `jobs`, `job_batches`, `failed_jobs`, `migrations`.
+
+## Suppression en cascade
+
+| Quand on supprime… | …la base supprime aussi | …et conserve |
+|---|---|---|
+| un document | ses morceaux (`document_chunks`) et leurs liens de sources | les messages qui les citaient |
+| une conversation | ses messages | |
+| un compte | ses documents, morceaux, conversations et messages | `ai_requests`, `purchases`, `invoices` et `activity_logs`, avec `user_id` à `NULL` |
+| un achat | sa facture | |
+
+Les coûts IA, les achats et les journaux survivent à la suppression d'un compte :
+ils sont nécessaires à la comptabilité et à la traçabilité.
+
+## Recherche vectorielle
+
+- `document_chunks.embedding` est un `VECTOR(768)` (modèle `nomic-embed-text`), `NOT NULL` :
+  un morceau n'est enregistré qu'avec son embedding.
+- Il est indexé (`VECTOR INDEX`, distance cosinus).
+- `document_chunks.user_id` recopie le propriétaire du document : la recherche filtre sur
+  ce champ pour qu'un utilisateur n'interroge que ses propres documents. Une clé étrangère
+  composite (`document_id`, `user_id`) vers `documents` garantit que les deux restent identiques.
+- Sur un très gros corpus, une recherche filtrée par `user_id` peut renvoyer moins de
+  résultats que demandé (l'index vectoriel est commun à tous les utilisateurs). Pour un corpus
+  de PME, une recherche exacte reste rapide et fiable : à mesurer à la tâche de recherche.
+- La dimension vient de `EMBED_DIM` (`config('ai.embeddings.dim')`). Changer de modèle
+  d'embeddings oblige à modifier la colonne et à recalculer tous les embeddings.
+
+## Régénérer le script SQL
+
+À refaire après chaque changement de migration. La base `test_memo_pme` est jetable
+(ne jamais utiliser `memo_pme`).
+
+```bash
+DB_DATABASE=test_memo_pme EMBED_DIM=768 php artisan migrate:fresh --force
+{
+  echo "CREATE DATABASE IF NOT EXISTS \`memo_pme\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+  echo "USE \`memo_pme\`;"
+  mariadb-dump -u UTILISATEUR -p --no-data --skip-comments --skip-add-drop-table --no-tablespaces test_memo_pme
+  mariadb-dump -u UTILISATEUR -p --no-create-info --skip-comments --no-tablespaces --compact test_memo_pme migrations
+} > database/sql/memo_pme.sql
+```
+
+Charger le script : `mariadb -u UTILISATEUR -p < database/sql/memo_pme.sql`
+(ou, sans le script, `EMBED_DIM=768 php artisan migrate`).

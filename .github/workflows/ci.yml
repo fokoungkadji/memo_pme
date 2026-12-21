@@ -82,7 +82,7 @@ jobs:
           EMBED_API_URL=http://embed.invalid/v1
           EMBED_API_KEY=fake-embed-key
           EMBED_MODEL=fake-embed
-          EMBED_DIM=1024
+          EMBED_DIM=768
           RAG_TOP_K=5
           EOF
           php artisan key:generate
