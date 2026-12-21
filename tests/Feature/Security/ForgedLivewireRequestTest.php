@@ -6,7 +6,9 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
+use Livewire\Exceptions\PropertyNotFoundException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -112,6 +114,21 @@ class ForgedLivewireRequestTest extends TestCase
             ->assertForbidden();
 
         $this->assertNothingLogged();
+    }
+
+    /**
+     * Lire une propriété qui n'existe pas (faute de frappe dans un composant ou une vue) est
+     * un bogue, pas une requête forgée : l'erreur reste une 500 rapportée.
+     */
+    public function test_reading_an_unknown_property_stays_a_reported_error(): void
+    {
+        config(['app.debug' => false]);
+        Route::get('/test-erreur-livewire', fn () => throw new PropertyNotFoundException('documnetId', 'documents.show-document'))
+            ->middleware('web');
+
+        $this->get('/test-erreur-livewire')->assertStatus(500);
+
+        $this->assertNotSame([], $this->loggedMessages);
     }
 
     public function test_an_untouched_request_still_works(): void
