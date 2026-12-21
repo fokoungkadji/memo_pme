@@ -146,8 +146,46 @@ const headerName = () => ({
     },
 });
 
+/**
+ * Barre de progression de l'envoi d'un document (événements d'upload de Livewire).
+ */
+const uploadProgress = () => ({
+    uploading: false,
+    progress: 0,
+
+    start() {
+        this.uploading = true;
+        this.progress = 0;
+    },
+
+    update(event) {
+        this.progress = event.detail.progress;
+    },
+
+    finish() {
+        this.uploading = false;
+    },
+});
+
+/**
+ * Panneau de confirmation (suppression d'un document) : replié par défaut.
+ */
+const confirmPanel = () => ({
+    open: false,
+
+    show() {
+        this.open = true;
+    },
+
+    cancel() {
+        this.open = false;
+    },
+});
+
 document.addEventListener('alpine:init', () => {
     Alpine.data('passwordFields', passwordFields);
     Alpine.data('deleteAccount', deleteAccount);
     Alpine.data('headerName', headerName);
+    Alpine.data('uploadProgress', uploadProgress);
+    Alpine.data('confirmPanel', confirmPanel);
 });

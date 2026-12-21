@@ -38,6 +38,16 @@ return [
             'report' => false,
         ],
 
+        // Documents des utilisateurs : privé, jamais servi par HTTP (pas de `serve`),
+        // téléchargés seulement par la route protégée par la DocumentPolicy.
+        'documents' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/documents'),
+            'visibility' => 'private',
+            'throw' => true,
+            'report' => false,
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),

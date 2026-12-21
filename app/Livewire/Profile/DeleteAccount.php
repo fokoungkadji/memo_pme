@@ -7,13 +7,12 @@ use App\Exceptions\LastAdminException;
 use App\Livewire\Concerns\ConfirmsCurrentPassword;
 use App\Models\User;
 use App\Services\ActivityLogger;
+use App\Services\DocumentService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Livewire\Component;
-use Throwable;
 
 class DeleteAccount extends Component
 {
@@ -31,7 +30,7 @@ class DeleteAccount extends Component
      * la transaction, car `ActivityLogger` avale ses erreurs et masquerait un interblocage que
      * la transaction doit pouvoir rejouer ; elle est retirée si la suppression est refusée.
      */
-    public function delete(ActivityLogger $activityLogger): void
+    public function delete(ActivityLogger $activityLogger, DocumentService $documents): void
     {
         try {
             $validated = $this->validate(['password' => ['required', 'string', 'max:255']]);
@@ -66,7 +65,7 @@ class DeleteAccount extends Component
             return;
         }
 
-        $this->deleteStoredFiles($filePaths);
+        $documents->deleteFiles($filePaths);
         $this->endSession($user);
 
         $this->redirect('/');
@@ -106,21 +105,6 @@ class DeleteAccount extends Component
 
             return $filePaths;
         }, 3);
-    }
-
-    /**
-     * Une panne de stockage ne doit pas laisser une session ouverte sur un
-     * compte supprimé : l'erreur est journalisée et les fichiers restent à nettoyer.
-     *
-     * @param  list<string>  $filePaths
-     */
-    private function deleteStoredFiles(array $filePaths): void
-    {
-        try {
-            Storage::delete($filePaths);
-        } catch (Throwable $exception) {
-            report($exception);
-        }
     }
 
     /**

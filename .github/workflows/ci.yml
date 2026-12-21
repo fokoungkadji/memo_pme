@@ -90,6 +90,8 @@ jobs:
           EMBED_MODEL=fake-embed
           EMBED_DIM=768
           RAG_TOP_K=5
+          DOCUMENT_DISK=documents
+          DOCUMENT_MAX_SIZE_KB=10240
           EOF
           php artisan key:generate
 

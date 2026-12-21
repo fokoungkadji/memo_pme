@@ -67,6 +67,9 @@ return [
 
     'timezone' => 'UTC',
 
+    // Fuseau des dates affichées aux utilisateurs (la base reste en UTC).
+    'display_timezone' => 'Europe/Paris',
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration

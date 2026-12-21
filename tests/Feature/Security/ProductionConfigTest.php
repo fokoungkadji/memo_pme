@@ -46,6 +46,57 @@ class ProductionConfigTest extends TestCase
         $this->addToAssertionCount(1);
     }
 
+    public function test_production_accepts_the_private_documents_disk(): void
+    {
+        $this->inProductionWithSmtp();
+        Config::set('documents.disk', 'documents');
+
+        app(EnsureSafeProductionConfig::class)();
+
+        $this->addToAssertionCount(1);
+    }
+
+    public function test_production_refuses_a_public_disk_for_documents(): void
+    {
+        $this->inProductionWithSmtp();
+        Config::set('documents.disk', 'public');
+
+        $this->expectException(RuntimeException::class);
+
+        app(EnsureSafeProductionConfig::class)();
+    }
+
+    public function test_production_refuses_a_disk_served_over_http_for_documents(): void
+    {
+        $this->inProductionWithSmtp();
+        Config::set('documents.disk', 'local');
+
+        $this->expectException(RuntimeException::class);
+
+        app(EnsureSafeProductionConfig::class)();
+    }
+
+    public function test_production_refuses_an_unknown_disk_for_documents(): void
+    {
+        $this->inProductionWithSmtp();
+        Config::set('documents.disk', 'inexistant');
+
+        $this->expectException(RuntimeException::class);
+
+        app(EnsureSafeProductionConfig::class)();
+    }
+
+    public function test_production_refuses_a_documents_disk_stored_under_the_public_folder(): void
+    {
+        $this->inProductionWithSmtp();
+        Config::set('filesystems.disks.piege', ['driver' => 'local', 'root' => public_path('documents')]);
+        Config::set('documents.disk', 'piege');
+
+        $this->expectException(RuntimeException::class);
+
+        app(EnsureSafeProductionConfig::class)();
+    }
+
     public function test_the_log_mailer_is_accepted_outside_production(): void
     {
         Config::set('mail.default', 'log');
@@ -80,6 +131,15 @@ class ProductionConfigTest extends TestCase
         $recaller = Cookie::queued($guard->getRecallerName());
         $this->assertNotNull($recaller, 'Aucun cookie « se souvenir de moi » émis.');
         $this->assertSame(now()->addDays(30)->getTimestamp(), $recaller->getExpiresTime());
+    }
+
+    /**
+     * Production avec un vrai mailer : seul le disque des documents peut faire échouer le contrôle.
+     */
+    private function inProductionWithSmtp(): void
+    {
+        $this->app->detectEnvironment(fn (): string => 'production');
+        Config::set('mail.default', 'smtp');
     }
 
     /**

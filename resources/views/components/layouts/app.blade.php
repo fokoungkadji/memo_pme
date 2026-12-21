@@ -12,6 +12,10 @@
             <a href="{{ route('dashboard') }}" class="text-lg font-semibold text-indigo-700">{{ config('app.name') }}</a>
 
             <div class="flex items-center gap-3">
+                <a href="{{ route('documents.index') }}" class="text-sm font-medium text-slate-700 hover:text-indigo-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">
+                    <span class="sm:hidden">Documents</span>
+                    <span class="hidden sm:inline">Mes documents</span>
+                </a>
                 <a href="{{ route('profile') }}" class="max-w-32 truncate text-sm font-medium text-slate-700 hover:text-indigo-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 sm:max-w-48" title="Mon profil">
                     <span class="sm:hidden">Profil</span>
                     <span class="hidden sm:inline"

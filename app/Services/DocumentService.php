@@ -1,0 +1,121 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\ActivityAction;
+use App\Enums\DocumentType;
+use App\Events\DocumentUploaded;
+use App\Models\Document;
+use App\Models\User;
+use Illuminate\Filesystem\FilesystemAdapter;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use RuntimeException;
+use Throwable;
+
+/**
+ * Stockage des documents : dépôt, suppression et accès au disque privé.
+ *
+ * Seul endroit qui connaît le disque (`config('documents.disk')`) : le dépôt, la
+ * suppression d'un document, le téléchargement et la suppression d'un compte
+ * passent tous par ici. Les droits sont contrôlés avant l'appel (DocumentPolicy).
+ */
+class DocumentService
+{
+    private const ORIGINAL_NAME_MAX_LENGTH = 255;
+
+    public function __construct(private ActivityLogger $activityLogger) {}
+
+    public function disk(): FilesystemAdapter
+    {
+        /** @var FilesystemAdapter $disk */
+        $disk = Storage::disk(config('documents.disk'));
+
+        return $disk;
+    }
+
+    /**
+     * Enregistre le fichier sous un nom généré par le serveur, puis crée le document
+     * de son propriétaire. Si la base refuse la ligne, le fichier est retiré.
+     *
+     * @param  DocumentType  $type  type reconnu à partir du contenu (DocumentTypeDetector)
+     */
+    public function store(User $owner, UploadedFile $file, DocumentType $type, string $title, ?string $description): Document
+    {
+        $path = Str::uuid()->toString().'.'.$type->value;
+
+        if ($file->storeAs('', $path, ['disk' => config('documents.disk')]) === false) {
+            throw new RuntimeException('Le fichier du document n’a pas pu être enregistré.');
+        }
+
+        try {
+            $document = new Document([
+                'title' => $title,
+                'description' => $description,
+                'original_name' => $this->cleanOriginalName($file->getClientOriginalName(), $type),
+                'type' => $type,
+            ]);
+            $document->file_path = $path;
+            $owner->documents()->save($document);
+        } catch (Throwable $exception) {
+            $this->deleteFiles([$path]);
+
+            throw $exception;
+        }
+
+        $this->activityLogger->record(ActivityAction::DocumentUpload, $owner);
+        DocumentUploaded::dispatch($document);
+
+        return $document;
+    }
+
+    /**
+     * Supprime le document (ses morceaux suivent par cascade en base), puis son fichier.
+     * La base fait foi : si le disque est en panne, l'erreur est rapportée et le
+     * fichier reste à nettoyer, mais le document a bien disparu pour l'utilisateur.
+     *
+     * @param  User  $actor  auteur de la suppression (le propriétaire ou un administrateur)
+     */
+    public function delete(Document $document, User $actor): void
+    {
+        $path = $document->file_path;
+
+        $document->delete();
+
+        $this->deleteFiles([$path]);
+        $this->activityLogger->record(ActivityAction::DocumentDelete, $actor);
+    }
+
+    /**
+     * Supprime des fichiers du disque des documents ; une panne est rapportée,
+     * jamais propagée (la suppression en base a déjà eu lieu).
+     *
+     * @param  list<string>  $paths
+     */
+    public function deleteFiles(array $paths): void
+    {
+        if ($paths === []) {
+            return;
+        }
+
+        try {
+            $this->disk()->delete($paths);
+        } catch (Throwable $exception) {
+            report($exception);
+        }
+    }
+
+    /**
+     * Nom d'origine gardé comme simple métadonnée : sans chemin ni caractère de
+     * contrôle, limité à la taille de la colonne.
+     */
+    public function cleanOriginalName(string $clientName, DocumentType $type): string
+    {
+        $name = basename(str_replace('\\', '/', $clientName));
+        $name = trim((string) preg_replace('/[\x00-\x1F\x7F]/u', '', $name));
+        $name = mb_substr($name, -self::ORIGINAL_NAME_MAX_LENGTH);
+
+        return $name !== '' ? $name : 'document.'.$type->value;
+    }
+}
