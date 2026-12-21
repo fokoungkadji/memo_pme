@@ -2,10 +2,13 @@
 
 namespace App\Livewire\Profile;
 
+use App\Enums\ActivityAction;
 use App\Livewire\Auth\Register;
 use App\Livewire\Concerns\ConfirmsCurrentPassword;
+use App\Livewire\Concerns\DismissesSuccessMessage;
 use App\Livewire\Concerns\LogsOutOtherDevices;
 use App\Models\User;
+use App\Services\ActivityLogger;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
@@ -14,6 +17,7 @@ use Livewire\Component;
 class UpdatePassword extends Component
 {
     use ConfirmsCurrentPassword;
+    use DismissesSuccessMessage;
     use LogsOutOtherDevices;
 
     public string $current_password = '';
@@ -22,15 +26,13 @@ class UpdatePassword extends Component
 
     public string $password_confirmation = '';
 
-    public bool $saved = false;
-
     /**
      * Change le mot de passe de l'utilisateur connecté, puis déconnecte ses
      * autres sessions (le middleware `auth.session` fait le reste).
      */
-    public function save(): void
+    public function save(ActivityLogger $activityLogger): void
     {
-        $this->saved = false;
+        $this->beginAction();
 
         try {
             $validated = $this->validate([
@@ -54,6 +56,7 @@ class UpdatePassword extends Component
         /** @var User $user */
         $user = Auth::user();
         $user->update(['password' => $validated['password']]);
+        $activityLogger->record(ActivityAction::PasswordChanged, $user);
 
         $this->logoutOtherDevicesKeepingThisOne($validated['password']);
         session()->regenerate();

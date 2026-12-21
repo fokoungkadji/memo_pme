@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Profile;
 
+use App\Enums\ActivityAction;
 use App\Livewire\Profile\DeleteAccount;
 use App\Models\ActivityLog;
 use App\Models\Conversation;
@@ -36,10 +37,66 @@ class DeleteAccountTest extends TestCase
             ->set('password', self::PASSWORD)
             ->call('delete')
             ->assertHasNoErrors()
-            ->assertRedirect('/');
+            ->assertRedirect('/')
+            ->assertNotDispatched('profile-action-started');
 
         $this->assertDatabaseMissing('users', ['id' => $user->id]);
         $this->assertGuest();
+    }
+
+    public function test_a_failed_attempt_tells_the_other_forms_to_clear_their_success_message(): void
+    {
+        Livewire::actingAs($this->userWithKnownPassword())
+            ->test(DeleteAccount::class)
+            ->set('password', 'Mauvais-mot-de-passe1')
+            ->call('delete')
+            ->assertDispatched('profile-action-started');
+
+        Livewire::actingAs($this->userWithKnownPassword())
+            ->test(DeleteAccount::class)
+            ->call('delete')
+            ->assertHasErrors(['password'])
+            ->assertDispatched('profile-action-started');
+    }
+
+    public function test_deleting_the_account_is_logged_before_the_deletion_with_the_ip_and_no_personal_data(): void
+    {
+        $user = $this->userWithKnownPassword();
+
+        Livewire::actingAs($user)
+            ->test(DeleteAccount::class)
+            ->set('password', self::PASSWORD)
+            ->call('delete');
+
+        $log = ActivityLog::query()->where('action', ActivityAction::AccountDeleted->value)->sole();
+
+        $this->assertNull($log->user_id);
+        $this->assertSame('127.0.0.1', $log->ip_address);
+        $this->assertSame(['id', 'user_id', 'action', 'ip_address', 'created_at'], array_keys($log->getAttributes()));
+        $this->assertStringNotContainsString($user->email, json_encode($log->getAttributes()));
+    }
+
+    public function test_the_deletion_log_line_is_rolled_back_when_the_last_admin_is_protected(): void
+    {
+        $admin = User::factory()->admin()->create(['password' => self::PASSWORD]);
+
+        Livewire::actingAs($admin)
+            ->test(DeleteAccount::class)
+            ->set('password', self::PASSWORD)
+            ->call('delete')
+            ->assertHasErrors(['password']);
+
+        $this->assertDatabaseMissing('activity_logs', ['action' => ActivityAction::AccountDeleted->value]);
+    }
+
+    public function test_a_wrong_password_writes_no_deletion_log_line(): void
+    {
+        Livewire::actingAs($this->userWithKnownPassword())
+            ->test(DeleteAccount::class)
+            ->set('password', 'Mauvais-mot-de-passe1')
+            ->call('delete');
+
+        $this->assertDatabaseMissing('activity_logs', ['action' => ActivityAction::AccountDeleted->value]);
     }
 
     public function test_a_wrong_password_deletes_nothing(): void

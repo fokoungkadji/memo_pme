@@ -14,7 +14,10 @@
             <div class="flex items-center gap-3">
                 <a href="{{ route('profile') }}" class="max-w-32 truncate text-sm font-medium text-slate-700 hover:text-indigo-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 sm:max-w-48" title="Mon profil">
                     <span class="sm:hidden">Profil</span>
-                    <span class="hidden sm:inline">{{ auth()->user()?->name }}</span>
+                    <span class="hidden sm:inline"
+                          x-data="{ name: @js(auth()->user()?->name) }"
+                          x-on:profile-name-updated.window="name = $event.detail.name"
+                          x-text="name">{{ auth()->user()?->name }}</span>
                 </a>
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf

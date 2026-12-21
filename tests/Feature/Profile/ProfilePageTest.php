@@ -33,4 +33,19 @@ class ProfilePageTest extends TestCase
             ->assertSee('Changer le mot de passe')
             ->assertSee('Supprimer mon compte');
     }
+
+    public function test_the_header_name_follows_the_profile_name_without_a_reload(): void
+    {
+        $this->actingAs(User::factory()->create(['name' => 'Awa Diop']))
+            ->get(route('profile'))
+            ->assertSee('x-on:profile-name-updated.window="name = $event.detail.name"', false)
+            ->assertSee('Awa Diop');
+    }
+
+    public function test_the_header_name_is_escaped(): void
+    {
+        $this->actingAs(User::factory()->create(['name' => '<script>alert(1)</script>']))
+            ->get(route('profile'))
+            ->assertDontSee('<script>alert(1)</script>', false);
+    }
 }

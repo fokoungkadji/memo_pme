@@ -2,24 +2,31 @@
 
 namespace App\Livewire\Profile;
 
+use App\Enums\ActivityAction;
+use App\Enums\VerificationEmailOutcome;
 use App\Livewire\Auth\VerifyEmail;
 use App\Livewire\Concerns\ConfirmsCurrentPassword;
+use App\Livewire\Concerns\DismissesSuccessMessage;
 use App\Livewire\Concerns\LimitsAttempts;
 use App\Livewire\Concerns\LogsOutOtherDevices;
 use App\Models\User;
+use App\Services\ActivityLogger;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Throwable;
 
 class UpdateProfile extends Component
 {
     use ConfirmsCurrentPassword;
+    use DismissesSuccessMessage;
     use LimitsAttempts;
     use LogsOutOtherDevices;
 
@@ -29,7 +36,19 @@ class UpdateProfile extends Component
 
     public string $current_password = '';
 
-    public bool $saved = false;
+    /**
+     * Issue de l'envoi de l'email de validation qui vient de suivre un changement d'email ;
+     * null tant qu'aucun envoi n'a eu lieu pendant cette visite de la page.
+     */
+    #[Locked]
+    public ?VerificationEmailOutcome $verificationOutcome = null;
+
+    /**
+     * Secondes avant de pouvoir redemander l'email de validation, quand la limite de renvoi
+     * a bloqué l'envoi ; null sinon.
+     */
+    #[Locked]
+    public ?int $verificationRetryAfter = null;
 
     public function mount(): void
     {
@@ -44,9 +63,9 @@ class UpdateProfile extends Component
      * aucun identifiant n'est reçu du navigateur. Changer l'email demande le mot
      * de passe actuel et déconnecte les autres sessions.
      */
-    public function save(): void
+    public function save(ActivityLogger $activityLogger): void
     {
-        $this->saved = false;
+        $this->beginAction();
         $user = $this->currentUser();
 
         $this->name = trim($this->name);
@@ -58,6 +77,7 @@ class UpdateProfile extends Component
         ]);
 
         $emailChanged = $validated['email'] !== Str::lower($user->email);
+        $nameChanged = $validated['name'] !== $user->name;
 
         if ($emailChanged && ! $this->passwordIsConfirmed()) {
             return;
@@ -68,6 +88,12 @@ class UpdateProfile extends Component
 
         if (! $this->persist($user, $validated, $emailChanged)) {
             return;
+        }
+
+        $this->recordChanges($activityLogger, $user, $nameChanged, $emailChanged);
+
+        if ($nameChanged) {
+            $this->dispatch('profile-name-updated', name: $user->name);
         }
 
         if ($emailChanged) {
@@ -82,6 +108,10 @@ class UpdateProfile extends Component
     {
         return view('livewire.profile.update-profile', [
             'emailIsVerified' => $this->currentUser()->hasVerifiedEmail(),
+            'verificationOutcome' => $this->verificationOutcome,
+            'verificationRetryMinutes' => $this->verificationRetryAfter === null
+                ? null
+                : max(1, (int) ceil($this->verificationRetryAfter / 60)),
         ]);
     }
 
@@ -149,13 +179,18 @@ class UpdateProfile extends Component
      * Envoie l'email de validation à la nouvelle adresse, avec la même limite que le bouton
      * « Renvoyer » : sans elle, alterner les adresses ferait de l'application un relais de
      * courrier. Une limite atteinte ou une panne d'envoi n'annule pas le changement : la panne
-     * est rapportée, et l'utilisateur peut renvoyer l'email depuis le bandeau.
+     * est rapportée (journal Laravel), et l'utilisateur peut renvoyer l'email depuis le bandeau,
+     * qui dit honnêtement ce qui s'est passé.
      */
     private function sendVerificationEmail(User $user): void
     {
         $limits = VerifyEmail::resendLimits($user);
+        $blockedLimit = $this->blockedLimit($limits);
 
-        if ($this->blockedLimit($limits) !== null) {
+        if ($blockedLimit !== null) {
+            $this->verificationOutcome = VerificationEmailOutcome::Throttled;
+            $this->verificationRetryAfter = RateLimiter::availableIn($blockedLimit['key']);
+
             return;
         }
 
@@ -163,8 +198,31 @@ class UpdateProfile extends Component
 
         try {
             $user->sendEmailVerificationNotification();
+            $this->verificationOutcome = VerificationEmailOutcome::Sent;
         } catch (Throwable $exception) {
             report($exception);
+            $this->verificationOutcome = VerificationEmailOutcome::Failed;
+        }
+    }
+
+    protected function clearFeedback(): void
+    {
+        $this->saved = false;
+        $this->verificationOutcome = null;
+        $this->verificationRetryAfter = null;
+    }
+
+    /**
+     * Journalise ce qui a changé, sans aucune valeur : ni ancien ni nouveau nom ou email.
+     */
+    private function recordChanges(ActivityLogger $activityLogger, User $user, bool $nameChanged, bool $emailChanged): void
+    {
+        if ($nameChanged) {
+            $activityLogger->record(ActivityAction::ProfileUpdated, $user);
+        }
+
+        if ($emailChanged) {
+            $activityLogger->record(ActivityAction::EmailChanged, $user);
         }
     }
 

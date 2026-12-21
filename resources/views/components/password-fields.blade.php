@@ -24,17 +24,28 @@
             return 2 + bonus
         },
         get matches() { return this.confirmation === this.password },
+        edited: false,
+        init() {
+            Livewire.hook('commit', ({ component, succeed }) => {
+                if (component.el.contains(this.$el)) {
+                    succeed(() => { this.edited = false })
+                }
+            })
+        },
+        get confirmationConflicts() { return (this.confirmation ?? '') !== '' && ! this.matches },
     }"
      class="space-y-5">
     <div>
         <label for="password" class="block text-sm font-medium">Mot de passe</label>
-        <input id="password" type="password" x-model="password" autocomplete="new-password" required
+        <input id="password" type="password" x-model="password" x-on:input="edited = true" autocomplete="new-password" required
                aria-describedby="password-help password-strength @error('password') password-error @enderror"
                @error('password') aria-invalid="true" @enderror
                class="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-base shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30">
         <p id="password-help" class="mt-1 text-xs text-slate-500">{{ \App\Livewire\Auth\Register::MIN_LENGTH }} caractères minimum, avec au moins une majuscule, une minuscule et un chiffre.</p>
         @error('password')
-            <p id="password-error" role="alert" class="mt-1 text-sm text-red-700">{{ $message }}</p>
+            {{-- Erreur du dernier envoi : visible tant que l'utilisateur n'a pas retapé le mot de passe depuis la dernière réponse du serveur, puis masquée dès qu'il est valide (sauf confirmation qui ne correspond pas). --}}
+            <p id="password-error" role="alert" class="mt-1 text-sm text-red-700" x-cloak
+               x-show="! edited || ! isValid || confirmationConflicts">{{ $message }}</p>
         @enderror
 
         <div id="password-strength" class="mt-3" x-show="! isEmpty" x-cloak>
@@ -62,7 +73,7 @@
 
     <div>
         <label for="password_confirmation" class="block text-sm font-medium">Confirmer le mot de passe</label>
-        <input id="password_confirmation" type="password" x-model="confirmation" autocomplete="new-password" required
+        <input id="password_confirmation" type="password" x-model="confirmation" x-on:input="edited = true" autocomplete="new-password" required
                aria-describedby="confirmation-status"
                class="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-base shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30">
         <p id="confirmation-status" class="mt-1 text-xs" aria-live="polite"

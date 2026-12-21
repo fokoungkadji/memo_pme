@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Profile;
 
+use App\Enums\ActivityAction;
 use App\Livewire\Profile\UpdatePassword;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -183,5 +184,79 @@ class UpdatePasswordTest extends TestCase
             ->withSession(['password_hash_web' => $oldHash])
             ->get(route('dashboard'))
             ->assertRedirect(route('login'));
+    }
+
+    public function test_changing_the_password_is_logged_without_any_value(): void
+    {
+        $user = $this->userWithKnownPassword();
+
+        Livewire::actingAs($user)
+            ->test(UpdatePassword::class)
+            ->set('current_password', self::CURRENT_PASSWORD)
+            ->set('password', self::NEW_PASSWORD)
+            ->set('password_confirmation', self::NEW_PASSWORD)
+            ->call('save');
+
+        $this->assertSame([ActivityAction::PasswordChanged], $user->activityLogs()->pluck('action')->all());
+        $this->assertSame(['id', 'user_id', 'action', 'ip_address', 'created_at'], array_keys($user->activityLogs()->firstOrFail()->getAttributes()));
+    }
+
+    public function test_a_refused_password_change_writes_no_log_line(): void
+    {
+        $user = $this->userWithKnownPassword();
+
+        Livewire::actingAs($user)
+            ->test(UpdatePassword::class)
+            ->set('current_password', 'Mauvais-mot-de-passe1')
+            ->set('password', self::NEW_PASSWORD)
+            ->set('password_confirmation', self::NEW_PASSWORD)
+            ->call('save');
+
+        $this->assertSame(0, $user->activityLogs()->count());
+    }
+
+    public function test_the_current_password_attribute_is_translated_in_validation_errors(): void
+    {
+        Livewire::actingAs($this->userWithKnownPassword())
+            ->test(UpdatePassword::class)
+            ->set('password', self::NEW_PASSWORD)
+            ->set('password_confirmation', self::NEW_PASSWORD)
+            ->call('save')
+            ->assertSee('Le champ mot de passe actuel est obligatoire.');
+    }
+
+    public function test_the_success_message_is_cleared_by_the_next_action_of_another_form(): void
+    {
+        $user = $this->userWithKnownPassword();
+        $component = Livewire::actingAs($user)->test(UpdatePassword::class);
+
+        $component
+            ->set('current_password', self::CURRENT_PASSWORD)
+            ->set('password', self::NEW_PASSWORD)
+            ->set('password_confirmation', self::NEW_PASSWORD)
+            ->call('save')
+            ->assertSet('saved', true)
+            ->assertSee('Votre mot de passe a été modifié.')
+            ->call('dismissSuccessMessage', 'un-autre-composant')
+            ->assertSet('saved', false)
+            ->assertDontSee('Votre mot de passe a été modifié.');
+    }
+
+    public function test_a_failed_attempt_clears_the_previous_success_message(): void
+    {
+        $component = Livewire::actingAs($this->userWithKnownPassword())->test(UpdatePassword::class);
+
+        $component
+            ->set('current_password', self::CURRENT_PASSWORD)
+            ->set('password', self::NEW_PASSWORD)
+            ->set('password_confirmation', self::NEW_PASSWORD)
+            ->call('save')
+            ->assertSet('saved', true)
+            ->set('current_password', 'Mauvais-mot-de-passe1')
+            ->set('password', 'Autre-mot-de-passe88')
+            ->set('password_confirmation', 'Autre-mot-de-passe88')
+            ->call('save')
+            ->assertSet('saved', false)
+            ->assertDispatched('profile-action-started');
     }
 }
