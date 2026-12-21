@@ -129,6 +129,47 @@ class LoginTest extends TestCase
         Event::assertNotDispatched(LoginEvent::class);
     }
 
+    public function test_login_is_rate_limited_per_ip_whatever_the_email(): void
+    {
+        User::factory()->create(['email' => 'awa@example.com']);
+
+        for ($attempt = 1; $attempt <= 20; $attempt++) {
+            $this->loginWith("inconnu{$attempt}@example.com", 'mauvais-mot-de-passe')
+                ->assertSee('Ces identifiants ne correspondent à aucun compte');
+        }
+
+        $this->loginWith('awa@example.com', 'password')
+            ->assertHasErrors(['email'])
+            ->assertSee('Trop de tentatives de connexion');
+
+        $this->assertGuest();
+    }
+
+    public function test_a_successful_login_does_not_reset_the_ip_counter(): void
+    {
+        User::factory()->create(['email' => 'awa@example.com']);
+
+        for ($attempt = 1; $attempt <= 19; $attempt++) {
+            $this->loginWith("inconnu{$attempt}@example.com", 'mauvais-mot-de-passe');
+        }
+        $this->loginWith('awa@example.com', 'password')->assertHasNoErrors();
+        auth()->logout();
+
+        $this->loginWith('inconnu20@example.com', 'mauvais-mot-de-passe');
+        $this->loginWith('awa@example.com', 'password')->assertSee('Trop de tentatives de connexion');
+    }
+
+    public function test_attempts_on_a_deactivated_account_count_for_the_ip_limit(): void
+    {
+        User::factory()->create(['email' => 'awa@example.com', 'is_active' => false]);
+
+        for ($attempt = 1; $attempt <= 20; $attempt++) {
+            $this->loginWith("inconnu{$attempt}@example.com", 'mauvais-mot-de-passe');
+        }
+
+        $this->loginWith('awa@example.com', 'password')->assertSee('Trop de tentatives de connexion');
+    }
+
     public function test_the_rate_limit_ignores_email_case(): void
     {
         User::factory()->create(['email' => 'awa@example.com']);

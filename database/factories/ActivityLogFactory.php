@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\ActivityAction;
 use App\Models\ActivityLog;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -20,7 +21,7 @@ class ActivityLogFactory extends Factory
     {
         return [
             'user_id' => User::factory(),
-            'action' => fake()->randomElement(['login', 'logout', 'document.upload', 'document.delete', 'ai.request']),
+            'action' => fake()->randomElement(ActivityAction::cases()),
             'ip_address' => fake()->ipv4(),
         ];
     }
