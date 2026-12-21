@@ -68,6 +68,8 @@ jobs:
           cat > .env <<'EOF'
           APP_ENV=testing
           APP_KEY=
+          APP_LOCALE=fr
+          APP_FALLBACK_LOCALE=fr
           DB_CONNECTION=mariadb
           DB_HOST=127.0.0.1
           DB_PORT=3306
