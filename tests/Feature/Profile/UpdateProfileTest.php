@@ -8,9 +8,12 @@ use App\Http\Middleware\EnsureAccountIsActive;
 use App\Livewire\Auth\VerifyEmail;
 use App\Livewire\Profile\UpdateProfile;
 use App\Models\User;
+use App\Notifications\EmailChangedNotification;
 use App\Notifications\VerifyEmailNotification;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Notifications\Dispatcher as NotificationDispatcher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Session\Middleware\AuthenticateSession;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Exceptions;
@@ -414,6 +417,65 @@ class UpdateProfileTest extends TestCase
             ->assertDontSee('vient de vous être envoyé');
 
         $this->assertSame('apres@example.com', $user->refresh()->email);
+        Notification::assertNotSentTo($user, VerifyEmailNotification::class);
+    }
+
+    public function test_the_previous_address_is_warned_with_the_date_when_the_email_changes(): void
+    {
+        Notification::fake();
+        $this->travelTo(CarbonImmutable::parse('2026-03-14 09:05:00', 'UTC'));
+        $user = User::factory()->create(['email' => 'avant@example.com']);
+
+        Livewire::actingAs($user)
+            ->test(UpdateProfile::class)
+            ->set('email', 'apres@example.com')
+            ->set('current_password', self::PASSWORD)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        Notification::assertSentOnDemandTimes(EmailChangedNotification::class, 1);
+        Notification::assertSentOnDemand(
+            EmailChangedNotification::class,
+            function (EmailChangedNotification $notification, array $channels, AnonymousNotifiable $notifiable): bool {
+                $mail = $notification->toMail($notifiable);
+                $text = implode("\n", [...$mail->introLines, ...$mail->outroLines]);
+
+                return $notifiable->routeNotificationFor('mail') === 'avant@example.com'
+                    && $mail->subject === 'Votre adresse email a été modifiée — Mémo_PME'
+                    && str_contains($text, 'le 14/03/2026 à 10:05')
+                    && $mail->actionUrl === null
+                    && ! str_contains($text, 'apres@example.com');
+            },
+        );
+    }
+
+    public function test_an_unverified_previous_address_is_not_warned(): void
+    {
+        Notification::fake();
+        $user = User::factory()->unverified()->create(['email' => 'jamais-validee@example.com']);
+
+        Livewire::actingAs($user)
+            ->test(UpdateProfile::class)
+            ->set('email', 'apres@example.com')
+            ->set('current_password', self::PASSWORD)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        Notification::assertSentOnDemandTimes(EmailChangedNotification::class, 0);
+    }
+
+    public function test_the_previous_address_is_not_warned_when_the_change_is_refused(): void
+    {
+        Notification::fake();
+        $user = User::factory()->create(['email' => 'avant@example.com']);
+
+        Livewire::actingAs($user)
+            ->test(UpdateProfile::class)
+            ->set('email', 'apres@example.com')
+            ->set('current_password', 'mauvais-mot-de-passe')
+            ->call('save')
+            ->assertHasErrors('current_password');
+
         Notification::assertNothingSent();
     }
 
