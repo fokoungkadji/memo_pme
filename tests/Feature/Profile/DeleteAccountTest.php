@@ -1,0 +1,200 @@
+<?php
+
+namespace Tests\Feature\Profile;
+
+use App\Livewire\Profile\DeleteAccount;
+use App\Models\ActivityLog;
+use App\Models\Conversation;
+use App\Models\Document;
+use App\Models\DocumentChunk;
+use App\Models\Message;
+use App\Models\Purchase;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
+use Livewire\Livewire;
+use RuntimeException;
+use Tests\TestCase;
+
+class DeleteAccountTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const PASSWORD = 'Mot-de-passe-solide42';
+
+    private function userWithKnownPassword(): User
+    {
+        return User::factory()->create(['password' => self::PASSWORD]);
+    }
+
+    public function test_a_user_can_delete_their_account_with_their_password(): void
+    {
+        $user = $this->userWithKnownPassword();
+
+        Livewire::actingAs($user)
+            ->test(DeleteAccount::class)
+            ->set('password', self::PASSWORD)
+            ->call('delete')
+            ->assertHasNoErrors()
+            ->assertRedirect('/');
+
+        $this->assertDatabaseMissing('users', ['id' => $user->id]);
+        $this->assertGuest();
+    }
+
+    public function test_a_wrong_password_deletes_nothing(): void
+    {
+        $user = $this->userWithKnownPassword();
+
+        Livewire::actingAs($user)
+            ->test(DeleteAccount::class)
+            ->set('password', 'Mauvais-mot-de-passe1')
+            ->call('delete')
+            ->assertHasErrors(['password'])
+            ->assertSee('Le mot de passe saisi est incorrect.')
+            ->assertNoRedirect();
+
+        $this->assertDatabaseHas('users', ['id' => $user->id]);
+    }
+
+    public function test_an_empty_password_is_rejected(): void
+    {
+        $user = $this->userWithKnownPassword();
+
+        Livewire::actingAs($user)
+            ->test(DeleteAccount::class)
+            ->call('delete')
+            ->assertHasErrors(['password' => 'required']);
+
+        $this->assertDatabaseHas('users', ['id' => $user->id]);
+    }
+
+    public function test_the_users_data_is_deleted_with_the_account(): void
+    {
+        $user = $this->userWithKnownPassword();
+        $document = Document::factory()->for($user)->create();
+        $chunk = DocumentChunk::factory()->for($document)->create();
+        $conversation = Conversation::factory()->for($user)->create();
+        $message = Message::factory()->for($conversation)->create();
+        $otherDocument = Document::factory()->create();
+
+        Livewire::actingAs($user)
+            ->test(DeleteAccount::class)
+            ->set('password', self::PASSWORD)
+            ->call('delete');
+
+        $this->assertDatabaseMissing('documents', ['id' => $document->id]);
+        $this->assertDatabaseMissing('document_chunks', ['id' => $chunk->id]);
+        $this->assertDatabaseMissing('conversations', ['id' => $conversation->id]);
+        $this->assertDatabaseMissing('messages', ['id' => $message->id]);
+        $this->assertDatabaseHas('documents', ['id' => $otherDocument->id]);
+    }
+
+    public function test_purchases_and_activity_logs_are_kept_without_owner(): void
+    {
+        $user = $this->userWithKnownPassword();
+        $purchase = Purchase::factory()->for($user)->create();
+        $log = ActivityLog::factory()->for($user)->create();
+
+        Livewire::actingAs($user)
+            ->test(DeleteAccount::class)
+            ->set('password', self::PASSWORD)
+            ->call('delete');
+
+        $this->assertNull($purchase->refresh()->user_id);
+        $this->assertNull($log->refresh()->user_id);
+    }
+
+    public function test_the_stored_files_of_the_documents_are_deleted(): void
+    {
+        Storage::fake();
+        $user = $this->userWithKnownPassword();
+        Storage::put('documents/mien.pdf', 'contenu');
+        Storage::put('documents/autre.pdf', 'contenu');
+        Document::factory()->for($user)->create(['file_path' => 'documents/mien.pdf']);
+        Document::factory()->create(['file_path' => 'documents/autre.pdf']);
+
+        Livewire::actingAs($user)
+            ->test(DeleteAccount::class)
+            ->set('password', self::PASSWORD)
+            ->call('delete');
+
+        Storage::assertMissing('documents/mien.pdf');
+        Storage::assertExists('documents/autre.pdf');
+    }
+
+    public function test_the_last_admin_cannot_delete_their_account(): void
+    {
+        $admin = User::factory()->admin()->create(['password' => self::PASSWORD]);
+
+        Livewire::actingAs($admin)
+            ->test(DeleteAccount::class)
+            ->set('password', self::PASSWORD)
+            ->call('delete')
+            ->assertHasErrors(['password'])
+            ->assertSee('dernier compte administrateur')
+            ->assertNoRedirect();
+
+        $this->assertDatabaseHas('users', ['id' => $admin->id]);
+    }
+
+    public function test_an_admin_can_delete_their_account_when_another_admin_exists(): void
+    {
+        $admin = User::factory()->admin()->create(['password' => self::PASSWORD]);
+        User::factory()->admin()->create();
+
+        Livewire::actingAs($admin)
+            ->test(DeleteAccount::class)
+            ->set('password', self::PASSWORD)
+            ->call('delete')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseMissing('users', ['id' => $admin->id]);
+    }
+
+    public function test_wrong_password_attempts_are_rate_limited(): void
+    {
+        $user = $this->userWithKnownPassword();
+        $component = Livewire::actingAs($user)->test(DeleteAccount::class);
+
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $component->set('password', 'Mauvais-mot-de-passe1')->call('delete');
+        }
+
+        $component->set('password', self::PASSWORD)
+            ->call('delete')
+            ->assertHasErrors(['password'])
+            ->assertSee('Trop de tentatives');
+
+        $this->assertDatabaseHas('users', ['id' => $user->id]);
+    }
+
+    public function test_the_session_is_kept_when_the_deletion_is_refused(): void
+    {
+        $admin = User::factory()->admin()->create(['password' => self::PASSWORD]);
+
+        Livewire::actingAs($admin)
+            ->test(DeleteAccount::class)
+            ->set('password', self::PASSWORD)
+            ->call('delete');
+
+        $this->assertAuthenticatedAs($admin);
+    }
+
+    public function test_a_storage_failure_does_not_block_the_deletion(): void
+    {
+        $user = $this->userWithKnownPassword();
+        Document::factory()->for($user)->create(['file_path' => 'documents/mien.pdf']);
+        Storage::shouldReceive('delete')->once()->andThrow(new RuntimeException('Stockage indisponible'));
+
+        Livewire::actingAs($user)
+            ->test(DeleteAccount::class)
+            ->set('password', self::PASSWORD)
+            ->call('delete')
+            ->assertHasNoErrors()
+            ->assertRedirect('/');
+
+        $this->assertDatabaseMissing('users', ['id' => $user->id]);
+        $this->assertGuest();
+    }
+}
