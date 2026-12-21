@@ -55,6 +55,13 @@ class DownloadDocumentTest extends TestCase
             ->assertNotFound();
     }
 
+    public function test_an_identifier_too_large_for_an_integer_gives_a_not_found_page(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->get('/documents/99999999999999999999999/telecharger')
+            ->assertNotFound();
+    }
+
     public function test_guests_cannot_download_a_document(): void
     {
         $document = $this->storedDocumentFor(User::factory()->create(), 'secret');

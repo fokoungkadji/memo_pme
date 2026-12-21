@@ -38,10 +38,16 @@ Route::middleware(['throttle:60,1', 'auth', 'auth.session', 'active'])->group(fu
     Route::middleware('verified')->group(function (): void {
         Route::view('/tableau-de-bord', 'dashboard')->name('dashboard');
 
+        // Identifiant de document : 18 chiffres au plus, pour rester sous PHP_INT_MAX
+        // (au-delà, le paramètre int lèverait une TypeError, donc une erreur 500, au lieu d'un 404).
+        $documentId = '[0-9]{1,18}';
+
         Route::get('/documents', DocumentIndex::class)->name('documents.index');
-        Route::get('/documents/{document}', ShowDocument::class)->whereNumber('document')->name('documents.show');
+        Route::get('/documents/{document}', ShowDocument::class)
+            ->where('document', $documentId)
+            ->name('documents.show');
         Route::get('/documents/{document}/telecharger', DownloadDocumentController::class)
-            ->whereNumber('document')
+            ->where('document', $documentId)
             ->name('documents.download');
     });
 });

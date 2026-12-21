@@ -84,6 +84,13 @@ class ShowDocumentTest extends TestCase
             ->assertNotFound();
     }
 
+    public function test_an_identifier_too_large_for_an_integer_gives_a_not_found_page(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->get('/documents/99999999999999999999999')
+            ->assertNotFound();
+    }
+
     public function test_the_owner_can_update_the_title_and_description(): void
     {
         $user = User::factory()->create();
