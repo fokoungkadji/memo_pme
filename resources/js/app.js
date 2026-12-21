@@ -193,7 +193,23 @@ const paginationLinks = () => ({
     },
 });
 
+/**
+ * Menu de l'en-tête sur petit écran : replié par défaut, fermé par Échap.
+ */
+const mobileMenu = () => ({
+    open: false,
+
+    toggle() {
+        this.open = !this.open;
+    },
+
+    close() {
+        this.open = false;
+    },
+});
+
 document.addEventListener('alpine:init', () => {
+    Alpine.data('mobileMenu', mobileMenu);
     Alpine.data('paginationLinks', paginationLinks);
     Alpine.data('passwordFields', passwordFields);
     Alpine.data('deleteAccount', deleteAccount);
