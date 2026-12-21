@@ -1,9 +1,9 @@
-<div x-data="{ open: @js($errors->isNotEmpty()) }" class="mt-2">
+<div x-data="deleteAccount({{ $errors->isNotEmpty() ? 'true' : 'false' }})" class="mt-2">
     <p class="text-sm text-slate-600">
         Cette action est définitive : votre compte, vos documents et vos conversations seront supprimés.
     </p>
 
-    <button type="button" x-show="! open" x-on:click="open = true" aria-controls="delete-form"
+    <button type="button" x-show="! open" x-on:click="show()" aria-controls="delete-form"
             class="mt-4 w-full rounded-md border border-red-300 px-4 py-2.5 text-sm font-semibold text-red-700 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 sm:w-auto">
         Supprimer mon compte
     </button>
@@ -25,7 +25,7 @@
                 <span wire:loading.remove wire:target="delete">Supprimer définitivement mon compte</span>
                 <span wire:loading wire:target="delete">Suppression…</span>
             </button>
-            <button type="button" x-on:click="open = false; $wire.set('password', '')"
+            <button type="button" x-on:click="cancel()"
                     class="w-full rounded-md border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 sm:w-auto">
                 Annuler
             </button>

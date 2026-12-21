@@ -35,11 +35,9 @@ class RegisterTest extends TestCase
         $this->get(route('register'))
             ->assertOk()
             ->assertSee('Force du mot de passe')
-            ->assertSee(Register::MIN_LENGTH.' caractères minimum')
-            ->assertSee('Une majuscule')
-            ->assertSee('Une minuscule')
-            ->assertSee('Un chiffre')
-            ->assertSee('Les deux mots de passe');
+            ->assertSee(Register::MIN_LENGTH.' caractères minimum, avec au moins une majuscule, une minuscule et un chiffre.')
+            // Les critères et le message de confirmation sont rendus par Alpine.data('passwordFields') (resources/js/app.js).
+            ->assertSee('x-data="passwordFields($wire.$entangle(\'password\'), $wire.$entangle(\'password_confirmation\'), '.Register::MIN_LENGTH.')"', false);
     }
 
     public function test_authenticated_users_are_redirected_away_from_registration(): void

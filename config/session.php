@@ -169,7 +169,9 @@ return [
     |
     */
 
-    'secure' => env('SESSION_SECURE_COOKIE'),
+    // Mémo_PME : cookie réservé à HTTPS par défaut en production (le serveur de
+    // développement `php artisan serve` est en HTTP, d'où la valeur false ailleurs).
+    'secure' => env('SESSION_SECURE_COOKIE', env('APP_ENV') === 'production'),
 
     /*
     |--------------------------------------------------------------------------

@@ -11,7 +11,12 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
-#[Fillable(['type', 'label', 'credits', 'amount_cents', 'currency', 'status', 'payment_reference', 'paid_at', 'expires_at'])]
+/**
+ * Le montant, les crédits, le statut et la date de paiement ne sont pas assignables
+ * en masse : seul le code serveur les écrit (`forceFill`), d'après le pack choisi
+ * et la confirmation de paiement, jamais d'après des données venues du navigateur.
+ */
+#[Fillable(['type', 'label', 'currency', 'payment_reference', 'expires_at'])]
 class Purchase extends Model
 {
     /** @use HasFactory<PurchaseFactory> */

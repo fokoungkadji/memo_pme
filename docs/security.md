@@ -1,0 +1,243 @@
+# Sécurité de Mémo_PME
+
+Ce document reprend chaque exigence de sécurité du cahier des charges (section 19)
+et explique comment Mémo_PME la respecte, avec les fichiers et les tests qui le
+prouvent. Il liste ensuite les protections ajoutées en plus, les points laissés de
+côté (avec leur raison) et les règles que les prochaines fonctionnalités doivent suivre.
+
+État au 21 décembre 2026 : authentification, profil, validation par email et journal
+d'activité sont en place. Les documents, le chat, les achats et l'API viendront ensuite.
+
+## Résumé
+
+| Exigence du cahier des charges | Comment | Où | Preuve (tests) |
+|---|---|---|---|
+| Mots de passe hashés | bcrypt via le cast `hashed` | `app/Models/User.php` (`casts()`) | `RegisterTest.php`, `UpdatePasswordTest.php` (`Hash::check`) |
+| Protection CSRF | jeton de session sur tout POST (formulaires et Livewire) | middleware `PreventRequestForgery` du groupe `web` | `tests/Feature/Security/CsrfProtectionTest.php` |
+| Validation serveur des formulaires | `$this->validate()` dans chaque action Livewire | `app/Livewire/**` | `tests/Feature/Auth/*`, `tests/Feature/Profile/*` |
+| Protection XSS | échappement Blade, aucun `{!! !!}`, CSP avec nonce | vues, `app/Http/Middleware/SecurityHeaders.php` | `tests/Feature/Security/XssEscapingTest.php`, `SecurityHeadersTest.php` |
+| Requêtes SQL préparées | Eloquent et le query builder uniquement, aucun SQL brut | `app/` | revue de code (aucun `DB::raw`, `whereRaw`…) |
+| Contrôle des droits | middlewares, Policies, Gate | `routes/web.php`, `app/Policies/`, `AppServiceProvider` | `DocumentPolicyTest.php`, `AdminGateTest.php` |
+| HTTPS (Let's Encrypt) | Apache + certificat ; HSTS et cookie `secure` côté application | serveur, `SecurityHeaders`, `config/session.php` | `SecurityHeadersTest.php`, `ProductionConfigTest.php` |
+
+## 1. Mots de passe hashés
+
+- Le modèle `User` déclare `'password' => 'hashed'` (`app/Models/User.php`) : tout mot
+  de passe écrit dans le modèle est hashé avec bcrypt (12 tours, réglage par défaut de
+  Laravel). Le code ne hashe jamais lui-même, ce qui évite un double hash.
+- La vérification passe par `Hash::check()` (`Login::passwordMatches()`, trait
+  `ConfirmsCurrentPassword`). Quand l'email n'existe pas, `Login` calcule quand même
+  un hash : le temps de réponse ne révèle pas si un compte existe.
+- Le mot de passe et le jeton « se souvenir de moi » sont cachés de toute sérialisation
+  (`#[Hidden(['password', 'remember_token'])]`).
+- Règles de choix : 12 caractères minimum, une majuscule, une minuscule, un chiffre
+  (`Register::passwordRules()`). L'indicateur de force dans le navigateur n'est qu'une
+  aide : le serveur reste seul juge.
+
+## 2. Protection CSRF
+
+- Tous les formulaires classiques ont `@csrf` : la déconnexion
+  (`resources/views/components/layouts/app.blade.php`) et le renvoi de l'email de
+  validation (`resources/views/livewire/auth/verify-email.blade.php`).
+- Les autres formulaires sont des composants Livewire : chaque requête Livewire porte
+  le jeton CSRF de la session. La route de mise à jour de Livewire est redéclarée dans
+  `AppServiceProvider::limitLivewireRequests()` avec le groupe `web`, donc avec la
+  vérification CSRF.
+- Aucune route n'est exclue de la vérification (`bootstrap/app.php` ne contient aucun
+  `except`).
+- Le cookie de session est `SameSite=Lax` : un autre site ne peut pas envoyer de
+  requête POST avec la session de l'utilisateur.
+- Laravel désactive la vérification pendant les tests ; `CsrfProtectionTest` la
+  réactive et prouve qu'un POST sans jeton reçoit une erreur 419, sur la déconnexion
+  comme sur Livewire.
+
+## 3. Validation serveur des formulaires
+
+- Chaque action Livewire valide ses champs avant tout traitement (`$this->validate()`
+  dans `Register`, `Login`, `ForgotPassword`, `ResetPassword`, `UpdateProfile`,
+  `UpdatePassword`, `DeleteAccount`) : types (`string`, `email`), longueurs (`max:255`),
+  unicité de l'email (insensible à la casse), confirmation et force du mot de passe.
+- Les propriétés que le navigateur ne doit pas modifier sont verrouillées avec
+  `#[Locked]` (jeton de réinitialisation, état d'envoi de l'email de validation).
+- Aucun identifiant d'utilisateur ne vient du navigateur : les composants du profil
+  travaillent sur `Auth::user()`.
+- Les messages d'erreur sont en français et ne contiennent aucun détail technique
+  (`lang/fr/`, `tests/Feature/ValidationAttributesTest.php`).
+
+## 4. Protection XSS
+
+- Toutes les données affichées passent par `{{ }}`, qui échappe le HTML. Le projet ne
+  contient aucun `{!! !!}`, `x-html` ni `innerHTML`.
+- Aucune donnée utilisateur n'est écrite dans un attribut JavaScript : le nom affiché
+  dans l'en-tête est lu dans le texte déjà échappé par Blade
+  (`Alpine.data('headerName')`, `resources/js/app.js`).
+- **Content-Security-Policy** (`app/Http/Middleware/SecurityHeaders.php`) : le navigateur
+  n'exécute que les scripts servis par l'application et ceux qui portent le nonce
+  aléatoire de la requête. Un script injecté par une faille XSS n'a pas ce nonce : il
+  est bloqué. La politique n'autorise ni `unsafe-inline` ni `unsafe-eval`.
+- Pour que Livewire et Alpine fonctionnent sans `unsafe-eval`, Livewire charge la
+  version CSP d'Alpine (`config/livewire.php`, `csp_safe => true`). Cette version
+  n'évalue que des expressions simples dans les attributs ; la logique des composants
+  est déclarée dans `resources/js/app.js` (`Alpine.data`).
+- `XssEscapingTest` enregistre le nom `<script>alert("xss")</script><img src=x onerror=…>`
+  et vérifie qu'il ressort échappé sur le profil et le tableau de bord. La recette dans
+  Chrome a confirmé qu'il s'affiche comme du texte et qu'aucune erreur CSP n'apparaît.
+
+## 5. Requêtes SQL préparées
+
+- Toutes les requêtes passent par Eloquent ou le query builder, qui utilisent des
+  requêtes préparées (PDO, paramètres liés).
+- Le code applicatif ne contient aucun `DB::raw`, `whereRaw`, `selectRaw`,
+  `orderByRaw`, `DB::statement` ni `DB::select` avec du texte construit.
+- Les entrées sont aussi validées avant d'arriver à la base (section 3), et l'affectation
+  de masse est limitée (section 7).
+
+## 6. Contrôle des droits
+
+Trois niveaux :
+
+1. **Middlewares** (`routes/web.php`) : `auth` (connecté), `auth.session` (session
+   invalidée si le mot de passe change), `active` (compte non désactivé), `verified`
+   (email validé) pour les pages de l'application. Ils sont aussi rejoués sur chaque
+   requête Livewire (`Livewire::addPersistentMiddleware()` dans `AppServiceProvider`).
+2. **Policies** (`app/Policies/DocumentPolicy.php`), prête pour la gestion documentaire :
+   - le propriétaire peut lister, ajouter (email validé), consulter, modifier et
+     supprimer ses documents ;
+   - un autre utilisateur ne peut rien faire sur un document qui ne lui appartient pas ;
+   - un administrateur actif peut consulter et supprimer un document (cahier des
+     charges, section 14), mais pas le modifier ;
+   - un compte désactivé n'a aucun droit (`before()`), même sur ses propres documents.
+3. **Gate `access-admin`** (`AppServiceProvider`) : réservé aux administrateurs dont le
+   compte est actif (`User::isActiveAdmin()`). Les routes de l'espace d'administration
+   l'utiliseront avec `->middleware('can:access-admin')`.
+
+Une Policy contrôle un document précis ; elle ne filtre pas une liste. Les listes
+partent donc toujours de la relation de l'utilisateur (`$user->documents()`), et la
+recherche vectorielle filtre par `user_id` dans la requête SQL elle-même.
+
+Le dernier administrateur actif ne peut pas être supprimé (`User::booted()`,
+`LastAdminException`).
+
+## 7. Affectation de masse
+
+Chaque modèle déclare la liste blanche de ses champs (`#[Fillable]`). Les champs
+sensibles n'y figurent pas et ne sont écrits que par le code serveur :
+
+- `User` : `role`, `is_active`, `email_verified_at` ;
+- tous les modèles : `user_id` (posé par la relation, jamais par le formulaire) ;
+- `Purchase` : `status`, `paid_at`, `credits`, `amount_cents` (écrits avec `forceFill`
+  d'après le pack choisi et la confirmation de paiement).
+
+Test : `tests/Feature/Security/MassAssignmentTest.php`.
+
+## 8. HTTPS, cookies et en-têtes HTTP
+
+### HTTPS et HSTS
+
+Le site est servi en HTTPS par Apache avec un certificat Let's Encrypt. En production,
+l'application envoie en plus `Strict-Transport-Security: max-age=86400` (un jour) : le
+navigateur refuse ensuite toute connexion en HTTP au site pendant cette durée.
+
+La durée est volontairement courte au départ : une erreur de certificat ne bloque le
+site qu'un jour. **Pour l'allonger** une fois le HTTPS stable (après quelques semaines
+sans incident) :
+
+1. passer `SecurityHeaders::HSTS_MAX_AGE_SECONDS` à `2592000` (30 jours), puis à
+   `31536000` (un an) ;
+2. n'ajouter `includeSubDomains` que si tous les sous-domaines de
+   `fokoung-kadji.13h37.io` sont en HTTPS ;
+3. `preload` (liste intégrée aux navigateurs) demande un an et `includeSubDomains`, et
+   se retire difficilement : à éviter pour ce projet.
+
+### Cookies
+
+| Réglage | Valeur | Où |
+|---|---|---|
+| `HttpOnly` (inaccessible au JavaScript) | oui | `config/session.php` |
+| `SameSite` | `Lax` | `config/session.php` |
+| `Secure` (HTTPS seulement) | oui par défaut quand `APP_ENV=production` | `config/session.php` |
+| Durée de la session | 120 minutes d'inactivité | `SESSION_LIFETIME` |
+| Cookie « se souvenir de moi » | 30 jours (au lieu de 5 ans par défaut) | `config/auth.php` (`remember`) |
+
+La session est régénérée à la connexion, à l'inscription et au changement de mot de
+passe (pas de fixation de session), et invalidée à la déconnexion.
+
+### En-têtes de sécurité
+
+Posés sur toutes les réponses, pages d'erreur et requêtes Livewire comprises, par
+`app/Http/Middleware/SecurityHeaders.php` :
+
+| En-tête | Valeur | Protège contre |
+|---|---|---|
+| `Content-Security-Policy` | `default-src 'self'`, scripts et styles avec nonce, `frame-ancestors 'none'`, `form-action 'self'`, `base-uri 'self'`, `object-src 'none'` | XSS, injection de formulaires, clickjacking |
+| `X-Frame-Options` | `DENY` | clickjacking (anciens navigateurs) |
+| `X-Content-Type-Options` | `nosniff` | interprétation d'un fichier comme script |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` ; `no-referrer` sur la page de réinitialisation (son adresse contient un jeton) | fuite d'adresses vers d'autres sites |
+| `Permissions-Policy` | `camera=(), microphone=(), geolocation=()` | accès aux capteurs |
+| `Strict-Transport-Security` | `max-age=86400`, en production seulement | retour en HTTP |
+
+L'en-tête `X-Powered-By` (version de PHP) est retiré. En développement, quand
+`npm run dev` tourne, la CSP autorise aussi le serveur Vite (fichier `public/hot`).
+
+## 9. Erreurs et configuration de production
+
+- `APP_DEBUG` vaut `false` par défaut (`config/app.php`). Les pages d'erreur 403, 404,
+  419, 429, 500 et 503 sont en français et n'affichent aucun détail technique
+  (`resources/views/errors/`).
+- L'application refuse de servir des pages en production avec `MAIL_MAILER=log` (les
+  liens de validation et de réinitialisation, valides, seraient écrits dans les
+  journaux) ou `array` (aucun email ne partirait) : `app/Support/EnsureSafeProductionConfig.php`.
+  Les commandes Artisan ne sont pas bloquées, pour que l'installation (`composer install`)
+  fonctionne avant que le `.env` soit complet.
+- `.env.example` liste les valeurs obligatoires en production : `APP_ENV=production`,
+  `APP_DEBUG=false`, `LOG_LEVEL=warning`, `SESSION_SECURE_COOKIE=true`, un vrai
+  serveur SMTP. Aucun secret n'est versionné (`.env` est ignoré par git).
+
+## 10. Limites de débit et journal
+
+- Toutes les routes ont une limite de débit (`RateLimitedRoutesTest` le vérifie) :
+  60 requêtes par minute sur les pages et `/up`, 120 par minute sur les requêtes
+  Livewire, 6 par minute sur le lien de validation.
+- Les actions sensibles ont en plus leur propre limite : connexion (5 échecs par minute
+  par email et IP, 20 échecs en 10 minutes par IP), inscription (20 essais en
+  10 minutes par IP), mot de passe oublié, réinitialisation, renvoi de l'email de
+  validation, confirmation du mot de passe actuel (5 essais par minute).
+- Le journal d'activité (`app/Services/ActivityLogger.php`) enregistre la date,
+  l'utilisateur, l'action et l'adresse IP, sans aucun texte libre ni secret.
+- La route Sanctum `sanctum/csrf-cookie` est coupée (`config/sanctum.php`) : l'API
+  utilisera des jetons Bearer, pas l'authentification par cookie.
+
+## 11. Dépendances et intégration continue
+
+La CI (`.github/workflows/ci.yml`) lance à chaque push et chaque pull request :
+
+- `composer audit` et `npm audit --audit-level=high` (failles connues des dépendances) ;
+- Pint (style), Larastan niveau 5 (analyse statique) et la suite de tests, sur PHP 8.4
+  et 8.5.
+
+## 12. Points laissés de côté, et pourquoi
+
+| Point | Décision | Raison |
+|---|---|---|
+| Épingler les actions GitHub sur un SHA de commit | non fait | gain faible pour un projet étudiant ; demande de suivre chaque mise à jour à la main. Les permissions de la CI sont limitées à `contents: read`. |
+| Message « email déjà utilisé » à l'inscription | conservé | révèle qu'un compte existe, mais c'est un compromis courant et l'inscription est limitée à 20 essais en 10 minutes par IP. L'éviter demanderait d'envoyer un email « vous avez déjà un compte ». |
+| Alertes de l'outil AgentShield (`/security-scan`) | faux positifs | les « clés Azure » sont les empreintes `integrity` de `package-lock.json` ; les « défenses de prompt » visent CLAUDE.md, qui contient des consignes de développement et n'est pas un prompt envoyé à un modèle. |
+| `ServerTokens Prod` et `expose_php = Off` | à faire sur le serveur | réglages d'Apache et de PHP, hors du dépôt. L'application retire déjà `X-Powered-By`. |
+
+## 13. Règles pour les prochaines fonctionnalités
+
+- **Droits** : chaque action sur un document appelle `$this->authorize('view' | 'update'
+  | 'delete', $document)` ; chaque liste part de `$user->documents()` ; l'espace
+  d'administration est protégé par `can:access-admin`.
+- **Identifiants venus du navigateur** : propriétés Livewire `#[Locked]`, et le modèle
+  est rechargé depuis la relation de l'utilisateur, jamais avec `Document::find($id)`.
+- **SQL brut** (recherche vectorielle `VEC_DISTANCE`) : paramètres liés uniquement
+  (`?`), filtre `user_id` dans la requête.
+- **Dépôt de fichiers** : type MIME vérifié côté serveur, taille maximale, nom de
+  fichier généré par le serveur, stockage hors du dossier public.
+- **Réponses de l'IA** : affichées avec `{{ }}` ou un rendu Markdown assaini, jamais
+  avec `{!! !!}` ; le contenu des documents est traité comme non fiable dans le prompt.
+- **Paiements** : montant et crédits calculés par le serveur ; webhook signé et
+  idempotent ; champs de paiement écrits avec `forceFill`.
+- **Alpine** : pas de JavaScript complexe dans les attributs (la CSP le bloque) ; la
+  logique va dans `resources/js/app.js`.

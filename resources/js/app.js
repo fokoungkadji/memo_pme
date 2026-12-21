@@ -1,1 +1,153 @@
-//
+/*
+ * Composants Alpine de l'application.
+ *
+ * La Content-Security-Policy interdit `unsafe-eval` : Livewire charge donc la
+ * version CSP d'Alpine (config/livewire.php, `csp_safe`), qui n'évalue que des
+ * expressions simples dans les attributs (propriété, appel, comparaison, ternaire,
+ * affectation). Toute logique plus riche (getter, expression régulière, `??`,
+ * plusieurs instructions) doit vivre ici, dans un `Alpine.data()`.
+ */
+
+/**
+ * Indicateur de force du mot de passe (inscription, réinitialisation, profil).
+ * Le mot de passe reste dans le navigateur pendant la frappe : il n'est envoyé au
+ * serveur, seule autorité, qu'à l'envoi du formulaire.
+ */
+const passwordFields = (password, confirmation, minLength) => ({
+    password,
+    confirmation,
+    minLength,
+    levels: ['Très faible', 'Faible', 'Moyen', 'Fort', 'Très fort'],
+    colors: ['bg-red-500', 'bg-orange-500', 'bg-yellow-500', 'bg-lime-500', 'bg-emerald-600'],
+    edited: false,
+
+    init() {
+        Livewire.hook('commit', ({ component, succeed }) => {
+            if (component.el.contains(this.$el)) {
+                succeed(() => {
+                    this.edited = false;
+                });
+            }
+        });
+    },
+
+    markEdited() {
+        this.edited = true;
+    },
+
+    get value() {
+        return this.password ?? '';
+    },
+
+    get checks() {
+        const value = this.value;
+
+        return [
+            { label: `${this.minLength} caractères minimum`, ok: value.length >= this.minLength },
+            { label: 'Une majuscule', ok: /\p{Lu}/u.test(value) },
+            { label: 'Une minuscule', ok: /\p{Ll}/u.test(value) },
+            { label: 'Un chiffre', ok: /\p{N}/u.test(value) },
+        ];
+    },
+
+    get isEmpty() {
+        return this.value === '';
+    },
+
+    get isValid() {
+        return this.checks.every((check) => check.ok);
+    },
+
+    get level() {
+        const value = this.value;
+
+        if (value === '') {
+            return -1;
+        }
+
+        const met = this.checks.filter((check) => check.ok).length;
+
+        if (!this.isValid) {
+            return met >= 3 ? 1 : 0;
+        }
+
+        const bonus = (/[^\p{L}\p{N}]/u.test(value) ? 1 : 0) + (value.length >= this.minLength + 4 ? 1 : 0);
+
+        return 2 + bonus;
+    },
+
+    get levelLabel() {
+        return this.levels[this.level] ?? '';
+    },
+
+    stepClass(step) {
+        return step <= this.level + 1 ? this.colors[this.level] : 'bg-slate-200';
+    },
+
+    get matches() {
+        return this.confirmation === this.password;
+    },
+
+    get hasConfirmation() {
+        return (this.confirmation ?? '') !== '';
+    },
+
+    get confirmationConflicts() {
+        return this.hasConfirmation && !this.matches;
+    },
+
+    get confirmationMessage() {
+        if (!this.hasConfirmation) {
+            return '';
+        }
+
+        return this.matches
+            ? 'Les deux mots de passe sont identiques.'
+            : 'Les deux mots de passe ne sont pas identiques.';
+    },
+
+    /**
+     * Erreur du dernier envoi : visible tant que l'utilisateur n'a pas retapé le mot
+     * de passe depuis la réponse du serveur, puis masquée dès qu'il est valide (sauf
+     * si la confirmation ne correspond pas).
+     */
+    get showServerError() {
+        return !this.edited || !this.isValid || this.confirmationConflicts;
+    },
+});
+
+/**
+ * Panneau de suppression du compte : replié par défaut, ouvert si le dernier
+ * envoi a échoué.
+ */
+const deleteAccount = (hasErrors) => ({
+    open: hasErrors,
+
+    show() {
+        this.open = true;
+    },
+
+    cancel() {
+        this.open = false;
+        this.$wire.set('password', '');
+    },
+});
+
+/**
+ * Nom affiché dans l'en-tête, mis à jour sans rechargement après une modification
+ * du profil. La valeur de départ est lue dans le texte déjà échappé par Blade :
+ * aucune donnée utilisateur n'est écrite dans un attribut JavaScript.
+ */
+const headerName = () => ({
+    name: '',
+
+    init() {
+        this.name = this.$el.textContent.trim();
+    },
+});
+
+document.addEventListener('alpine:init', () => {
+    Alpine.data('passwordFields', passwordFields);
+    Alpine.data('deleteAccount', deleteAccount);
+    Alpine.data('headerName', headerName);
+});
