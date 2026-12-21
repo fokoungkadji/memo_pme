@@ -3,6 +3,7 @@
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetNoReferrerPolicy;
+use App\Livewire\Auth\VerifyEmail;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -48,6 +49,16 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
+        // Lien de validation refusé (signature absente ou expirée, autre compte, ancienne adresse) :
+        // retour à la page de vérification, qui l'explique et propose un nouvel email. Rien n'est validé.
+        $exceptions->render(function (HttpException $e, Request $request) {
+            if ($e->getStatusCode() === 403 && $request->routeIs('verification.verify') && $request->user() !== null) {
+                return redirect()->route('verification.notice')->with(VerifyEmail::LINK_REFUSED_FLASH_KEY, true);
+            }
+
+            return null;
+        });
 
         // Requêtes Livewire modifiées à la main : un refus HTTP (jamais journalisé par Laravel)
         // plutôt qu'une erreur 500 journalisée, sinon n'importe qui remplirait le journal.

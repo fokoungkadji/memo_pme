@@ -4,6 +4,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ isset($title) ? $title.' — ' : '' }}{{ config('app.name') }}</title>
+    {{-- Lu par resources/js/app.js pour refaire le titre de l'onglet après une modification. --}}
+    <meta name="application-name" content="{{ config('app.name') }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-screen bg-slate-50 text-slate-900 antialiased">

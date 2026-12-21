@@ -5,8 +5,10 @@ namespace App\Livewire\Auth;
 use App\Livewire\Concerns\LimitsAttempts;
 use App\Models\User;
 use Illuminate\Auth\Events\PasswordReset;
+use Illuminate\Contracts\Auth\CanResetPassword;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
@@ -33,10 +35,19 @@ class ResetPassword extends Component
 
     public string $password_confirmation = '';
 
+    /**
+     * Pourquoi le lien ne peut pas servir (invalide, expiré, trop d'essais), constaté dès
+     * l'ouverture : la page le dit au lieu d'afficher un formulaire voué à l'échec. Null si
+     * le lien est bon. À l'envoi, le broker reste seul juge.
+     */
+    #[Locked]
+    public ?string $linkProblem = null;
+
     public function mount(string $token): void
     {
         $this->token = $token;
         $this->email = Str::lower(trim((string) request()->query('email', '')));
+        $this->linkProblem = $this->findLinkProblem();
     }
 
     /**
@@ -90,6 +101,35 @@ class ResetPassword extends Component
     public function render(): View
     {
         return view('livewire.auth.reset-password');
+    }
+
+    /**
+     * Même message pour un jeton faux, expiré ou un email inconnu : la page ne révèle pas
+     * si un compte existe. Un échec compte dans la même limite que l'envoi du formulaire,
+     * sinon l'ouverture de la page servirait à essayer des jetons.
+     */
+    private function findLinkProblem(): ?string
+    {
+        $limits = $this->limits();
+        $blocked = $this->blockedLimit($limits);
+
+        if ($blocked !== null) {
+            return __('auth.too_many_requests', ['seconds' => RateLimiter::availableIn($blocked['key'])]);
+        }
+
+        if ($this->email === '') {
+            return __('passwords.invalid_link');
+        }
+
+        $user = Password::getUser(['email' => $this->email]);
+
+        if ($user instanceof CanResetPassword && Password::tokenExists($user, $this->token)) {
+            return null;
+        }
+
+        $this->hitLimits($limits);
+
+        return __('passwords.invalid_link');
     }
 
     /**

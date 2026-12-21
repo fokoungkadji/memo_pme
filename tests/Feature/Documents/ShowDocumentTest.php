@@ -102,6 +102,35 @@ class ShowDocumentTest extends TestCase
         $this->assertSame('Nouvelle description', $document->description);
     }
 
+    public function test_the_browser_tab_title_follows_the_new_title(): void
+    {
+        $user = User::factory()->create();
+        $document = Document::factory()->for($user)->create(['title' => 'Avant']);
+
+        Livewire::actingAs($user)
+            ->test(ShowDocument::class, ['document' => $document->id])
+            ->set('title', '  Nouveau titre  ')
+            ->call('save')
+            ->assertDispatched('page-title-updated', title: 'Nouveau titre');
+
+        $this->actingAs($user)
+            ->get(route('documents.show', $document))
+            ->assertSee('<title>Nouveau titre — '.config('app.name').'</title>', false)
+            ->assertSee('<meta name="application-name" content="'.e(config('app.name')).'">', false);
+    }
+
+    public function test_the_browser_tab_title_is_kept_when_the_new_title_is_refused(): void
+    {
+        $user = User::factory()->create();
+        $document = Document::factory()->for($user)->create(['title' => 'Avant']);
+
+        Livewire::actingAs($user)
+            ->test(ShowDocument::class, ['document' => $document->id])
+            ->set('title', '')
+            ->call('save')
+            ->assertNotDispatched('page-title-updated');
+    }
+
     public function test_an_empty_description_is_stored_as_null(): void
     {
         $user = User::factory()->create();

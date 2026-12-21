@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Throwable;
@@ -17,17 +18,33 @@ class VerifyEmail extends Component
 {
     use LimitsAttempts;
 
+    /**
+     * Clé de session flash posée par la redirection d'un lien de validation refusé (bootstrap/app.php).
+     */
+    public const LINK_REFUSED_FLASH_KEY = 'verification_link_refused';
+
     private const MAX_RESENDS = 3;
 
     private const DECAY_SECONDS = 600;
 
     public bool $resent = false;
 
+    /**
+     * Vrai quand l'utilisateur arrive d'un lien de validation refusé (expiré, remplacé ou
+     * destiné à un autre compte) : la page le dit, au lieu d'une erreur 403 sans issue.
+     */
+    #[Locked]
+    public bool $linkWasRefused = false;
+
     public function mount(): void
     {
         if ($this->currentUser()->hasVerifiedEmail()) {
             $this->redirect(route('dashboard'));
+
+            return;
         }
+
+        $this->linkWasRefused = (bool) session(self::LINK_REFUSED_FLASH_KEY, false);
     }
 
     /**
@@ -58,6 +75,7 @@ class VerifyEmail extends Component
         }
 
         $this->resent = true;
+        $this->linkWasRefused = false;
     }
 
     public function render(): View

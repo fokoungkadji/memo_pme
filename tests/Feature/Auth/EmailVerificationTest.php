@@ -112,7 +112,7 @@ class EmailVerificationTest extends TestCase
 
         $this->actingAs($user)
             ->get($this->verificationUrl($user, hash: sha1('autre@example.com')))
-            ->assertForbidden();
+            ->assertRedirect(route('verification.notice'));
 
         $this->assertFalse($user->refresh()->hasVerifiedEmail());
     }
@@ -123,7 +123,7 @@ class EmailVerificationTest extends TestCase
 
         $this->actingAs($user)
             ->get($this->verificationUrl($user, expiresAt: now()->subMinute()))
-            ->assertForbidden();
+            ->assertRedirect(route('verification.notice'));
 
         $this->assertFalse($user->refresh()->hasVerifiedEmail());
     }
@@ -134,7 +134,7 @@ class EmailVerificationTest extends TestCase
 
         $this->actingAs($user)
             ->get(route('verification.verify', ['id' => $user->id, 'hash' => sha1($user->email)]))
-            ->assertForbidden();
+            ->assertRedirect(route('verification.notice'));
 
         $this->assertFalse($user->refresh()->hasVerifiedEmail());
     }
@@ -146,10 +146,40 @@ class EmailVerificationTest extends TestCase
 
         $this->actingAs($attacker)
             ->get($this->verificationUrl($victim))
-            ->assertForbidden();
+            ->assertRedirect(route('verification.notice'));
 
         $this->assertFalse($victim->refresh()->hasVerifiedEmail());
         $this->assertFalse($attacker->refresh()->hasVerifiedEmail());
+    }
+
+    public function test_a_refused_link_shows_why_and_offers_a_new_email(): void
+    {
+        $user = User::factory()->unverified()->create();
+
+        $this->actingAs($user)
+            ->followingRedirects()
+            ->get($this->verificationUrl($user, expiresAt: now()->subMinute()))
+            ->assertOk()
+            ->assertSee('Ce lien de validation n’est plus valable')
+            ->assertSee('Renvoyer l’email de validation');
+
+        $this->get(route('verification.notice'))
+            ->assertOk()
+            ->assertDontSee('Ce lien de validation n’est plus valable');
+    }
+
+    public function test_the_refused_link_message_is_replaced_once_a_new_email_is_sent(): void
+    {
+        Notification::fake();
+        $user = User::factory()->unverified()->create();
+        session()->flash('verification_link_refused', true);
+
+        Livewire::actingAs($user)
+            ->test(VerifyEmail::class)
+            ->assertSee('Ce lien de validation n’est plus valable')
+            ->call('resend')
+            ->assertDontSee('Ce lien de validation n’est plus valable')
+            ->assertSee('Un nouvel email de validation vient de vous être envoyé.');
     }
 
     public function test_a_guest_opening_the_link_is_asked_to_log_in(): void
@@ -168,7 +198,7 @@ class EmailVerificationTest extends TestCase
 
         $user->update(['email' => 'nouveau@example.com']);
 
-        $this->actingAs($user)->get($oldLink)->assertForbidden();
+        $this->actingAs($user)->get($oldLink)->assertRedirect(route('verification.notice'));
         $this->assertFalse($user->refresh()->hasVerifiedEmail());
     }
 
@@ -178,7 +208,7 @@ class EmailVerificationTest extends TestCase
         $badLink = $this->verificationUrl($user, hash: 'invalide');
 
         for ($attempt = 1; $attempt <= 6; $attempt++) {
-            $this->actingAs($user)->get($badLink)->assertForbidden();
+            $this->actingAs($user)->get($badLink)->assertRedirect(route('verification.notice'));
         }
 
         $this->actingAs($user)->get($badLink)->assertTooManyRequests();

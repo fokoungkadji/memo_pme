@@ -64,6 +64,8 @@ class ShowDocument extends Component
         ]);
 
         $this->saved = true;
+        // Le <title> est hors du composant : le navigateur le met à jour (resources/js/app.js).
+        $this->dispatch('page-title-updated', title: $document->title);
     }
 
     public function delete(DocumentService $documents): void
