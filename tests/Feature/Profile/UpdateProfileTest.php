@@ -5,9 +5,12 @@ namespace Tests\Feature\Profile;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Livewire\Profile\UpdateProfile;
 use App\Models\User;
+use App\Notifications\VerifyEmailNotification;
+use Illuminate\Contracts\Notifications\Dispatcher as NotificationDispatcher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Session\Middleware\AuthenticateSession;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -253,5 +256,98 @@ class UpdateProfileTest extends TestCase
 
         $this->assertContains(EnsureAccountIsActive::class, $persistentMiddleware);
         $this->assertContains(AuthenticateSession::class, $persistentMiddleware);
+    }
+
+    public function test_changing_the_email_sends_a_verification_email_to_the_new_address(): void
+    {
+        Notification::fake();
+        $user = User::factory()->create(['email' => 'avant@example.com']);
+
+        Livewire::actingAs($user)
+            ->test(UpdateProfile::class)
+            ->set('email', 'apres@example.com')
+            ->set('current_password', self::PASSWORD)
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertSee('Votre adresse email n’est pas encore validée');
+
+        Notification::assertSentToTimes($user->refresh(), VerifyEmailNotification::class, 1);
+        $this->assertSame('apres@example.com', $user->email);
+        $this->assertNull($user->email_verified_at);
+    }
+
+    public function test_the_new_email_must_be_validated_before_reaching_the_app_again(): void
+    {
+        Notification::fake();
+        $user = User::factory()->create();
+
+        Livewire::actingAs($user)
+            ->test(UpdateProfile::class)
+            ->set('email', 'apres@example.com')
+            ->set('current_password', self::PASSWORD)
+            ->call('save');
+
+        $this->actingAs($user->refresh())
+            ->get(route('dashboard'))
+            ->assertRedirect(route('verification.notice'));
+    }
+
+    public function test_changing_only_the_name_does_not_send_a_verification_email(): void
+    {
+        Notification::fake();
+        $user = User::factory()->create();
+
+        Livewire::actingAs($user)
+            ->test(UpdateProfile::class)
+            ->set('name', 'Nouveau Nom')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        Notification::assertNothingSent();
+        $this->assertNotNull($user->refresh()->email_verified_at);
+    }
+
+    public function test_a_failing_mail_server_does_not_cancel_the_email_change(): void
+    {
+        $this->app->instance(NotificationDispatcher::class, new class implements NotificationDispatcher
+        {
+            public function send($notifiables, $notification): void
+            {
+                throw new \RuntimeException('SMTP indisponible');
+            }
+
+            public function sendNow($notifiables, $notification, ?array $channels = null): void
+            {
+                throw new \RuntimeException('SMTP indisponible');
+            }
+        });
+        $user = User::factory()->create(['email' => 'avant@example.com']);
+
+        Livewire::actingAs($user)
+            ->test(UpdateProfile::class)
+            ->set('email', 'apres@example.com')
+            ->set('current_password', self::PASSWORD)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertSame('apres@example.com', $user->refresh()->email);
+    }
+
+    public function test_repeated_email_changes_cannot_flood_third_parties_with_verification_emails(): void
+    {
+        Notification::fake();
+        $user = User::factory()->create(['email' => 'depart@example.com']);
+        $component = Livewire::actingAs($user)->test(UpdateProfile::class);
+
+        foreach (['a@example.com', 'b@example.com', 'c@example.com', 'd@example.com', 'e@example.com'] as $email) {
+            $component
+                ->set('email', $email)
+                ->set('current_password', self::PASSWORD)
+                ->call('save')
+                ->assertHasNoErrors();
+        }
+
+        Notification::assertSentToTimes($user, VerifyEmailNotification::class, 3);
+        $this->assertSame('e@example.com', $user->refresh()->email);
     }
 }

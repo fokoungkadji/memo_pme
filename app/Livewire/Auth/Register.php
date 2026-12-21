@@ -15,6 +15,7 @@ use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
+use Throwable;
 
 #[Layout('components.layouts.guest')]
 #[Title('Créer un compte')]
@@ -35,7 +36,8 @@ class Register extends Component
     public string $password_confirmation = '';
 
     /**
-     * Crée le compte puis connecte l'utilisateur.
+     * Crée le compte, connecte l'utilisateur et l'invite à valider son email
+     * (l'email part via l'événement `Registered`).
      * Le cas UniqueConstraintViolationException couvre deux inscriptions
      * simultanées avec le même email.
      */
@@ -78,12 +80,12 @@ class Register extends Component
             return;
         }
 
-        event(new Registered($user));
+        $this->announceRegistration($user);
 
         Auth::login($user);
         session()->regenerate();
 
-        $this->redirect(route('dashboard'));
+        $this->redirect(route('verification.notice'));
     }
 
     public function render(): View
@@ -92,11 +94,25 @@ class Register extends Component
     }
 
     /**
-     * Règles de complexité des mots de passe (réutilisables pour la tâche 9).
+     * Règles de complexité des mots de passe (inscription, profil et réinitialisation).
      */
     public static function passwordRules(): Password
     {
         return Password::min(self::MIN_LENGTH)->letters()->mixedCase()->numbers();
+    }
+
+    /**
+     * Émet `Registered` (email de validation, journal). Une panne d'envoi de l'email ne doit pas
+     * laisser un compte créé mais non connecté : elle est rapportée, et la page d'invitation
+     * permet de renvoyer l'email.
+     */
+    private function announceRegistration(User $user): void
+    {
+        try {
+            event(new Registered($user));
+        } catch (Throwable $exception) {
+            report($exception);
+        }
     }
 
     private function ensureIsNotRateLimited(): void

@@ -2,7 +2,9 @@
 
 namespace App\Livewire\Profile;
 
+use App\Livewire\Auth\VerifyEmail;
 use App\Livewire\Concerns\ConfirmsCurrentPassword;
+use App\Livewire\Concerns\LimitsAttempts;
 use App\Livewire\Concerns\LogsOutOtherDevices;
 use App\Models\User;
 use Illuminate\Contracts\View\View;
@@ -13,10 +15,12 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Livewire\Component;
+use Throwable;
 
 class UpdateProfile extends Component
 {
     use ConfirmsCurrentPassword;
+    use LimitsAttempts;
     use LogsOutOtherDevices;
 
     public string $name = '';
@@ -68,6 +72,7 @@ class UpdateProfile extends Component
 
         if ($emailChanged) {
             $this->logoutOtherDevicesKeepingThisOne($currentPassword);
+            $this->sendVerificationEmail($user);
         }
 
         $this->saved = true;
@@ -75,7 +80,9 @@ class UpdateProfile extends Component
 
     public function render(): View
     {
-        return view('livewire.profile.update-profile');
+        return view('livewire.profile.update-profile', [
+            'emailIsVerified' => $this->currentUser()->hasVerifiedEmail(),
+        ]);
     }
 
     /**
@@ -130,14 +137,35 @@ class UpdateProfile extends Component
     }
 
     /**
-     * Point d'accroche de la tâche 9 (validation de l'email) : un nouvel email
-     * n'est plus considéré comme vérifié. Appelée avant l'enregistrement, pour
-     * une seule écriture. Quand la tâche 9 sera faite, c'est ici (ou juste après
-     * `save()`) qu'il faudra renvoyer le message de vérification (`MustVerifyEmail`).
+     * Un nouvel email n'est plus considéré comme vérifié. Appelée avant l'enregistrement,
+     * pour une seule écriture ; l'email de validation part après (`sendVerificationEmail()`).
      */
     private function handleEmailChange(User $user): void
     {
         $user->email_verified_at = null;
+    }
+
+    /**
+     * Envoie l'email de validation à la nouvelle adresse, avec la même limite que le bouton
+     * « Renvoyer » : sans elle, alterner les adresses ferait de l'application un relais de
+     * courrier. Une limite atteinte ou une panne d'envoi n'annule pas le changement : la panne
+     * est rapportée, et l'utilisateur peut renvoyer l'email depuis le bandeau.
+     */
+    private function sendVerificationEmail(User $user): void
+    {
+        $limits = VerifyEmail::resendLimits($user);
+
+        if ($this->blockedLimit($limits) !== null) {
+            return;
+        }
+
+        $this->hitLimits($limits);
+
+        try {
+            $user->sendEmailVerificationNotification();
+        } catch (Throwable $exception) {
+            report($exception);
+        }
     }
 
     private function currentUser(): User

@@ -31,6 +31,14 @@
         @enderror
     </div>
 
+    @unless ($emailIsVerified)
+        <div role="status" class="rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            Votre adresse email n’est pas encore validée : un email vous a été envoyé.
+            Tant qu’elle ne l’est pas, l’application reste fermée.
+            <a href="{{ route('verification.notice') }}" class="font-medium underline">Renvoyer l’email</a>
+        </div>
+    @endunless
+
     @if ($saved)
         <p role="status" class="rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{{ __('profile.saved') }}</p>
     @endif
