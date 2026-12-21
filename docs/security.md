@@ -184,9 +184,11 @@ L'en-tête `X-Powered-By` (version de PHP) est retiré. En développement, quand
 - `APP_DEBUG` vaut `false` par défaut (`config/app.php`). Les pages d'erreur 403, 404,
   419, 429, 500 et 503 sont en français et n'affichent aucun détail technique
   (`resources/views/errors/`).
-- L'application refuse de démarrer en production avec `MAIL_MAILER=log` (les liens de
-  validation et de réinitialisation, valides, seraient écrits dans les journaux) ou
-  `array` (aucun email ne partirait) : `app/Support/EnsureSafeProductionConfig.php`.
+- L'application refuse de servir des pages en production avec `MAIL_MAILER=log` (les
+  liens de validation et de réinitialisation, valides, seraient écrits dans les
+  journaux) ou `array` (aucun email ne partirait) : `app/Support/EnsureSafeProductionConfig.php`.
+  Les commandes Artisan ne sont pas bloquées, pour que l'installation (`composer install`)
+  fonctionne avant que le `.env` soit complet.
 - `.env.example` liste les valeurs obligatoires en production : `APP_ENV=production`,
   `APP_DEBUG=false`, `LOG_LEVEL=warning`, `SESSION_SECURE_COOKIE=true`, un vrai
   serveur SMTP. Aucun secret n'est versionné (`.env` est ignoré par git).

@@ -41,7 +41,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        app(EnsureSafeProductionConfig::class)();
+        // Requêtes web seulement : Artisan doit pouvoir tourner avant que le .env soit
+        // complet (composer install lance package:discover, APP_ENV vaut alors production).
+        if (! $this->app->runningInConsole()) {
+            app(EnsureSafeProductionConfig::class)();
+        }
 
         // Limiteur nommé : un `throttle:6,1` sans nom partagerait son compteur avec celui du groupe de routes.
         RateLimiter::for('verification', fn (Request $request): Limit => Limit::perMinute(6)
