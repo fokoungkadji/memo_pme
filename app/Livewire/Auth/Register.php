@@ -20,6 +20,8 @@ use Livewire\Component;
 #[Title('Créer un compte')]
 class Register extends Component
 {
+    public const MIN_LENGTH = 12;
+
     private const MAX_ATTEMPTS = 20;
 
     private const DECAY_SECONDS = 600;
@@ -94,7 +96,7 @@ class Register extends Component
      */
     public static function passwordRules(): Password
     {
-        return Password::min(12)->letters()->mixedCase()->numbers();
+        return Password::min(self::MIN_LENGTH)->letters()->mixedCase()->numbers();
     }
 
     private function ensureIsNotRateLimited(): void

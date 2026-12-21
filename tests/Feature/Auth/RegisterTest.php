@@ -27,6 +27,18 @@ class RegisterTest extends TestCase
             ->assertSee('Créer un compte');
     }
 
+    public function test_registration_page_shows_the_live_password_strength_meter(): void
+    {
+        $this->get(route('register'))
+            ->assertOk()
+            ->assertSee('Force du mot de passe')
+            ->assertSee(Register::MIN_LENGTH.' caractères minimum')
+            ->assertSee('Une majuscule')
+            ->assertSee('Une minuscule')
+            ->assertSee('Un chiffre')
+            ->assertSee('Les deux mots de passe');
+    }
+
     public function test_authenticated_users_are_redirected_away_from_registration(): void
     {
         $this->actingAs(User::factory()->create())
