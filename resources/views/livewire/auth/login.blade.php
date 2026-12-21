@@ -34,10 +34,13 @@
             @enderror
         </div>
 
-        <label class="flex items-center gap-2 text-sm">
-            <input type="checkbox" wire:model="remember" class="size-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
-            Rester connecté
-        </label>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="flex items-center gap-2 text-sm">
+                <input type="checkbox" wire:model="remember" class="size-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                Rester connecté
+            </label>
+            <a href="{{ route('password.request') }}" class="text-sm font-medium text-indigo-700 hover:underline" wire:navigate>Mot de passe oublié ?</a>
+        </div>
 
         <button type="submit" wire:loading.attr="disabled"
                 class="w-full rounded-md bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 disabled:opacity-60">

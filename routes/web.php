@@ -1,8 +1,12 @@
 <?php
 
 use App\Http\Controllers\Auth\LogoutController;
+use App\Http\Controllers\Auth\VerifyEmailController;
+use App\Livewire\Auth\ForgotPassword;
 use App\Livewire\Auth\Login;
 use App\Livewire\Auth\Register;
+use App\Livewire\Auth\ResetPassword;
+use App\Livewire\Auth\VerifyEmail;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('throttle:60,1')->group(function (): void {
@@ -14,10 +18,22 @@ Route::middleware('throttle:60,1')->group(function (): void {
 Route::middleware(['throttle:60,1', 'guest'])->group(function (): void {
     Route::get('/inscription', Register::class)->name('register');
     Route::get('/connexion', Login::class)->name('login');
+    Route::get('/mot-de-passe-oublie', ForgotPassword::class)->name('password.request');
+    Route::get('/reinitialisation-mot-de-passe/{token}', ResetPassword::class)
+        ->middleware('no-referrer')
+        ->name('password.reset');
 });
 
 Route::middleware(['throttle:60,1', 'auth', 'auth.session', 'active'])->group(function (): void {
-    Route::view('/tableau-de-bord', 'dashboard')->name('dashboard');
+    Route::get('/verification-email', VerifyEmail::class)->name('verification.notice');
+    Route::get('/verification-email/{id}/{hash}', VerifyEmailController::class)
+        ->middleware(['signed', 'throttle:verification'])
+        ->name('verification.verify');
     Route::view('/profil', 'profile')->name('profile');
     Route::post('/deconnexion', LogoutController::class)->name('logout');
+
+    // Pages réservées aux comptes dont l'email est validé (documents, chat, achats : ici aussi).
+    Route::middleware('verified')->group(function (): void {
+        Route::view('/tableau-de-bord', 'dashboard')->name('dashboard');
+    });
 });

@@ -1,0 +1,236 @@
+<?php
+
+namespace Tests\Feature\Auth;
+
+use App\Enums\ActivityAction;
+use App\Livewire\Auth\Register;
+use App\Livewire\Auth\VerifyEmail;
+use App\Models\ActivityLog;
+use App\Models\User;
+use App\Notifications\VerifyEmailNotification;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\URL;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class EmailVerificationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const STRONG_PASSWORD = 'Mot-de-passe-solide42';
+
+    public function test_registration_sends_the_verification_email(): void
+    {
+        Notification::fake();
+
+        Livewire::test(Register::class)
+            ->set('name', 'Awa Ndiaye')
+            ->set('email', 'awa@example.com')
+            ->set('password', self::STRONG_PASSWORD)
+            ->set('password_confirmation', self::STRONG_PASSWORD)
+            ->call('register')
+            ->assertRedirect(route('verification.notice'));
+
+        $user = User::where('email', 'awa@example.com')->firstOrFail();
+        $this->assertNull($user->email_verified_at);
+        Notification::assertSentToTimes($user, VerifyEmailNotification::class, 1);
+    }
+
+    public function test_an_unverified_user_cannot_reach_the_dashboard(): void
+    {
+        $this->actingAs(User::factory()->unverified()->create())
+            ->get(route('dashboard'))
+            ->assertRedirect(route('verification.notice'));
+    }
+
+    public function test_a_verified_user_reaches_the_dashboard(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->get(route('dashboard'))
+            ->assertOk();
+    }
+
+    public function test_an_unverified_user_can_still_use_the_profile_and_log_out(): void
+    {
+        $user = User::factory()->unverified()->create();
+
+        $this->actingAs($user)->get(route('profile'))->assertOk();
+        $this->actingAs($user)->post(route('logout'))->assertRedirect();
+        $this->assertGuest();
+    }
+
+    public function test_the_notice_page_invites_the_user_to_check_the_mailbox(): void
+    {
+        $user = User::factory()->unverified()->create(['email' => 'awa@example.com']);
+
+        $this->actingAs($user)
+            ->get(route('verification.notice'))
+            ->assertOk()
+            ->assertSee('Vérifiez votre boîte mail')
+            ->assertSee('awa@example.com')
+            ->assertSee('Renvoyer');
+    }
+
+    public function test_the_notice_page_is_not_for_guests(): void
+    {
+        $this->get(route('verification.notice'))->assertRedirect(route('login'));
+    }
+
+    public function test_a_verified_user_is_sent_away_from_the_notice_page(): void
+    {
+        $this->actingAs(User::factory()->create())
+            ->get(route('verification.notice'))
+            ->assertRedirect(route('dashboard'));
+    }
+
+    public function test_a_valid_link_verifies_the_email_and_logs_it(): void
+    {
+        $user = User::factory()->unverified()->create();
+
+        $this->actingAs($user)
+            ->get($this->verificationUrl($user))
+            ->assertRedirect(route('dashboard'));
+
+        $this->assertTrue($user->refresh()->hasVerifiedEmail());
+        $log = ActivityLog::where('action', ActivityAction::EmailVerified)->sole();
+        $this->assertSame($user->id, $log->user_id);
+    }
+
+    public function test_a_verified_user_can_then_reach_the_dashboard(): void
+    {
+        $user = User::factory()->unverified()->create();
+
+        $this->actingAs($user)->get($this->verificationUrl($user));
+
+        $this->get(route('dashboard'))->assertOk();
+    }
+
+    public function test_a_link_with_a_wrong_hash_is_refused(): void
+    {
+        $user = User::factory()->unverified()->create();
+
+        $this->actingAs($user)
+            ->get($this->verificationUrl($user, hash: sha1('autre@example.com')))
+            ->assertForbidden();
+
+        $this->assertFalse($user->refresh()->hasVerifiedEmail());
+    }
+
+    public function test_an_expired_link_is_refused(): void
+    {
+        $user = User::factory()->unverified()->create();
+
+        $this->actingAs($user)
+            ->get($this->verificationUrl($user, expiresAt: now()->subMinute()))
+            ->assertForbidden();
+
+        $this->assertFalse($user->refresh()->hasVerifiedEmail());
+    }
+
+    public function test_an_unsigned_link_is_refused(): void
+    {
+        $user = User::factory()->unverified()->create();
+
+        $this->actingAs($user)
+            ->get(route('verification.verify', ['id' => $user->id, 'hash' => sha1($user->email)]))
+            ->assertForbidden();
+
+        $this->assertFalse($user->refresh()->hasVerifiedEmail());
+    }
+
+    public function test_a_link_for_another_account_is_refused(): void
+    {
+        $victim = User::factory()->unverified()->create();
+        $attacker = User::factory()->unverified()->create();
+
+        $this->actingAs($attacker)
+            ->get($this->verificationUrl($victim))
+            ->assertForbidden();
+
+        $this->assertFalse($victim->refresh()->hasVerifiedEmail());
+        $this->assertFalse($attacker->refresh()->hasVerifiedEmail());
+    }
+
+    public function test_a_guest_opening_the_link_is_asked_to_log_in(): void
+    {
+        $user = User::factory()->unverified()->create();
+
+        $this->get($this->verificationUrl($user))->assertRedirect(route('login'));
+
+        $this->assertFalse($user->refresh()->hasVerifiedEmail());
+    }
+
+    public function test_a_link_sent_to_the_old_email_stops_working_after_an_email_change(): void
+    {
+        $user = User::factory()->unverified()->create(['email' => 'ancien@example.com']);
+        $oldLink = $this->verificationUrl($user);
+
+        $user->update(['email' => 'nouveau@example.com']);
+
+        $this->actingAs($user)->get($oldLink)->assertForbidden();
+        $this->assertFalse($user->refresh()->hasVerifiedEmail());
+    }
+
+    public function test_the_verification_link_is_rate_limited(): void
+    {
+        $user = User::factory()->unverified()->create();
+        $badLink = $this->verificationUrl($user, hash: 'invalide');
+
+        for ($attempt = 1; $attempt <= 6; $attempt++) {
+            $this->actingAs($user)->get($badLink)->assertForbidden();
+        }
+
+        $this->actingAs($user)->get($badLink)->assertTooManyRequests();
+    }
+
+    public function test_the_email_can_be_sent_again(): void
+    {
+        Notification::fake();
+        $user = User::factory()->unverified()->create();
+
+        Livewire::actingAs($user)
+            ->test(VerifyEmail::class)
+            ->call('resend')
+            ->assertHasNoErrors()
+            ->assertSee('Un nouvel email de validation vient de vous être envoyé.');
+
+        Notification::assertSentToTimes($user, VerifyEmailNotification::class, 1);
+    }
+
+    public function test_sending_again_is_rate_limited(): void
+    {
+        Notification::fake();
+        $user = User::factory()->unverified()->create();
+        $component = Livewire::actingAs($user)->test(VerifyEmail::class);
+
+        for ($attempt = 1; $attempt <= 3; $attempt++) {
+            $component->call('resend')->assertHasNoErrors();
+        }
+
+        $component->call('resend')->assertHasErrors(['resend']);
+
+        Notification::assertSentToTimes($user, VerifyEmailNotification::class, 3);
+    }
+
+    public function test_sending_again_does_nothing_once_the_email_is_verified_elsewhere(): void
+    {
+        Notification::fake();
+        $user = User::factory()->unverified()->create();
+        $component = Livewire::actingAs($user)->test(VerifyEmail::class);
+
+        $user->markEmailAsVerified();
+
+        $component->call('resend')->assertRedirect(route('dashboard'));
+        Notification::assertNothingSent();
+    }
+
+    private function verificationUrl(User $user, ?string $hash = null, $expiresAt = null): string
+    {
+        return URL::temporarySignedRoute(
+            'verification.verify',
+            $expiresAt ?? now()->addMinutes(60),
+            ['id' => $user->id, 'hash' => $hash ?? sha1($user->email)],
+        );
+    }
+}

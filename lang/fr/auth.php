@@ -7,6 +7,9 @@ return [
     'throttle' => 'Trop de tentatives de connexion. Réessayez dans :seconds secondes.',
     'inactive' => 'Votre compte est désactivé. Contactez l’administrateur pour le réactiver.',
     'register_throttle' => 'Trop de créations de compte depuis cette connexion. Réessayez dans :seconds secondes.',
+    'too_many_requests' => 'Trop de demandes. Réessayez dans :seconds secondes.',
+    'email_verified' => 'Votre adresse email est validée. Bienvenue !',
+    'verification_resent' => 'Un nouvel email de validation vient de vous être envoyé.',
     'logged_out' => 'Vous avez été déconnecté.',
     'unexpected' => 'Une erreur est survenue. Veuillez réessayer dans quelques instants.',
 ];

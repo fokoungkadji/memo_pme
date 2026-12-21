@@ -2,9 +2,12 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Enums\ActivityAction;
 use App\Livewire\Auth\Register;
+use App\Models\ActivityLog;
 use App\Models\User;
 use Illuminate\Auth\Events\Registered;
+use Illuminate\Contracts\Notifications\Dispatcher as NotificationDispatcher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Event;
@@ -57,7 +60,7 @@ class RegisterTest extends TestCase
             ->set('password_confirmation', self::STRONG_PASSWORD)
             ->call('register')
             ->assertHasNoErrors()
-            ->assertRedirect(route('dashboard'));
+            ->assertRedirect(route('verification.notice'));
 
         $user = User::where('email', 'awa@example.com')->firstOrFail();
         $this->assertSame('Awa Ndiaye', $user->name);
@@ -150,7 +153,7 @@ class RegisterTest extends TestCase
     {
         $this->registerWith(['name' => '<script>alert(1)</script>']);
 
-        $this->actingAs(User::where('email', 'awa@example.com')->firstOrFail())
+        $this->actingAs(User::where('email', 'awa@example.com')->firstOrFail()->forceFill(['email_verified_at' => now()]))
             ->get(route('dashboard'))
             ->assertOk()
             ->assertDontSee('<script>alert(1)</script>', false);
@@ -189,5 +192,34 @@ class RegisterTest extends TestCase
         }
 
         return $component->call('register');
+    }
+
+    public function test_a_mail_server_failure_does_not_break_the_registration(): void
+    {
+        $this->app->instance(NotificationDispatcher::class, new class implements NotificationDispatcher
+        {
+            public function send($notifiables, $notification): void
+            {
+                throw new \RuntimeException('SMTP indisponible');
+            }
+
+            public function sendNow($notifiables, $notification, ?array $channels = null): void
+            {
+                throw new \RuntimeException('SMTP indisponible');
+            }
+        });
+
+        Livewire::test(Register::class)
+            ->set('name', 'Awa Ndiaye')
+            ->set('email', 'awa@example.com')
+            ->set('password', self::STRONG_PASSWORD)
+            ->set('password_confirmation', self::STRONG_PASSWORD)
+            ->call('register')
+            ->assertHasNoErrors()
+            ->assertRedirect(route('verification.notice'));
+
+        $user = User::where('email', 'awa@example.com')->firstOrFail();
+        $this->assertAuthenticatedAs($user);
+        $this->assertSame(1, ActivityLog::where('action', ActivityAction::Register)->count());
     }
 }

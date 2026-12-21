@@ -16,6 +16,9 @@ enum ActivityAction: string
     case LoginFailed = 'login.failed';
     case LoginLocked = 'login.locked';
     case LoginInactive = 'login.inactive';
+    case EmailVerified = 'email.verified';
+    case PasswordResetRequested = 'password.reset_requested';
+    case PasswordReset = 'password.reset';
     case DocumentUpload = 'document.upload';
     case DocumentDelete = 'document.delete';
     case AiRequest = 'ai.request';
