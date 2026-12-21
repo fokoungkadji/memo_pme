@@ -2,11 +2,14 @@
 
 use App\Http\Controllers\Auth\LogoutController;
 use App\Http\Controllers\Auth\VerifyEmailController;
+use App\Http\Controllers\DownloadDocumentController;
 use App\Livewire\Auth\ForgotPassword;
 use App\Livewire\Auth\Login;
 use App\Livewire\Auth\Register;
 use App\Livewire\Auth\ResetPassword;
 use App\Livewire\Auth\VerifyEmail;
+use App\Livewire\Documents\DocumentIndex;
+use App\Livewire\Documents\ShowDocument;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('throttle:60,1')->group(function (): void {
@@ -35,5 +38,11 @@ Route::middleware(['throttle:60,1', 'auth', 'auth.session', 'active'])->group(fu
     // Pages réservées aux comptes dont l'email est validé (documents, chat, achats : ici aussi).
     Route::middleware('verified')->group(function (): void {
         Route::view('/tableau-de-bord', 'dashboard')->name('dashboard');
+
+        Route::get('/documents', DocumentIndex::class)->name('documents.index');
+        Route::get('/documents/{document}', ShowDocument::class)->whereNumber('document')->name('documents.show');
+        Route::get('/documents/{document}/telecharger', DownloadDocumentController::class)
+            ->whereNumber('document')
+            ->name('documents.download');
     });
 });

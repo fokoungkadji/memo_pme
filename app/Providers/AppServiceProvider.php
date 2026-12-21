@@ -55,6 +55,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('access-admin', fn (User $user): bool => $user->isActiveAdmin());
 
         $this->limitLivewireRequests();
+        $this->limitTemporaryUploads();
 
         Livewire::addPersistentMiddleware([
             Authenticate::class,
@@ -76,5 +77,29 @@ class AppServiceProvider extends ServiceProvider
 
         Livewire::setUpdateRoute(fn (array $handle, string $path) => Route::post($path, $handle)
             ->middleware(['web', 'throttle:livewire']));
+    }
+
+    /**
+     * Envoi temporaire de Livewire (avant la validation du formulaire) : même taille
+     * maximale que les documents (config/documents.php) au lieu des 12 Mo par défaut.
+     *
+     * Le fichier est écrit sur le disque avant tout contrôle du contenu : un limiteur
+     * nommé, par utilisateur, remplace le `throttle:60,1` de Livewire (sans nom, il
+     * partagerait son compteur avec celui des pages), et la connexion est exigée.
+     */
+    private function limitTemporaryUploads(): void
+    {
+        RateLimiter::for('document-uploads', fn (Request $request): Limit => Limit::perMinute((int) config('documents.temporary_uploads_per_minute'))
+            ->by('document-uploads|'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
+
+        config([
+            'livewire.temporary_file_upload.rules' => [
+                'required',
+                'file',
+                'max:'.(int) config('documents.max_size_kb'),
+            ],
+            // Livewire n'y met que `web` : une adresse signée obtenue avant une déconnexion resterait utilisable.
+            'livewire.temporary_file_upload.middleware' => ['throttle:document-uploads', 'auth'],
+        ]);
     }
 }

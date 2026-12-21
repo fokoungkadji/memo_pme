@@ -189,6 +189,9 @@ L'en-tête `X-Powered-By` (version de PHP) est retiré. En développement, quand
   journaux) ou `array` (aucun email ne partirait) : `app/Support/EnsureSafeProductionConfig.php`.
   Les commandes Artisan ne sont pas bloquées, pour que l'installation (`composer install`)
   fonctionne avant que le `.env` soit complet.
+- Le même contrôle refuse un disque de documents (`DOCUMENT_DISK`) public, servi par
+  HTTP (`serve`, `url`), inconnu ou placé sous `public/` ou `storage/app/public` : les
+  documents ne sortent que par la route de téléchargement protégée par la DocumentPolicy.
 - `.env.example` liste les valeurs obligatoires en production : `APP_ENV=production`,
   `APP_DEBUG=false`, `LOG_LEVEL=warning`, `SESSION_SECURE_COOKIE=true`, un vrai
   serveur SMTP. Aucun secret n'est versionné (`.env` est ignoré par git).
@@ -198,6 +201,11 @@ L'en-tête `X-Powered-By` (version de PHP) est retiré. En développement, quand
 - Toutes les routes ont une limite de débit (`RateLimitedRoutesTest` le vérifie) :
   60 requêtes par minute sur les pages et `/up`, 120 par minute sur les requêtes
   Livewire, 6 par minute sur le lien de validation.
+- L'envoi temporaire de Livewire (`/livewire-…/upload-file`), qui écrit le fichier sur
+  le disque avant tout contrôle du contenu, a son propre limiteur nommé
+  `document-uploads` : 10 envois par minute et par utilisateur, et exige d'être
+  connecté (`AppServiceProvider::limitTemporaryUploads()`). Le dépôt d'un document est en plus
+  limité à 20 par heure et par utilisateur.
 - Les actions sensibles ont en plus leur propre limite : connexion (5 échecs par minute
   par email et IP, 20 échecs en 10 minutes par IP), inscription (20 essais en
   10 minutes par IP), mot de passe oublié, réinitialisation, renvoi de l'email de
@@ -233,8 +241,11 @@ La CI (`.github/workflows/ci.yml`) lance à chaque push et chaque pull request :
   est rechargé depuis la relation de l'utilisateur, jamais avec `Document::find($id)`.
 - **SQL brut** (recherche vectorielle `VEC_DISTANCE`) : paramètres liés uniquement
   (`?`), filtre `user_id` dans la requête.
-- **Dépôt de fichiers** : type MIME vérifié côté serveur, taille maximale, nom de
-  fichier généré par le serveur, stockage hors du dossier public.
+- **Dépôt de fichiers** (fait à la tâche 11) : type reconnu à partir du contenu
+  (`App\Support\DocumentTypeDetector`) et extension cohérente, taille maximale
+  (`DOCUMENT_MAX_SIZE_KB`), nom de fichier généré par le serveur, disque privé
+  `documents` non servi par HTTP, téléchargement seulement par la route protégée par la
+  DocumentPolicy, fichiers temporaires de Livewire effacés dès le dépôt ou le refus.
 - **Réponses de l'IA** : affichées avec `{{ }}` ou un rendu Markdown assaini, jamais
   avec `{!! !!}` ; le contenu des documents est traité comme non fiable dans le prompt.
 - **Paiements** : montant et crédits calculés par le serveur ; webhook signé et

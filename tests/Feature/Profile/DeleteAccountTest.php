@@ -11,9 +11,11 @@ use App\Models\DocumentChunk;
 use App\Models\Message;
 use App\Models\Purchase;
 use App\Models\User;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
+use Mockery;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -164,20 +166,20 @@ class DeleteAccountTest extends TestCase
 
     public function test_the_stored_files_of_the_documents_are_deleted(): void
     {
-        Storage::fake();
+        $disk = Storage::fake('documents');
         $user = $this->userWithKnownPassword();
-        Storage::put('documents/mien.pdf', 'contenu');
-        Storage::put('documents/autre.pdf', 'contenu');
-        Document::factory()->for($user)->create(['file_path' => 'documents/mien.pdf']);
-        Document::factory()->create(['file_path' => 'documents/autre.pdf']);
+        $disk->put('mien.pdf', 'contenu');
+        $disk->put('autre.pdf', 'contenu');
+        Document::factory()->for($user)->create(['file_path' => 'mien.pdf']);
+        Document::factory()->create(['file_path' => 'autre.pdf']);
 
         Livewire::actingAs($user)
             ->test(DeleteAccount::class)
             ->set('password', self::PASSWORD)
             ->call('delete');
 
-        Storage::assertMissing('documents/mien.pdf');
-        Storage::assertExists('documents/autre.pdf');
+        $disk->assertMissing('mien.pdf');
+        $disk->assertExists('autre.pdf');
     }
 
     public function test_the_last_admin_cannot_delete_their_account(): void
@@ -241,8 +243,10 @@ class DeleteAccountTest extends TestCase
     public function test_a_storage_failure_does_not_block_the_deletion(): void
     {
         $user = $this->userWithKnownPassword();
-        Document::factory()->for($user)->create(['file_path' => 'documents/mien.pdf']);
-        Storage::shouldReceive('delete')->once()->andThrow(new RuntimeException('Stockage indisponible'));
+        Document::factory()->for($user)->create(['file_path' => 'mien.pdf']);
+        $disk = Mockery::mock(FilesystemAdapter::class);
+        $disk->shouldReceive('delete')->once()->with(['mien.pdf'])->andThrow(new RuntimeException('Stockage indisponible'));
+        Storage::shouldReceive('disk')->with('documents')->andReturn($disk);
 
         Livewire::actingAs($user)
             ->test(DeleteAccount::class)
