@@ -41,6 +41,8 @@ return [
         'web' => [
             'driver' => 'session',
             'provider' => 'users',
+            // Mémo_PME : durée du cookie « se souvenir de moi », en minutes (30 jours au lieu de 5 ans).
+            'remember' => 60 * 24 * 30,
         ],
     ],
 

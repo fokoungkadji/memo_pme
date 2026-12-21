@@ -63,6 +63,10 @@ jobs:
       - name: Audit dependencies
         run: composer audit
 
+      # npm est préinstallé sur ubuntu-latest ; l'audit lit package-lock.json sans rien installer.
+      - name: Audit JavaScript dependencies
+        run: npm audit --audit-level=high
+
       - name: Generate test environment
         run: |
           cat > .env <<'EOF'

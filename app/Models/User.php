@@ -51,6 +51,15 @@ class User extends Authenticatable implements MustVerifyEmail
     }
 
     /**
+     * Administrateur dont le compte est actif : seul profil qui accède à l'espace
+     * d'administration (Gate `access-admin`) et aux documents des autres.
+     */
+    public function isActiveAdmin(): bool
+    {
+        return $this->role === UserRole::Admin && $this->is_active;
+    }
+
+    /**
      * Envoie l'email de validation (texte français de l'application).
      */
     public function sendEmailVerificationNotification(): void
