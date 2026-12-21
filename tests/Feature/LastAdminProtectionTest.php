@@ -1,0 +1,49 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Exceptions\LastAdminException;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class LastAdminProtectionTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_the_last_active_admin_cannot_be_deleted(): void
+    {
+        $admin = User::factory()->admin()->create();
+        User::factory()->admin()->inactive()->create();
+
+        $this->expectException(LastAdminException::class);
+
+        try {
+            $admin->delete();
+        } finally {
+            $this->assertDatabaseHas('users', ['id' => $admin->id]);
+        }
+    }
+
+    public function test_an_admin_can_be_deleted_when_another_active_admin_exists(): void
+    {
+        $admin = User::factory()->admin()->create();
+        User::factory()->admin()->create();
+
+        $admin->delete();
+
+        $this->assertDatabaseMissing('users', ['id' => $admin->id]);
+    }
+
+    public function test_regular_users_and_inactive_admins_can_be_deleted(): void
+    {
+        $inactiveAdmin = User::factory()->admin()->inactive()->create();
+        $user = User::factory()->create();
+
+        $inactiveAdmin->delete();
+        $user->delete();
+
+        $this->assertDatabaseMissing('users', ['id' => $inactiveAdmin->id]);
+        $this->assertDatabaseMissing('users', ['id' => $user->id]);
+    }
+}

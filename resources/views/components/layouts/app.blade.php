@@ -12,7 +12,10 @@
             <a href="{{ route('dashboard') }}" class="text-lg font-semibold text-indigo-700">{{ config('app.name') }}</a>
 
             <div class="flex items-center gap-3">
-                <span class="hidden max-w-48 truncate text-sm text-slate-600 sm:inline">{{ auth()->user()?->name }}</span>
+                <a href="{{ route('profile') }}" class="max-w-32 truncate text-sm font-medium text-slate-700 hover:text-indigo-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 sm:max-w-48" title="Mon profil">
+                    <span class="sm:hidden">Profil</span>
+                    <span class="hidden sm:inline">{{ auth()->user()?->name }}</span>
+                </a>
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
                     <button type="submit" class="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">

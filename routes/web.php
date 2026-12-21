@@ -16,7 +16,8 @@ Route::middleware(['throttle:60,1', 'guest'])->group(function (): void {
     Route::get('/connexion', Login::class)->name('login');
 });
 
-Route::middleware(['throttle:60,1', 'auth', 'active'])->group(function (): void {
+Route::middleware(['throttle:60,1', 'auth', 'auth.session', 'active'])->group(function (): void {
     Route::view('/tableau-de-bord', 'dashboard')->name('dashboard');
+    Route::view('/profil', 'profile')->name('profile');
     Route::post('/deconnexion', LogoutController::class)->name('logout');
 });
