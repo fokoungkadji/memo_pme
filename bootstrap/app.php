@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\HealthController;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetNoReferrerPolicy;
@@ -8,7 +9,6 @@ use App\Support\ThemePreference;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
-use Illuminate\Foundation\Http\HealthCheck;
 use Illuminate\Http\Request;
 use Illuminate\Session\Middleware\AuthenticateSession;
 use Illuminate\Support\Facades\Route;
@@ -27,7 +27,7 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         // Route de supervision déclarée ici plutôt qu'avec `health:` pour lui donner une limite de débit.
         then: function (): void {
-            Route::get('/up', HealthCheck::class)->middleware('throttle:60,1');
+            Route::get('/up', HealthController::class)->middleware('throttle:60,1');
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
