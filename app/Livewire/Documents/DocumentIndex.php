@@ -72,6 +72,8 @@ class DocumentIndex extends Component
 
         return view('livewire.documents.document-index', [
             'documents' => $documents,
+            // La liste se rafraîchit toute seule tant qu'un document affiché est en cours de lecture.
+            'hasExtractionInProgress' => $documents->contains(fn (Document $document): bool => $document->extraction_status->isInProgress()),
             'isSearching' => $search !== '',
             // Sans recherche, le total suffit ; avec une recherche vide de résultat, il faut savoir
             // s'il existe d'autres documents (« aucun résultat » plutôt que « aucun document »).
@@ -87,7 +89,7 @@ class DocumentIndex extends Component
         $direction = $this->sort === self::SORT_OLDEST ? 'asc' : 'desc';
 
         return $user->documents()
-            ->select(['id', 'user_id', 'title', 'original_name', 'type', 'created_at'])
+            ->select(['id', 'user_id', 'title', 'original_name', 'type', 'extraction_status', 'created_at'])
             ->when($search !== '', fn ($query) => $query->where('title', 'like', '%'.$this->escapeLike($search).'%'))
             ->orderBy('created_at', $direction)
             ->orderBy('id', $direction);

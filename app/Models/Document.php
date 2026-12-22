@@ -3,18 +3,40 @@
 namespace App\Models;
 
 use App\Enums\DocumentType;
+use App\Enums\ExtractionFailure;
+use App\Enums\ExtractionStatus;
 use Database\Factories\DocumentFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
-#[Fillable(['title', 'description', 'original_name', 'file_path', 'type', 'extracted_text'])]
+/**
+ * Le texte extrait et l'état de l'extraction ne sont écrits que par le serveur
+ * (job ExtractDocumentText) : ils ne sont pas dans #[Fillable].
+ *
+ * @property DocumentType $type
+ * @property ExtractionStatus $extraction_status
+ * @property ExtractionFailure|null $extraction_failure
+ * @property int|null $word_count
+ * @property Carbon|null $extracted_at
+ */
+#[Fillable(['title', 'description', 'original_name', 'file_path', 'type'])]
 class Document extends Model
 {
     /** @use HasFactory<DocumentFactory> */
     use HasFactory;
+
+    /**
+     * Valeur par défaut de la colonne, connue aussi d'un modèle tout juste créé.
+     *
+     * @var array<string, string>
+     */
+    protected $attributes = [
+        'extraction_status' => 'pending',
+    ];
 
     /**
      * Get the attributes that should be cast.
@@ -25,6 +47,10 @@ class Document extends Model
     {
         return [
             'type' => DocumentType::class,
+            'extraction_status' => ExtractionStatus::class,
+            'extraction_failure' => ExtractionFailure::class,
+            'word_count' => 'integer',
+            'extracted_at' => 'datetime',
         ];
     }
 

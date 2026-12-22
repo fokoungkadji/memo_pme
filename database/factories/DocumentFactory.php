@@ -3,6 +3,8 @@
 namespace Database\Factories;
 
 use App\Enums\DocumentType;
+use App\Enums\ExtractionFailure;
+use App\Enums\ExtractionStatus;
 use App\Models\Document;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -28,6 +30,33 @@ class DocumentFactory extends Factory
             'file_path' => 'documents/'.Str::uuid().'.txt',
             'type' => DocumentType::Txt,
             'extracted_text' => fake()->paragraphs(3, true),
+            'extraction_status' => ExtractionStatus::Completed,
+            'word_count' => fake()->numberBetween(50, 500),
+            'extracted_at' => now(),
         ];
+    }
+
+    /**
+     * Document tout juste déposé : l'extraction n'a pas encore eu lieu.
+     */
+    public function pending(): static
+    {
+        return $this->state(fn (): array => [
+            'extracted_text' => null,
+            'extraction_status' => ExtractionStatus::Pending,
+            'word_count' => null,
+            'extracted_at' => null,
+        ]);
+    }
+
+    public function failed(ExtractionFailure $failure = ExtractionFailure::Unknown): static
+    {
+        return $this->state(fn (): array => [
+            'extracted_text' => null,
+            'extraction_status' => ExtractionStatus::Failed,
+            'extraction_failure' => $failure,
+            'word_count' => null,
+            'extracted_at' => null,
+        ]);
     }
 }

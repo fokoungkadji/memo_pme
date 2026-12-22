@@ -16,7 +16,7 @@ d'activité sont en place. Les documents, le chat, les achats et l'API viendront
 | Protection CSRF | jeton de session sur tout POST (formulaires et Livewire) | middleware `PreventRequestForgery` du groupe `web` | `tests/Feature/Security/CsrfProtectionTest.php` |
 | Validation serveur des formulaires | `$this->validate()` dans chaque action Livewire | `app/Livewire/**` | `tests/Feature/Auth/*`, `tests/Feature/Profile/*` |
 | Protection XSS | échappement Blade, aucun `{!! !!}`, CSP avec nonce | vues, `app/Http/Middleware/SecurityHeaders.php` | `tests/Feature/Security/XssEscapingTest.php`, `SecurityHeadersTest.php` |
-| Requêtes SQL préparées | Eloquent et le query builder uniquement, aucun SQL brut | `app/` | revue de code (aucun `DB::raw`, `whereRaw`…) |
+| Requêtes SQL préparées | Eloquent et le query builder ; un seul fragment SQL brut, sans entrée utilisateur et avec paramètre lié (`SUBSTRING(extracted_text, 1, ?)`, aperçu du texte) | `app/`, `ShowDocument::preview()` | revue de code (`grep -rn "Raw\|DB::raw" app`) |
 | Contrôle des droits | middlewares, Policies, Gate | `routes/web.php`, `app/Policies/`, `AppServiceProvider` | `DocumentPolicyTest.php`, `AdminGateTest.php` |
 | HTTPS (Let's Encrypt) | Apache + certificat ; HSTS et cookie `secure` côté application | serveur, `SecurityHeaders`, `config/session.php` | `SecurityHeadersTest.php`, `ProductionConfigTest.php` |
 
@@ -255,6 +255,8 @@ La CI (`.github/workflows/ci.yml`) lance à chaque push et chaque pull request :
 | Message « email déjà utilisé » à l'inscription (recette, n° 5) | conservé, choix assumé | révèle qu'un compte existe, mais c'est un compromis courant et l'inscription est limitée à 20 essais en 10 minutes par IP. L'éviter demanderait d'envoyer un email « vous avez déjà un compte ». La connexion, le mot de passe oublié et la réinitialisation, eux, donnent le même message que le compte existe ou non. |
 | `login.failed` journalisé sans `user_id` (recette, n° 19) | conservé, choix assumé | le journal ne contient aucun texte libre : l'email saisi n'est pas enregistré (il peut contenir une faute de frappe, le mot de passe tapé dans le mauvais champ, ou l'adresse d'un tiers). Rattacher l'échec au compte quand l'email existe ferait du journal une liste des comptes visés et traiterait différemment comptes existants et inconnus. La date et l'IP suffisent pour repérer une attaque, et les limites de la connexion (par email et IP, puis par IP) bloquent les essais répétés. |
 | Alertes de l'outil AgentShield (`/security-scan`) | faux positifs | les « clés Azure » sont les empreintes `integrity` de `package-lock.json` ; les « défenses de prompt » visent CLAUDE.md, qui contient des consignes de développement et n'est pas un prompt envoyé à un modèle. |
+| Mémoire et redémarrage du worker de file | à faire sur le serveur | le worker (`queue:work`) tournera sous systemd avec `--timeout=60 --tries=1`, l'extension `pcntl` (sans elle, le délai maximal n'est pas appliqué) et une limite de mémoire (`php -d memory_limit=256M` ou `MemoryMax=` dans l'unité) : un PDF piégé ne doit pas épuiser la mémoire de la VM. Le planificateur (`schedule:run` chaque minute, cron) relance les extractions oubliées. |
+| Un seul worker pour tous les comptes | accepté | un compte peut occuper la file (20 dépôts par heure, jobs de 60 s au plus, 5 relances par minute) et retarder les extractions des autres. Pour une PME, la charge reste faible ; sinon : un second worker, ou une limite de jobs en cours par utilisateur. |
 | `ServerTokens Prod` et `expose_php = Off` | à faire sur le serveur | réglages d'Apache et de PHP, hors du dépôt. L'application retire déjà `X-Powered-By`. |
 
 ## 13. Règles pour les prochaines fonctionnalités
@@ -272,6 +274,22 @@ La CI (`.github/workflows/ci.yml`) lance à chaque push et chaque pull request :
   (`DOCUMENT_MAX_SIZE_KB`), nom de fichier généré par le serveur, disque privé
   `documents` non servi par HTTP, téléchargement seulement par la route protégée par la
   DocumentPolicy, fichiers temporaires de Livewire effacés dès le dépôt ou le refus.
+- **Extraction du texte** (fait à la tâche 12) : le fichier vient de l'utilisateur, il est
+  lu dans un job de file (`ExtractDocumentText`), jamais pendant la requête. Délai maximal
+  de 60 s (`failOnTimeout`), texte limité à 1 000 000 de caractères (au-delà : échec, pas
+  de coupure silencieuse). La limite de décompression de smalot/pdfparser vaut pour
+  chaque flux, pas pour le total : la vraie limite est le `memory_limit` du worker. S'il est
+  atteint, le worker meurt, le job finit en échec « document trop lourd » et le bouton
+  « Réessayer » n'est pas proposé (chaque relance ferait retomber le worker).
+  DOCX lu sans bibliothèque de traitement de texte (`DocxExtractor`) : nombre d'entrées,
+  taille décompressée totale et taux de compression vérifiés avant lecture, puis lecture
+  de `word/document.xml` avec un compteur d'octets (une archive piégée peut mentir sur ses
+  tailles) ; un XML avec `DOCTYPE` est refusé (XXE, entités en cascade), `LIBXML_NONET`.
+  En cas d'échec, seule une cause (`ExtractionFailure`) est enregistrée et montrée sous forme
+  de message simple ; le détail technique va dans le journal Laravel. « Réessayer » recharge
+  le document par la relation de l'utilisateur, demande `update` à la Policy et est limité
+  à 5 clics par minute. L'aperçu est affiché avec `{{ }}`. La commande planifiée
+  `documents:extract-pending` reprend les extractions oubliées (file vidée, worker mort).
 - **Réponses de l'IA** : affichées avec `{{ }}` ou un rendu Markdown assaini, jamais
   avec `{!! !!}` ; le contenu des documents est traité comme non fiable dans le prompt.
 - **Paiements** : montant et crédits calculés par le serveur ; webhook signé et

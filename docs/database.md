@@ -33,6 +33,9 @@ erDiagram
         string title
         enum type "txt, pdf, docx"
         longtext extracted_text
+        enum extraction_status "pending, processing, completed, failed"
+        string extraction_failure "nullable"
+        int word_count "nullable"
     }
     document_chunks {
         bigint id PK
@@ -127,10 +130,14 @@ DB_DATABASE=test_memo_pme EMBED_DIM=768 php artisan migrate:fresh --force
 {
   echo "CREATE DATABASE IF NOT EXISTS \`memo_pme\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
   echo "USE \`memo_pme\`;"
-  mariadb-dump -u UTILISATEUR -p --no-data --skip-comments --skip-add-drop-table --no-tablespaces test_memo_pme
-  mariadb-dump -u UTILISATEUR -p --no-create-info --skip-comments --no-tablespaces --compact test_memo_pme migrations
+  mariadb-dump -h 127.0.0.1 -u UTILISATEUR -p --no-data --skip-comments --skip-add-drop-table --no-tablespaces test_memo_pme
+  mariadb-dump -h 127.0.0.1 -u UTILISATEUR -p --no-create-info --skip-comments --no-tablespaces --compact test_memo_pme migrations
 } > database/sql/memo_pme.sql
 ```
+
+`-h 127.0.0.1` : le compte de l'application peut n'exister que pour la connexion TCP
+(celle de Laravel), pas pour le socket local. L'en-tête du script et le commentaire
+avant les migrations sont écrits à la main : les remettre après la régénération.
 
 Charger le script : `mariadb -u UTILISATEUR -p < database/sql/memo_pme.sql`
 (ou, sans le script, `EMBED_DIM=768 php artisan migrate`).

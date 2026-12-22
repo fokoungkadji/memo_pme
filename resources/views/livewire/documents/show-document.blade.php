@@ -31,6 +31,48 @@
             </a>
         </section>
 
+        <section class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200 sm:p-6" aria-labelledby="text-title">
+            @if ($document->extraction_status->isInProgress())
+                {{-- Rafraîchit la page tant que l'extraction tourne ; disparaît une fois terminée. --}}
+                <span wire:poll.3s></span>
+            @endif
+
+            <div class="flex items-start justify-between gap-3">
+                <h2 id="text-title" class="text-lg font-semibold">Texte du document</h2>
+                <x-extraction-status :status="$document->extraction_status" />
+            </div>
+
+            <div aria-live="polite">
+                @if ($document->extraction_status->isInProgress())
+                    <p class="mt-3 text-sm text-slate-600">{{ __('documents.extraction.in_progress') }}</p>
+                @elseif ($document->extraction_status === \App\Enums\ExtractionStatus::Failed)
+                    @php($failure = $document->extraction_failure ?? \App\Enums\ExtractionFailure::Unknown)
+                    <p class="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">{{ $failure->message() }}</p>
+
+                    @if ($failure->canBeRetried() && auth()->user()?->can('update', $document))
+                        <button type="button" wire:click="retryExtraction" wire:loading.attr="disabled"
+                                @error('extraction') aria-describedby="extraction-error" @enderror
+                                class="mt-4 w-full rounded-md bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 disabled:opacity-60 sm:w-auto">
+                            <span wire:loading.remove wire:target="retryExtraction">{{ __('documents.extraction.retry') }}</span>
+                            <span wire:loading wire:target="retryExtraction">Relance…</span>
+                        </button>
+                    @endif
+
+                    @error('extraction')
+                        <p id="extraction-error" role="alert" class="mt-2 text-sm text-red-700">{{ $message }}</p>
+                    @enderror
+                @elseif ($preview !== null)
+                    @php($wordCount = $document->word_count ?? 0)
+                    <p class="mt-3 text-sm text-slate-600">
+                        {{ number_format($wordCount, 0, ',', "\u{00A0}") }} {{ $wordCount > 1 ? 'mots' : 'mot' }}
+                    </p>
+
+                    <h3 class="mt-4 text-sm font-medium text-slate-700">Aperçu des premières lignes</h3>
+                    <div class="mt-2 max-h-80 overflow-y-auto whitespace-pre-line break-words rounded-md bg-slate-50 p-3 text-sm text-slate-800 ring-1 ring-inset ring-slate-200">{{ $preview['text'] }}@if ($preview['isTruncated'])<span class="text-slate-500"> …</span>@endif</div>
+                @endif
+            </div>
+        </section>
+
         @can('update', $document)
             <section class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200 sm:p-6" aria-labelledby="edit-title">
                 <h2 id="edit-title" class="text-lg font-semibold">Modifier les informations</h2>

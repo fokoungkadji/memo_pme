@@ -4,7 +4,9 @@ namespace App\Services;
 
 use App\Enums\ActivityAction;
 use App\Enums\DocumentType;
+use App\Enums\ExtractionStatus;
 use App\Events\DocumentUploaded;
+use App\Jobs\ExtractDocumentText;
 use App\Models\Document;
 use App\Models\User;
 use Illuminate\Filesystem\FilesystemAdapter;
@@ -68,6 +70,37 @@ class DocumentService
         DocumentUploaded::dispatch($document);
 
         return $document;
+    }
+
+    /**
+     * Relance l'extraction du texte d'un document dont l'extraction a échoué.
+     * La remise « en attente » est conditionnelle : deux clics simultanés ne lancent
+     * qu'un job. Les droits sont contrôlés avant l'appel (DocumentPolicy, `update`).
+     *
+     * @return bool false si l'extraction n'était pas en échec, ou en échec pour une
+     *              cause qu'une relance ne corrigerait pas (rien n'est relancé)
+     */
+    public function retryExtraction(Document $document): bool
+    {
+        if ($document->extraction_failure?->canBeRetried() === false) {
+            return false;
+        }
+
+        $reset = Document::query()
+            ->whereKey($document->getKey())
+            ->where('extraction_status', ExtractionStatus::Failed->value)
+            ->update([
+                'extraction_status' => ExtractionStatus::Pending->value,
+                'extraction_failure' => null,
+            ]);
+
+        if ($reset !== 1) {
+            return false;
+        }
+
+        ExtractDocumentText::dispatch($document);
+
+        return true;
     }
 
     /**

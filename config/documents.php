@@ -44,4 +44,41 @@ return [
 
     'description_max_length' => 2000,
 
+    /*
+    |--------------------------------------------------------------------------
+    | Extraction du texte (job ExtractDocumentText)
+    |--------------------------------------------------------------------------
+    |
+    | Limites de sécurité : le fichier vient de l'utilisateur. Le délai doit
+    | rester inférieur au `retry_after` de la file (config/queue.php), sinon un
+    | second worker reprendrait le job pendant qu'il tourne encore.
+    |
+    */
+
+    'extraction' => [
+        'timeout_seconds' => 60,
+
+        // Au-delà, l'extraction échoue (le texte n'est jamais coupé sans le dire).
+        'max_text_characters' => 1_000_000,
+
+        // Mémoire maximale pour décompresser les flux d'un PDF (smalot/pdfparser).
+        'pdf_decode_memory_bytes' => 64 * 1024 * 1024,
+
+        // Protection contre les archives piégées (petit fichier, énorme une fois décompressé).
+        'docx' => [
+            'max_entries' => 1000,
+            'max_uncompressed_bytes' => 50 * 1024 * 1024,
+            'max_document_xml_bytes' => 20 * 1024 * 1024,
+            // Taux de compression maximal d'une entrée de plus d'un Mo (un XML normal reste sous 20).
+            'max_compression_ratio' => 100,
+        ],
+
+        // Aperçu affiché sur la page du document.
+        'preview_characters' => 1500,
+        'preview_lines' => 15,
+
+        // Clics sur « Réessayer » par minute et par utilisateur.
+        'retries_per_minute' => 5,
+    ],
+
 ];

@@ -2,7 +2,11 @@
 
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+// Extractions oubliées (file vidée, worker mort) : demande `schedule:run` chaque minute (cron).
+Schedule::command('documents:extract-pending')->everyTenMinutes()->withoutOverlapping();
