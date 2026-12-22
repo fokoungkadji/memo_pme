@@ -23,12 +23,15 @@ CREATE TABLE `activity_logs` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `user_id` bigint(20) unsigned DEFAULT NULL,
   `action` varchar(255) NOT NULL,
+  `subject_type` enum('user','document') DEFAULT NULL,
+  `subject_id` bigint(20) unsigned DEFAULT NULL,
   `ip_address` varchar(45) DEFAULT NULL,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   PRIMARY KEY (`id`),
   KEY `activity_logs_user_id_created_at_index` (`user_id`,`created_at`),
   KEY `activity_logs_created_at_index` (`created_at`),
   KEY `activity_logs_action_created_at_index` (`action`,`created_at`),
+  KEY `activity_logs_subject_type_subject_id_index` (`subject_type`,`subject_id`),
   CONSTRAINT `activity_logs_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 SET character_set_client = @saved_cs_client;
@@ -127,6 +130,7 @@ CREATE TABLE `documents` (
   `original_name` varchar(255) NOT NULL,
   `file_path` varchar(255) NOT NULL,
   `type` enum('txt','pdf','docx') NOT NULL,
+  `size_bytes` bigint(20) unsigned DEFAULT NULL,
   `extracted_text` longtext DEFAULT NULL,
   `extraction_status` enum('pending','processing','completed','failed') NOT NULL DEFAULT 'pending',
   `extraction_failure` varchar(32) DEFAULT NULL,
@@ -237,7 +241,7 @@ CREATE TABLE `migrations` (
   `migration` varchar(255) NOT NULL,
   `batch` int(11) NOT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=17 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=20 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 SET character_set_client = @saved_cs_client;
 SET @saved_cs_client     = @@character_set_client;
 SET character_set_client = utf8mb4;
@@ -356,6 +360,8 @@ INSERT INTO `migrations` VALUES
 (14,'2026_12_21_102200_add_account_columns_to_users_table',1),
 (15,'2026_12_21_102201_create_message_sources_table',1),
 (16,'2026_12_22_090733_add_extraction_columns_to_documents_table',1),
-(17,'2026_12_22_114553_add_theme_to_users_table',1);
+(17,'2026_12_22_114553_add_theme_to_users_table',1),
+(18,'2026_12_22_225445_add_subject_columns_to_activity_logs_table',1),
+(19,'2026_12_22_225446_add_size_bytes_to_documents_table',1);
 COMMIT;
 SET AUTOCOMMIT=@OLD_AUTOCOMMIT;

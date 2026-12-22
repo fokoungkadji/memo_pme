@@ -33,6 +33,7 @@ erDiagram
         bigint user_id FK
         string title
         enum type "txt, pdf, docx"
+        bigint size_bytes "nullable"
         longtext extracted_text
         enum extraction_status "pending, processing, completed, failed"
         string extraction_failure "nullable"
@@ -88,6 +89,8 @@ erDiagram
         bigint id PK
         bigint user_id FK "nullable"
         string action
+        enum subject_type "user, document, nullable"
+        bigint subject_id "nullable, sans clé étrangère"
         string ip_address
     }
 ```
@@ -106,6 +109,11 @@ Tables techniques de Laravel (non dessinées) : `password_reset_tokens`, `sessio
 
 Les coûts IA, les achats et les journaux survivent à la suppression d'un compte :
 ils sont nécessaires à la comptabilité et à la traçabilité.
+
+`activity_logs.subject_type` et `subject_id` désignent la cible d'une action d'administration
+(compte désactivé ou supprimé, document consulté ou supprimé). `subject_id` n'a volontairement
+pas de clé étrangère : la ligne garde le numéro de la cible après sa suppression.
+`documents.size_bytes` (taille du fichier stocké) alimente l'espace disque du tableau de bord.
 
 ## Recherche vectorielle
 
