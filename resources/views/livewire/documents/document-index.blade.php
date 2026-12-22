@@ -34,6 +34,11 @@
                 </div>
             @endif
 
+            @if ($hasExtractionInProgress)
+                {{-- Rafraîchit la liste tant qu'un document affiché est en cours de lecture. --}}
+                <span wire:poll.3s></span>
+            @endif
+
             @if ($documents->isEmpty())
                 <div class="mt-4 rounded-xl border-2 border-dashed border-slate-300 bg-white px-6 py-10 text-center">
                     @if ($isSearching && $hasAnyDocument)
@@ -54,6 +59,7 @@
                                     <p class="min-w-0 break-words font-medium text-indigo-700">{{ $document->title }}</p>
                                     <span class="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">{{ __('documents.types.'.$document->type->value) }}</span>
                                 </div>
+                                <x-extraction-status :status="$document->extraction_status" class="mt-2" />
                                 <p class="mt-1 truncate text-sm text-slate-600">{{ $document->original_name }}</p>
                                 <p class="mt-1 text-xs text-slate-500">
                                     Ajouté le <time datetime="{{ $document->created_at?->toIso8601String() }}">{{ $document->created_at?->timezone(config('app.display_timezone'))->format('d/m/Y à H:i') }}</time>
