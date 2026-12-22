@@ -6,9 +6,9 @@
 --}}
 @php
     $pageName = $paginator->getPageName();
-    $buttonClass = 'inline-flex min-w-10 items-center justify-center rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/30';
-    $disabledClass = 'inline-flex min-w-10 items-center justify-center rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-medium text-slate-400 cursor-default';
-    $currentClass = 'inline-flex min-w-10 items-center justify-center rounded-md border border-indigo-600 bg-indigo-600 px-3 py-2 text-sm font-semibold text-white cursor-default';
+    $buttonClass = 'inline-flex min-h-10 min-w-10 items-center justify-center rounded-md border border-line-strong bg-surface px-3 py-2 text-sm font-medium text-ink hover:bg-hover';
+    $disabledClass = 'inline-flex min-h-10 min-w-10 cursor-default items-center justify-center rounded-md border border-line bg-surface-muted px-3 py-2 text-sm font-medium text-muted opacity-70';
+    $currentClass = 'inline-flex min-h-10 min-w-10 cursor-default items-center justify-center rounded-md border border-accent bg-accent px-3 py-2 text-sm font-semibold text-on-accent';
 @endphp
 
 <div>
@@ -24,7 +24,7 @@
                     </button>
                 @endif
 
-                <p class="text-sm text-slate-600">
+                <p class="text-sm text-muted">
                     {{ __('pagination.position', ['page' => $paginator->currentPage(), 'last' => $paginator->lastPage()]) }}
                 </p>
 
@@ -39,7 +39,7 @@
 
             {{-- Écrans moyens et grands : résumé et numéros de page. --}}
             <div class="hidden sm:flex sm:items-center sm:justify-between sm:gap-4">
-                <p class="text-sm text-slate-600">
+                <p class="text-sm text-muted">
                     {{ __('pagination.summary', ['first' => $paginator->firstItem(), 'last' => $paginator->lastItem(), 'total' => $paginator->total()]) }}
                 </p>
 
@@ -58,7 +58,7 @@
 
                     @foreach ($elements as $element)
                         @if (is_string($element))
-                            <li><span class="px-2 text-sm text-slate-500" aria-hidden="true">{{ $element }}</span></li>
+                            <li><span class="px-2 text-sm text-muted" aria-hidden="true">{{ $element }}</span></li>
                         @endif
 
                         @if (is_array($element))

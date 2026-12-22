@@ -1,20 +1,17 @@
 <x-layouts.app :title="'Mon profil'">
-    <h1 class="text-2xl font-semibold">Mon profil</h1>
+    <x-page-header title="Mon profil" />
 
     <div class="mt-6 max-w-2xl space-y-6">
-        <section class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200 sm:p-6" aria-labelledby="profile-title">
-            <h2 id="profile-title" class="text-lg font-semibold">Informations personnelles</h2>
+        <x-card title="Informations personnelles" heading-id="profile-title">
             <livewire:profile.update-profile />
-        </section>
+        </x-card>
 
-        <section class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200 sm:p-6" aria-labelledby="password-title">
-            <h2 id="password-title" class="text-lg font-semibold">Changer le mot de passe</h2>
+        <x-card title="Changer le mot de passe" heading-id="password-title">
             <livewire:profile.update-password />
-        </section>
+        </x-card>
 
-        <section class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-red-200 sm:p-6" aria-labelledby="delete-title">
-            <h2 id="delete-title" class="text-lg font-semibold text-red-800">Supprimer mon compte</h2>
+        <x-card title="Supprimer mon compte" heading-id="delete-title" tone="danger">
             <livewire:profile.delete-account />
-        </section>
+        </x-card>
     </div>
 </x-layouts.app>
