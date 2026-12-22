@@ -85,7 +85,7 @@ class SidebarTest extends TestCase
             ->get(route('documents.index'))
             ->assertSee('aria-controls="sidebar"', false)
             ->assertSee('aria-expanded="false"', false)
-            ->assertSee('x-trap.noscroll="mobileOpen"', false)
+            ->assertSee('x-trap.noscroll.noautofocus.noreturn="mobileOpen"', false)
             ->assertSee('Fermer le menu')
             ->assertSee('Menu');
     }

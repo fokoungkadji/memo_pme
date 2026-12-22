@@ -62,7 +62,7 @@
                x-bind:data-collapsed="collapsedState"
                data-open="false"
                x-bind:data-open="mobileOpenState"
-               x-trap.noscroll="mobileOpen"
+               x-trap.noscroll.noautofocus.noreturn="mobileOpen"
                class="invisible fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] -translate-x-full flex-col overflow-x-hidden overflow-y-auto overscroll-contain bg-canvas py-4 pl-3 shadow-xl motion-safe:transition-[translate,visibility] data-[open=true]:visible data-[open=true]:translate-x-0 lg:visible lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:w-64 lg:max-w-none lg:translate-x-0 lg:shadow-none collapsed:w-[4.5rem] collapsed:overflow-visible">
 
             <div class="mb-4 flex min-h-11 items-center justify-between gap-2 px-3 collapsed:flex-col collapsed:items-start collapsed:gap-3">
