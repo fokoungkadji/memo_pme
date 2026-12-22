@@ -17,6 +17,11 @@ class VerifyEmailRequest extends EmailVerificationRequest
             return false;
         }
 
+        // Compte déjà validé : rouvrir le lien est sans effet, on ne le refuse pas.
+        if ($this->user()->hasVerifiedEmail()) {
+            return true;
+        }
+
         return app(VerificationLinkToken::class)->matches(
             $this->user(),
             $this->query(VerificationLinkToken::QUERY_KEY),

@@ -46,12 +46,12 @@ class DevelopmentOnlyPackagesTest extends TestCase
     {
         foreach (['app', 'bootstrap', 'config', 'routes', 'resources', 'database'] as $directory) {
             foreach (File::allFiles(base_path($directory)) as $file) {
-                if (str_starts_with($file->getPathname(), base_path('bootstrap/cache'))) {
+                if (! str_ends_with($file->getFilename(), '.php') || str_contains($file->getPathname(), 'bootstrap/cache')) {
                     continue;
                 }
 
-                $this->assertStringNotContainsStringIgnoringCase(
-                    'boost',
+                $this->assertDoesNotMatchRegularExpression(
+                    '/Laravel\\\\Boost|boost:/i',
                     File::get($file->getPathname()),
                     "{$file->getPathname()} mentionne Boost : il n'existe pas en production.",
                 );

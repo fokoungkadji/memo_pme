@@ -52,12 +52,12 @@ class UploadDocument extends Component
     public bool $saved = false;
 
     /**
-     * Un autre fichier remplace le précédent : l'envoi temporaire du précédent est effacé.
+     * Un autre fichier remplace le précédent : son envoi temporaire est effacé, et les erreurs
+     * de la tentative précédente (fichier refusé, titre manquant) disparaissent, le titre étant
+     * reproposé à partir du nom du nouveau fichier.
      */
     public function updatingFile(): void
     {
-        // Les erreurs d'une tentative précédente (fichier refusé, titre manquant) ne
-        // concernent plus le nouveau fichier : le titre est reproposé à partir de son nom.
         $this->resetErrorBag(['file', 'title']);
         $this->discardFile();
     }

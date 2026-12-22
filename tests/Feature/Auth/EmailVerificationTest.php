@@ -111,6 +111,15 @@ class EmailVerificationTest extends TestCase
         $this->assertTrue($user->refresh()->hasVerifiedEmail());
     }
 
+    public function test_opening_the_link_again_after_success_is_harmless(): void
+    {
+        $user = User::factory()->unverified()->create();
+        $link = $this->extractLinkFromNotification($user);
+
+        $this->actingAs($user)->get($link)->assertRedirect(route('dashboard'));
+        $this->actingAs($user->refresh())->get($link)->assertRedirect(route('dashboard'));
+    }
+
     public function test_a_link_without_a_sending_token_is_refused(): void
     {
         $user = User::factory()->unverified()->create();
@@ -338,7 +347,7 @@ class EmailVerificationTest extends TestCase
     }
 
     /**
-     * Envoie un vrai email de validation et rend le lien du bouton.
+     * Construit le message de validation (sans l'envoyer) et rend le lien de son bouton.
      */
     private function extractLinkFromNotification(User $user): string
     {
