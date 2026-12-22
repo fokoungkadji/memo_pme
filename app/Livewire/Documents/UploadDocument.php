@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Documents;
 
+use App\Enums\DocumentType;
 use App\Livewire\Concerns\LimitsAttempts;
 use App\Models\Document;
 use App\Models\User;
@@ -190,6 +191,14 @@ class UploadDocument extends Component
     private function contentMatchesExtension(string $attribute, mixed $value, Closure $fail): void
     {
         if (! $value instanceof TemporaryUploadedFile) {
+            return;
+        }
+
+        $allowedExtensions = array_map(fn (DocumentType $type): string => $type->value, DocumentType::cases());
+
+        if (! in_array(strtolower($value->getClientOriginalExtension()), $allowedExtensions, true)) {
+            $fail(__('documents.format_not_allowed'));
+
             return;
         }
 
