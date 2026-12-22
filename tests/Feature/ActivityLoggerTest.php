@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Enums\ActivityAction;
+use App\Enums\ActivitySubject;
 use App\Models\ActivityLog;
+use App\Models\Document;
 use App\Models\User;
 use App\Services\ActivityLogger;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -38,6 +40,64 @@ class ActivityLoggerTest extends TestCase
 
         $this->assertNull($log?->user_id);
         $this->assertSame(ActivityAction::LoginFailed, $log?->action);
+    }
+
+    public function test_it_records_the_user_targeted_by_the_action(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $target = User::factory()->create();
+
+        $log = app(ActivityLogger::class)->record(ActivityAction::AdminUserDeactivated, $admin, $target);
+
+        $this->assertDatabaseHas('activity_logs', [
+            'id' => $log?->id,
+            'user_id' => $admin->id,
+            'action' => 'admin.user_deactivated',
+            'subject_type' => 'user',
+            'subject_id' => $target->id,
+        ]);
+        $this->assertSame(ActivitySubject::User, $log?->subject_type);
+    }
+
+    public function test_it_records_the_document_targeted_by_the_action(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $document = Document::factory()->create();
+
+        $log = app(ActivityLogger::class)->record(ActivityAction::AdminDocumentViewed, $admin, $document);
+
+        $this->assertDatabaseHas('activity_logs', [
+            'id' => $log?->id,
+            'subject_type' => 'document',
+            'subject_id' => $document->id,
+        ]);
+    }
+
+    public function test_an_action_without_target_has_no_subject(): void
+    {
+        $log = app(ActivityLogger::class)->record(ActivityAction::Login, User::factory()->create());
+
+        $this->assertNull($log?->subject_type);
+        $this->assertNull($log?->subject_id);
+    }
+
+    public function test_the_subject_is_kept_after_the_target_is_deleted(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $target = User::factory()->create();
+        $log = app(ActivityLogger::class)->record(ActivityAction::AdminUserDeleted, $admin, $target);
+
+        $target->delete();
+
+        $this->assertDatabaseHas('activity_logs', ['id' => $log?->id, 'subject_type' => 'user', 'subject_id' => $target->id]);
+    }
+
+    public function test_the_subject_cannot_be_mass_assigned(): void
+    {
+        $log = new ActivityLog(['action' => ActivityAction::Login, 'subject_type' => 'user', 'subject_id' => 1]);
+
+        $this->assertNull($log->subject_type);
+        $this->assertNull($log->subject_id);
     }
 
     public function test_every_planned_action_can_be_recorded(): void

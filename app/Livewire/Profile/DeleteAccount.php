@@ -2,15 +2,12 @@
 
 namespace App\Livewire\Profile;
 
-use App\Enums\ActivityAction;
 use App\Exceptions\LastAdminException;
 use App\Livewire\Concerns\ConfirmsCurrentPassword;
 use App\Models\User;
-use App\Services\ActivityLogger;
-use App\Services\DocumentService;
+use App\Services\AccountDeletionService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 
@@ -21,16 +18,11 @@ class DeleteAccount extends Component
     public string $password = '';
 
     /**
-     * Supprime le compte de l'utilisateur connecté après confirmation par mot
-     * de passe. Les documents, conversations et messages disparaissent par
-     * cascade en base ; les fichiers stockés sont supprimés ici.
-     *
-     * La ligne de journal `account.deleted` (sans donnée personnelle) est écrite avant la
-     * suppression, pour garder l'IP : `user_id` passe à null ensuite. Elle est écrite hors de
-     * la transaction, car `ActivityLogger` avale ses erreurs et masquerait un interblocage que
-     * la transaction doit pouvoir rejouer ; elle est retirée si la suppression est refusée.
+     * Supprime le compte de l'utilisateur connecté après confirmation par mot de passe.
+     * Documents, fichiers, sessions et ligne de journal `account.deleted` : voir
+     * AccountDeletionService, partagé avec l'espace d'administration.
      */
-    public function delete(ActivityLogger $activityLogger, DocumentService $documents): void
+    public function delete(AccountDeletionService $accountDeletion): void
     {
         try {
             $validated = $this->validate(['password' => ['required', 'string', 'max:255']]);
@@ -53,19 +45,15 @@ class DeleteAccount extends Component
         /** @var User $user */
         $user = Auth::user();
 
-        $deletionLog = $activityLogger->record(ActivityAction::AccountDeleted, $user);
-
         try {
-            $filePaths = $this->deleteUser($user);
+            $accountDeletion->delete($user);
         } catch (LastAdminException $exception) {
-            $deletionLog?->delete();
             $this->announceFailedAttempt();
             $this->addError('password', $exception->getMessage());
 
             return;
         }
 
-        $documents->deleteFiles($filePaths);
         $this->endSession($user);
 
         // Posé après invalidate() : la nouvelle session (invitée) garde le message.
@@ -86,27 +74,6 @@ class DeleteAccount extends Component
     public function render(): View
     {
         return view('livewire.profile.delete-account');
-    }
-
-    /**
-     * Supprime l'utilisateur dans une transaction ; le modèle refuse de
-     * supprimer le dernier administrateur actif (`LastAdminException`).
-     * Jusqu'à 3 essais : deux administrateurs qui se suppriment en même temps
-     * peuvent provoquer un interblocage (deadlock), qu'un nouvel essai résout.
-     *
-     * @return list<string> chemins des fichiers des documents supprimés
-     *
-     * @throws LastAdminException
-     */
-    private function deleteUser(User $user): array
-    {
-        return DB::transaction(function () use ($user): array {
-            /** @var list<string> $filePaths */
-            $filePaths = $user->documents()->pluck('file_path')->all();
-            $user->delete();
-
-            return $filePaths;
-        }, 3);
     }
 
     /**

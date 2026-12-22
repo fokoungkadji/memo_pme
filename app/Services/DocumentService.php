@@ -59,6 +59,7 @@ class DocumentService
                 'type' => $type,
             ]);
             $document->file_path = $path;
+            $document->size_bytes = $file->getSize() ?: null;
             $owner->documents()->save($document);
         } catch (Throwable $exception) {
             $this->deleteFiles([$path]);
@@ -108,16 +109,56 @@ class DocumentService
      * La base fait foi : si le disque est en panne, l'erreur est rapportée et le
      * fichier reste à nettoyer, mais le document a bien disparu pour l'utilisateur.
      *
+     * Journal : `document.delete` quand le propriétaire supprime son document,
+     * `admin.document_deleted` (avec le document en cible) quand un administrateur
+     * supprime le document d'un autre.
+     *
      * @param  User  $actor  auteur de la suppression (le propriétaire ou un administrateur)
      */
     public function delete(Document $document, User $actor): void
     {
         $path = $document->file_path;
+        $isOwner = $document->user_id === $actor->id;
 
         $document->delete();
 
         $this->deleteFiles([$path]);
-        $this->activityLogger->record(ActivityAction::DocumentDelete, $actor);
+
+        if ($isOwner) {
+            $this->activityLogger->record(ActivityAction::DocumentDelete, $actor);
+        } else {
+            $this->activityLogger->record(ActivityAction::AdminDocumentDeleted, $actor, $document);
+        }
+    }
+
+    /**
+     * Premières lignes du texte extrait, pour l'aperçu : seul le début du texte est lu
+     * en base (SUBSTRING), jamais le texte entier. Les droits sont contrôlés avant l'appel.
+     *
+     * @return array{text: string, isTruncated: bool}|null null tant que le texte n'est pas prêt
+     */
+    public function preview(Document $document): ?array
+    {
+        if ($document->extraction_status !== ExtractionStatus::Completed) {
+            return null;
+        }
+
+        $maxCharacters = (int) config('documents.extraction.preview_characters');
+        $maxLines = (int) config('documents.extraction.preview_lines');
+
+        $start = (string) Document::query()
+            ->whereKey($document->getKey())
+            ->toBase()
+            ->selectRaw('SUBSTRING(extracted_text, 1, ?) AS preview', [$maxCharacters + 1])
+            ->value('preview');
+
+        $lines = explode("\n", mb_substr($start, 0, $maxCharacters));
+        $isTruncated = mb_strlen($start) > $maxCharacters || count($lines) > $maxLines;
+
+        return [
+            'text' => rtrim(implode("\n", array_slice($lines, 0, $maxLines))),
+            'isTruncated' => $isTruncated,
+        ];
     }
 
     /**

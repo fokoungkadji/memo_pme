@@ -7,9 +7,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
- * Pages de la barre latérale pas encore construites : Assistant, Crédits et achats,
- * Administration. Elles affichent « Bientôt disponible » avec les mêmes règles
- * d'accès que les vraies pages.
+ * Pages de la barre latérale pas encore construites : Assistant, Crédits et achats.
+ * Elles affichent « Bientôt disponible » avec les mêmes règles d'accès que les vraies
+ * pages. L'administration a ses propres tests (tests/Feature/Admin).
  */
 class ComingSoonPagesTest extends TestCase
 {
@@ -41,15 +41,6 @@ class ComingSoonPagesTest extends TestCase
         $this->actingAs(User::factory()->create())
             ->get(route('admin.index'))
             ->assertForbidden();
-    }
-
-    public function test_the_administration_page_is_coming_soon_for_an_admin(): void
-    {
-        $this->actingAs(User::factory()->admin()->create())
-            ->get(route('admin.index'))
-            ->assertOk()
-            ->assertSee('Bientôt disponible')
-            ->assertSee('href="'.route('admin.index').'" aria-current="page"', false);
     }
 
     public function test_coming_soon_pages_require_a_verified_email(): void

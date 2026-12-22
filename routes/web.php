@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\LogoutController;
 use App\Http\Controllers\Auth\VerifyEmailController;
 use App\Http\Controllers\DownloadDocumentController;
 use App\Http\Controllers\ThemeController;
+use App\Livewire\Admin;
 use App\Livewire\Auth\ForgotPassword;
 use App\Livewire\Auth\Login;
 use App\Livewire\Auth\Register;
@@ -45,7 +46,7 @@ Route::middleware(['throttle:60,1', 'auth', 'auth.session', 'active'])->group(fu
     Route::middleware('verified')->group(function (): void {
         Route::view('/tableau-de-bord', 'dashboard')->name('dashboard');
 
-        // Identifiant de document : 18 chiffres au plus, pour rester sous PHP_INT_MAX
+        // Identifiant (document, compte) : 18 chiffres au plus, pour rester sous PHP_INT_MAX
         // (au-delà, le paramètre int lèverait une TypeError, donc une erreur 500, au lieu d'un 404).
         $documentId = '[0-9]{1,18}';
 
@@ -60,8 +61,20 @@ Route::middleware(['throttle:60,1', 'auth', 'auth.session', 'active'])->group(fu
         // Pages de la barre latérale pas encore construites : « Bientôt disponible ».
         Route::view('/assistant', 'coming-soon', ['title' => 'Assistant'])->name('assistant');
         Route::view('/credits', 'coming-soon', ['title' => 'Crédits et achats'])->name('credits.index');
-        Route::view('/administration', 'coming-soon', ['title' => 'Administration'])
-            ->middleware('can:access-admin')
-            ->name('admin.index');
+
+        // Espace d'administration (tâche 13) : administrateurs actifs seulement. Livewire
+        // rejoue `can:` sur ses requêtes, et chaque composant redemande le Gate (AuthorizesAdmin).
+        Route::middleware('can:access-admin')->prefix('administration')->name('admin.')->group(function () use ($documentId): void {
+            Route::get('/', Admin\Dashboard::class)->name('index');
+            Route::get('/utilisateurs', Admin\UserIndex::class)->name('users.index');
+            Route::get('/utilisateurs/{user}', Admin\ShowUser::class)
+                ->where('user', $documentId)
+                ->name('users.show');
+            Route::get('/documents', Admin\DocumentIndex::class)->name('documents.index');
+            Route::get('/documents/{document}', Admin\ShowDocument::class)
+                ->where('document', $documentId)
+                ->name('documents.show');
+            Route::get('/journal', Admin\ActivityLogIndex::class)->name('activity.index');
+        });
     });
 });

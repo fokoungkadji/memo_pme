@@ -39,27 +39,42 @@ class User extends Authenticatable implements MustVerifyEmail
     ];
 
     /**
-     * Empêche de supprimer le dernier administrateur actif. Le verrou protège
-     * contre deux suppressions simultanées : à appeler dans une transaction.
+     * Empêche de supprimer, de désactiver ou de rétrograder le dernier administrateur
+     * actif. Le verrou protège contre deux opérations simultanées : à appeler dans une
+     * transaction.
      */
     protected static function booted(): void
     {
         static::deleting(function (User $user): void {
-            if ($user->role !== UserRole::Admin || ! $user->is_active) {
-                return;
-            }
-
-            $otherActiveAdmins = static::query()
-                ->where('role', UserRole::Admin)
-                ->where('is_active', true)
-                ->whereKeyNot($user->getKey())
-                ->lockForUpdate()
-                ->count();
-
-            if ($otherActiveAdmins === 0) {
-                throw new LastAdminException;
+            if ($user->role === UserRole::Admin && $user->is_active) {
+                $user->ensureAnotherActiveAdminExists();
             }
         });
+
+        static::updating(function (User $user): void {
+            $wasActiveAdmin = $user->getOriginal('role') === UserRole::Admin && (bool) $user->getOriginal('is_active');
+
+            if ($wasActiveAdmin && ! $user->isActiveAdmin()) {
+                $user->ensureAnotherActiveAdminExists();
+            }
+        });
+    }
+
+    /**
+     * @throws LastAdminException
+     */
+    private function ensureAnotherActiveAdminExists(): void
+    {
+        $otherActiveAdmins = static::query()
+            ->where('role', UserRole::Admin)
+            ->where('is_active', true)
+            ->whereKeyNot($this->getKey())
+            ->lockForUpdate()
+            ->count();
+
+        if ($otherActiveAdmins === 0) {
+            throw new LastAdminException;
+        }
     }
 
     /**

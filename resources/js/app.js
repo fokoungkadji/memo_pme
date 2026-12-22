@@ -170,6 +170,19 @@ const deleteAccount = (hasErrors) => ({
 });
 
 /**
+ * Suppression d'un compte depuis l'administration : même fenêtre, rouverte après une
+ * adresse de confirmation refusée ; l'annulation vide le champ.
+ */
+const adminDeleteAccount = (hasErrors) => ({
+    ...confirmDialog(hasErrors),
+
+    cancel() {
+        this.open = false;
+        this.$wire.set('confirmationEmail', '');
+    },
+});
+
+/**
  * Nom affiché dans l'en-tête, mis à jour sans rechargement après une modification
  * du profil. La valeur de départ est lue dans le texte déjà échappé par Blade :
  * aucune donnée utilisateur n'est écrite dans un attribut JavaScript.
@@ -440,6 +453,7 @@ document.addEventListener('alpine:init', () => {
     Alpine.data('paginationLinks', paginationLinks);
     Alpine.data('passwordFields', passwordFields);
     Alpine.data('deleteAccount', deleteAccount);
+    Alpine.data('adminDeleteAccount', adminDeleteAccount);
     Alpine.data('headerName', headerName);
     Alpine.data('uploadProgress', uploadProgress);
     Alpine.data('confirmDialog', confirmDialog);

@@ -97,7 +97,7 @@ d'activité sont en place. Les documents, le chat, les achats et l'API viendront
 
 ## 6. Contrôle des droits
 
-Trois niveaux :
+Quatre niveaux :
 
 1. **Middlewares** (`routes/web.php`) : `auth` (connecté), `auth.session` (session
    invalidée si le mot de passe change), `active` (compte non désactivé), `verified`
@@ -112,8 +112,20 @@ Trois niveaux :
      d'administration, pas aux pages `/documents`, qui sont réservées au propriétaire ;
    - un compte désactivé n'a aucun droit (`before()`), même sur ses propres documents.
 3. **Gate `access-admin`** (`AppServiceProvider`) : réservé aux administrateurs dont le
-   compte est actif (`User::isActiveAdmin()`). Les routes de l'espace d'administration
-   l'utiliseront avec `->middleware('can:access-admin')`.
+   compte est actif (`User::isActiveAdmin()`). Toutes les routes `/administration`
+   (tâche 13) sont dans le groupe `verified` avec `->middleware('can:access-admin')`, que
+   Livewire rejoue sur ses requêtes ; chaque composant redemande en plus le Gate à chaque
+   requête (trait `AuthorizesAdmin`) : un administrateur rétrogradé ou désactivé pendant
+   que la page est ouverte perd aussitôt l'accès. Tests : `AdminAccessTest` (chaque page)
+   et `ForgedAdminRequestTest` (requêtes Livewire rejouées par un utilisateur normal : 403).
+4. **`UserPolicy`** (espace d'administration) : seul un administrateur actif désactive,
+   réactive ou supprime un compte, et jamais le sien. Les actions sont limitées à 30 par
+   minute et par administrateur. Désactiver un compte ferme ses sessions en base, supprime
+   ses jetons d'API et change son jeton « se souvenir de moi » (`AccountStatusService`).
+   La consultation du détail d'un document d'un autre compte par un administrateur est
+   journalisée (`admin.document_viewed`), comme chaque action d'administration, avec sa
+   cible (`activity_logs.subject_type`, `subject_id`). L'administrateur ne peut ni
+   modifier un document ni télécharger le fichier d'origine.
 
 Une Policy contrôle un document précis ; elle ne filtre pas une liste. Les listes
 partent donc toujours de la relation de l'utilisateur (`$user->documents()`), et la
@@ -127,8 +139,9 @@ l'identifiant existe, et les identifiants se suivent (recette du 21/12/2026). La
 Policy est contrôlée ensuite (compte désactivé : 403 sur ses propres documents).
 Tests : `ShowDocumentTest`, `DeleteDocumentTest`, `DownloadDocumentTest`.
 
-Le dernier administrateur actif ne peut pas être supprimé (`User::booted()`,
-`LastAdminException`).
+Le dernier administrateur actif ne peut être ni supprimé, ni désactivé, ni rétrogradé
+(`User::booted()`, `LastAdminException`). Le rôle administrateur ne se donne qu'en console
+(`php artisan memo:make-admin`, voir `docs/deploy.md`).
 
 ## 7. Affectation de masse
 

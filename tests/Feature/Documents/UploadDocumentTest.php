@@ -65,6 +65,7 @@ class UploadDocumentTest extends TestCase
         $this->assertSame($type, $document->type);
         $this->assertNotNull($document->created_at);
         Storage::disk('documents')->assertExists($document->file_path);
+        $this->assertSame(filesize(base_path('tests/Fixtures/documents/'.$fixture)), $document->size_bytes);
         Event::assertDispatched(DocumentUploaded::class, fn (DocumentUploaded $event): bool => $event->document->is($document));
     }
 

@@ -82,6 +82,8 @@ commandes pour pouvoir recommencer sur une autre machine.
     `/var/www/html` restait atteignable par l'IP.
     Une version provisoire (page « Mise en ligne en cours ») est placée dans `releases/000-placeholder` tant
     que rien n'est déployé : le premier déploiement automatique la remplace.
+14. **Premier administrateur**, après le premier déploiement : créer son compte par la page d'inscription,
+    valider l'adresse email, puis lancer `memo:make-admin` (voir § 8).
 
 ## 3. Déploiement automatique
 
@@ -157,3 +159,25 @@ Faite le 22/12/2026 sur https://bezout.fokoung-kadji.13h37.io/ après le premier
   (modèle plus petit, streaming, file d'attente ou API externe) est à faire aux tâches 18 à 21.
 - HSTS est à 1 jour (voir `docs/security.md`).
 - La VM est une VM d'école qui sera supprimée : ce document permet de tout refaire.
+
+## 8. Créer un administrateur
+
+Le rôle administrateur ne se donne pas depuis le navigateur : la commande `memo:make-admin` le donne à un
+compte **existant**, **actif** et dont l'**email est validé** (les pages d'administration exigent les deux).
+
+```bash
+ssh root@VM
+cd /var/www/memo_pme/current
+sudo -u deploy sh -c 'umask 002 && php artisan memo:make-admin prenom.nom@example.com'
+```
+
+- `umask 002` : si la commande écrit dans `storage/` (journal Laravel), `www-data` doit pouvoir y écrire ensuite.
+- Réponses possibles : « … est maintenant administrateur. » (succès), « … est déjà administrateur. » (rien
+  n'est changé), « Aucun compte n'utilise l'adresse … », « Ce compte est désactivé … », « Ce compte n'a pas
+  encore validé son adresse email … » (code de sortie 1 dans ces trois derniers cas).
+- La promotion est inscrite au journal d'activité (`admin.user_promoted`, sans auteur ni adresse IP, la
+  commande venant de la console) et visible dans **Administration → Journal**.
+- Le lien **Administration** apparaît dans la barre latérale au prochain chargement de page.
+- Retirer le rôle : il n'y a pas de commande ; en dernier recours, `php artisan tinker` puis
+  `User::where('email', '…')->first()->forceFill(['role' => App\Enums\UserRole::User])->save();`.
+  Le modèle refuse de rétrograder, désactiver ou supprimer le **dernier administrateur actif**.
