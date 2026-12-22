@@ -56,6 +56,18 @@ class UserIndexTest extends TestCase
             ->assertDontSee('Alice Martin');
     }
 
+    public function test_a_search_that_looks_like_a_number_is_kept_as_typed_in_the_url(): void
+    {
+        User::factory()->create(['name' => 'Agence 2.0']);
+        User::factory()->create(['name' => 'Agence 20']);
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.users.index', ['q' => '2.0']))
+            ->assertOk()
+            ->assertSee('Agence 2.0')
+            ->assertDontSee('Agence 20');
+    }
+
     public function test_sql_wildcards_in_the_search_are_taken_literally(): void
     {
         User::factory()->create(['name' => 'Alice Martin']);

@@ -168,4 +168,20 @@ class ActivityLogIndexTest extends TestCase
             ->assertSee('198.51.100.1')
             ->assertDontSee('198.51.100.2');
     }
+
+    /**
+     * Livewire décode les paramètres d'URL en JSON : sans précaution, « 10.0 » devenait
+     * le nombre 10 et le filtre trouvait aussi « 100.x » (lien partagé, page rechargée).
+     */
+    public function test_an_ip_prefix_that_looks_like_a_number_is_kept_as_typed_in_the_url(): void
+    {
+        ActivityLog::factory()->create(['ip_address' => '10.0.0.1']);
+        ActivityLog::factory()->create(['ip_address' => '100.64.0.1']);
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.activity.index', ['ip' => '10.0']))
+            ->assertOk()
+            ->assertSee('10.0.0.1')
+            ->assertDontSee('100.64.0.1');
+    }
 }

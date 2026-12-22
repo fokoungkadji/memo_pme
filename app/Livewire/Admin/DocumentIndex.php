@@ -5,6 +5,7 @@ namespace App\Livewire\Admin;
 use App\Enums\DocumentType;
 use App\Enums\ExtractionStatus;
 use App\Livewire\Concerns\AuthorizesAdmin;
+use App\Livewire\Concerns\KeepsTextQueryParameters;
 use App\Models\Document;
 use App\Support\LikePattern;
 use Illuminate\Contracts\View\View;
@@ -25,6 +26,7 @@ use Livewire\WithPagination;
 class DocumentIndex extends Component
 {
     use AuthorizesAdmin;
+    use KeepsTextQueryParameters;
     use WithPagination;
 
     public const PER_PAGE = 20;
@@ -44,6 +46,11 @@ class DocumentIndex extends Component
 
     #[Url(as: 'proprietaire', except: '')]
     public string $owner = '';
+
+    public function mount(): void
+    {
+        $this->keepTextQueryParameters(['search' => 'q']);
+    }
 
     public function updated(string $property): void
     {

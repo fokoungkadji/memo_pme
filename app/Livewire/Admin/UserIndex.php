@@ -4,6 +4,7 @@ namespace App\Livewire\Admin;
 
 use App\Enums\UserRole;
 use App\Livewire\Concerns\AuthorizesAdmin;
+use App\Livewire\Concerns\KeepsTextQueryParameters;
 use App\Models\User;
 use App\Support\LikePattern;
 use Illuminate\Contracts\View\View;
@@ -24,6 +25,7 @@ use Livewire\WithPagination;
 class UserIndex extends Component
 {
     use AuthorizesAdmin;
+    use KeepsTextQueryParameters;
     use WithPagination;
 
     public const PER_PAGE = 20;
@@ -59,6 +61,11 @@ class UserIndex extends Component
 
     #[Url(as: 'tri', except: self::DEFAULT_SORT)]
     public string $sort = self::DEFAULT_SORT;
+
+    public function mount(): void
+    {
+        $this->keepTextQueryParameters(['search' => 'q']);
+    }
 
     /**
      * Revient à la première page dès qu'un filtre ou le tri change.

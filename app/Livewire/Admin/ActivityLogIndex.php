@@ -5,6 +5,7 @@ namespace App\Livewire\Admin;
 use App\Enums\ActivityAction;
 use App\Enums\ActivitySubject;
 use App\Livewire\Concerns\AuthorizesAdmin;
+use App\Livewire\Concerns\KeepsTextQueryParameters;
 use App\Models\ActivityLog;
 use App\Models\Document;
 use App\Models\User;
@@ -31,6 +32,7 @@ use Throwable;
 class ActivityLogIndex extends Component
 {
     use AuthorizesAdmin;
+    use KeepsTextQueryParameters;
     use WithPagination;
 
     public const PER_PAGE = 30;
@@ -55,6 +57,11 @@ class ActivityLogIndex extends Component
 
     #[Url(except: '')]
     public string $ip = '';
+
+    public function mount(): void
+    {
+        $this->keepTextQueryParameters(['user' => 'utilisateur', 'ip' => 'ip']);
+    }
 
     public function updated(string $property): void
     {

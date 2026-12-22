@@ -59,6 +59,18 @@ class AdminDocumentsTest extends TestCase
             ->assertDontSee('Devis toiture');
     }
 
+    public function test_a_search_that_looks_like_a_number_is_kept_as_typed_in_the_url(): void
+    {
+        Document::factory()->create(['title' => 'Tarifs 2.0']);
+        Document::factory()->create(['title' => 'Tarifs 20']);
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.documents.index', ['q' => '2.0']))
+            ->assertOk()
+            ->assertSee('Tarifs 2.0')
+            ->assertDontSee('Tarifs 20');
+    }
+
     public function test_it_filters_by_format_extraction_status_and_owner(): void
     {
         $alice = User::factory()->create();
