@@ -8,6 +8,7 @@ use App\Livewire\Auth\VerifyEmail;
 use App\Models\ActivityLog;
 use App\Models\User;
 use App\Notifications\VerifyEmailNotification;
+use App\Support\VerificationLinkToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
@@ -95,6 +96,63 @@ class EmailVerificationTest extends TestCase
         $this->assertTrue($user->refresh()->hasVerifiedEmail());
         $log = ActivityLog::where('action', ActivityAction::EmailVerified)->sole();
         $this->assertSame($user->id, $log->user_id);
+    }
+
+    public function test_a_new_email_makes_the_previous_link_useless(): void
+    {
+        $user = User::factory()->unverified()->create();
+        $firstLink = $this->extractLinkFromNotification($user);
+        $secondLink = $this->extractLinkFromNotification($user);
+
+        $this->actingAs($user)->get($firstLink)->assertRedirect(route('verification.notice'));
+        $this->assertFalse($user->refresh()->hasVerifiedEmail());
+
+        $this->actingAs($user)->get($secondLink)->assertRedirect(route('dashboard'));
+        $this->assertTrue($user->refresh()->hasVerifiedEmail());
+    }
+
+    public function test_a_link_without_a_sending_token_is_refused(): void
+    {
+        $user = User::factory()->unverified()->create();
+
+        $this->actingAs($user)
+            ->get($this->verificationUrl($user, withToken: false))
+            ->assertRedirect(route('verification.notice'));
+
+        $this->assertFalse($user->refresh()->hasVerifiedEmail());
+    }
+
+    public function test_a_link_with_a_wrong_sending_token_is_refused(): void
+    {
+        $user = User::factory()->unverified()->create();
+        app(VerificationLinkToken::class)->issue($user);
+
+        $this->actingAs($user)
+            ->get($this->verificationUrl($user, token: 'jeton-invente'))
+            ->assertRedirect(route('verification.notice'));
+
+        $this->assertFalse($user->refresh()->hasVerifiedEmail());
+    }
+
+    public function test_a_link_cannot_be_used_twice_after_a_success(): void
+    {
+        $user = User::factory()->unverified()->create();
+        $link = $this->extractLinkFromNotification($user);
+
+        $this->actingAs($user)->get($link)->assertRedirect(route('dashboard'));
+
+        $this->assertNull(app(VerificationLinkToken::class)->current($user));
+    }
+
+    public function test_a_new_email_for_another_account_does_not_replace_my_link(): void
+    {
+        $user = User::factory()->unverified()->create();
+        $other = User::factory()->unverified()->create();
+        $link = $this->extractLinkFromNotification($user);
+        $this->extractLinkFromNotification($other);
+
+        $this->actingAs($user)->get($link)->assertRedirect(route('dashboard'));
+        $this->assertTrue($user->refresh()->hasVerifiedEmail());
     }
 
     public function test_a_verified_user_can_then_reach_the_dashboard(): void
@@ -255,12 +313,37 @@ class EmailVerificationTest extends TestCase
         Notification::assertNothingSent();
     }
 
-    private function verificationUrl(User $user, ?string $hash = null, $expiresAt = null): string
-    {
+    /**
+     * Construit un lien signé comme le fait l'email ; `$withToken = false` simule un lien
+     * sans jeton d'envoi, `$token` en impose un autre.
+     */
+    private function verificationUrl(
+        User $user,
+        ?string $hash = null,
+        $expiresAt = null,
+        bool $withToken = true,
+        ?string $token = null,
+    ): string {
+        $parameters = ['id' => $user->id, 'hash' => $hash ?? sha1($user->email)];
+
+        if ($withToken) {
+            $parameters[VerificationLinkToken::QUERY_KEY] = $token ?? app(VerificationLinkToken::class)->issue($user);
+        }
+
         return URL::temporarySignedRoute(
             'verification.verify',
             $expiresAt ?? now()->addMinutes(60),
-            ['id' => $user->id, 'hash' => $hash ?? sha1($user->email)],
+            $parameters,
         );
+    }
+
+    /**
+     * Envoie un vrai email de validation et rend le lien du bouton.
+     */
+    private function extractLinkFromNotification(User $user): string
+    {
+        $mail = (new VerifyEmailNotification)->toMail($user);
+
+        return $mail->actionUrl;
     }
 }
