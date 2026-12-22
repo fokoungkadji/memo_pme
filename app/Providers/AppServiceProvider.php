@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Models\User;
 use App\Support\EnsureSafeProductionConfig;
+use App\Support\ThemePreference;
 use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Auth\Middleware\EnsureEmailIsVerified;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -50,6 +51,9 @@ class AppServiceProvider extends ServiceProvider
         // Limiteur nommé : un `throttle:6,1` sans nom partagerait son compteur avec celui du groupe de routes.
         RateLimiter::for('verification', fn (Request $request): Limit => Limit::perMinute(6)
             ->by('verification|'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
+
+        RateLimiter::for('theme', fn (Request $request): Limit => Limit::perMinute(ThemePreference::UPDATES_PER_MINUTE)
+            ->by('theme|'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
 
         // Espace d'administration : réservé aux administrateurs dont le compte est actif.
         Gate::define('access-admin', fn (User $user): bool => $user->isActiveAdmin());

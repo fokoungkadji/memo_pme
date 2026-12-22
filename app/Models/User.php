@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\Theme;
 use App\Enums\UserRole;
 use App\Exceptions\LastAdminException;
 use App\Notifications\ResetPasswordNotification;
@@ -18,6 +19,7 @@ use Laravel\Sanctum\HasApiTokens;
 
 /**
  * @property UserRole $role
+ * @property Theme $theme Écrit seulement par ThemePreference::save() (hors #[Fillable]).
  */
 #[Fillable(['name', 'email', 'password'])]
 #[Hidden(['password', 'remember_token'])]
@@ -25,6 +27,16 @@ class User extends Authenticatable implements MustVerifyEmail
 {
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable;
+
+    /**
+     * Valeurs par défaut de la base, connues aussi d'un modèle qui vient d'être créé
+     * (sans elles, `theme` vaudrait null jusqu'au prochain chargement).
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'theme' => 'system',
+    ];
 
     /**
      * Empêche de supprimer le dernier administrateur actif. Le verrou protège
@@ -89,6 +101,7 @@ class User extends Authenticatable implements MustVerifyEmail
             'password' => 'hashed',
             'role' => UserRole::class,
             'is_active' => 'boolean',
+            'theme' => Theme::class,
         ];
     }
 

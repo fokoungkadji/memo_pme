@@ -316,6 +316,7 @@ CREATE TABLE `users` (
   `is_active` tinyint(1) NOT NULL DEFAULT 1,
   `credits_balance` int(10) unsigned NOT NULL DEFAULT 0,
   `free_requests_left` int(10) unsigned NOT NULL DEFAULT 10,
+  `theme` enum('light','dark','system') NOT NULL DEFAULT 'system',
   `remember_token` varchar(100) DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
@@ -354,6 +355,7 @@ INSERT INTO `migrations` VALUES
 (13,'2026_12_21_102159_create_activity_logs_table',1),
 (14,'2026_12_21_102200_add_account_columns_to_users_table',1),
 (15,'2026_12_21_102201_create_message_sources_table',1),
-(16,'2026_12_22_090733_add_extraction_columns_to_documents_table',1);
+(16,'2026_12_22_090733_add_extraction_columns_to_documents_table',1),
+(17,'2026_12_22_114553_add_theme_to_users_table',1);
 COMMIT;
 SET AUTOCOMMIT=@OLD_AUTOCOMMIT;

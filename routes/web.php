@@ -3,6 +3,7 @@
 use App\Http\Controllers\Auth\LogoutController;
 use App\Http\Controllers\Auth\VerifyEmailController;
 use App\Http\Controllers\DownloadDocumentController;
+use App\Http\Controllers\ThemeController;
 use App\Livewire\Auth\ForgotPassword;
 use App\Livewire\Auth\Login;
 use App\Livewire\Auth\Register;
@@ -17,6 +18,12 @@ Route::middleware('throttle:60,1')->group(function (): void {
     Route::view('/', 'home')->name('home');
 });
 
+// Choix du thème (clair, sombre, système) : invités et connectés, limiteur nommé `theme`.
+// `auth.session` et `active` laissent passer un invité ; pour un compte, ils refusent une
+// session déconnectée ailleurs ou un compte désactivé, comme sur les pages connectées.
+Route::post('/theme', ThemeController::class)
+    ->middleware(['throttle:theme', 'auth.session', 'active'])
+    ->name('theme.update');
 Route::middleware(['throttle:60,1', 'guest'])->group(function (): void {
     Route::get('/inscription', Register::class)->name('register');
     Route::get('/connexion', Login::class)->name('login');
