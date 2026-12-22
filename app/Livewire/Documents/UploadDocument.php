@@ -56,6 +56,9 @@ class UploadDocument extends Component
      */
     public function updatingFile(): void
     {
+        // Les erreurs d'une tentative précédente (fichier refusé, titre manquant) ne
+        // concernent plus le nouveau fichier : le titre est reproposé à partir de son nom.
+        $this->resetErrorBag(['file', 'title']);
         $this->discardFile();
     }
 
