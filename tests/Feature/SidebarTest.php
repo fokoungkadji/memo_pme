@@ -90,6 +90,15 @@ class SidebarTest extends TestCase
             ->assertSee('Menu');
     }
 
+    public function test_the_menu_button_and_the_panel_can_be_reached_to_move_the_focus(): void
+    {
+        $html = (string) $this->actingAs(User::factory()->create())->get(route('documents.index'))->getContent();
+
+        $this->assertMatchesRegularExpression('/<button[^>]*x-ref="menuButton"/s', $html);
+        $this->assertMatchesRegularExpression('/<aside id="sidebar"[^>]*x-ref="panel"/s', $html);
+        $this->assertStringContainsString('<nav aria-label="Menu principal"', $html);
+    }
+
     public function test_the_sidebar_scrolls_on_short_screens_but_not_as_a_rail(): void
     {
         $html = (string) $this->actingAs(User::factory()->create())->get(route('documents.index'))->getContent();

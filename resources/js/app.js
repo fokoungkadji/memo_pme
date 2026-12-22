@@ -249,12 +249,31 @@ const sidebar = (initiallyCollapsed = false) => ({
         document.cookie = `sidebar=${this.collapsed ? 1 : 0}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}; SameSite=Lax${secure}`;
     },
 
+    /**
+     * Ouvre le panneau et met le focus sur son premier lien (le panneau est invisible tant
+     * qu'il est fermé : le piège de focus seul ne peut pas l'y placer).
+     */
     openMobile() {
         this.mobileOpen = true;
+
+        this.$nextTick(() => {
+            const firstLink = this.$refs.panel.querySelector('nav a[href]');
+
+            if (firstLink) {
+                firstLink.focus();
+            }
+        });
     },
 
+    /** Ferme le panneau et rend le focus au bouton « Menu » (seulement s'il était ouvert). */
     closeMobile() {
+        const wasOpen = this.mobileOpen;
+
         this.mobileOpen = false;
+
+        if (wasOpen) {
+            this.$refs.menuButton.focus();
+        }
     },
 
     /** Passage en largeur ordinateur avec le panneau ouvert : on le referme (et libère le focus). */

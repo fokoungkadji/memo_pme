@@ -40,6 +40,7 @@
             <x-button variant="secondary" size="sm"
                       aria-controls="sidebar"
                       aria-expanded="false"
+                      x-ref="menuButton"
                       x-bind:aria-expanded="mobileOpen"
                       x-on:click="openMobile()">
                 <x-icon name="bars-3" />
@@ -56,7 +57,7 @@
             Défilement interne pour les écrans peu hauts (téléphone à l'horizontale), sauf en rail :
             il est court, et un défilement couperait les infobulles qui débordent à droite.
         --}}
-        <aside id="sidebar" aria-label="Barre latérale"
+        <aside id="sidebar" aria-label="Barre latérale" x-ref="panel"
                data-collapsed="{{ $sidebarCollapsed ? 'true' : 'false' }}"
                x-bind:data-collapsed="collapsedState"
                data-open="false"
