@@ -51,6 +51,17 @@ class CsrfProtectionTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_a_theme_change_without_csrf_token_is_refused(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->post(route('theme.update'), ['theme' => 'dark'])
+            ->assertStatus(419);
+
+        $this->assertSame('system', $user->refresh()->theme->value);
+    }
+
     public function test_a_livewire_update_without_csrf_token_is_refused(): void
     {
         $this->postJson(app('livewire')->getUpdateUri(), ['components' => []], ['X-Livewire' => '1'])

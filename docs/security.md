@@ -79,6 +79,9 @@ d'activité sont en place. Les documents, le chat, les achats et l'API viendront
   version CSP d'Alpine (`config/livewire.php`, `csp_safe => true`). Cette version
   n'évalue que des expressions simples dans les attributs ; la logique des composants
   est déclarée dans `resources/js/app.js` (`Alpine.data`).
+- Seul script en ligne de l'application : celui du mode sombre « Système »
+  (`components/theme-script.blade.php`), une ligne sans donnée utilisateur, qui porte
+  le nonce de la requête. `ThemeRenderingTest` vérifie que son nonce est celui de la CSP.
 - `XssEscapingTest` enregistre le nom `<script>alert("xss")</script><img src=x onerror=…>`
   et vérifie qu'il ressort échappé sur le profil et le tableau de bord. La recette dans
   Chrome a confirmé qu'il s'affiche comme du texte et qu'aucune erreur CSP n'apparaît.
@@ -170,6 +173,15 @@ sans incident) :
 
 La session est régénérée à la connexion, à l'inscription et au changement de mot de
 passe (pas de fixation de session), et invalidée à la déconnexion.
+
+Deux préférences d'affichage sont gardées dans des cookies non chiffrés
+(`bootstrap/app.php`), car elles ne contiennent rien de sensible et doivent être lues
+même sur une page 404 rendue hors de la session : `sidebar` (seule la valeur `1` est
+reconnue) et `theme` (écrit par le serveur en `HttpOnly`, toute valeur hors de
+`light`, `dark`, `system` est ignorée, `ThemeRenderingTest`). Le choix du thème d'un
+compte (`users.theme`) n'est écrit que par `POST /theme` : jeton CSRF, limite de débit,
+validation par l'enum `Theme`, colonne hors `#[Fillable]`, retour sans JavaScript
+seulement vers une page du site (pas de redirection ouverte par l'en-tête Referer).
 
 ### En-têtes de sécurité
 

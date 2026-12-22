@@ -10,6 +10,11 @@
             <livewire:profile.update-password />
         </x-card>
 
+        <x-card title="Apparence" heading-id="theme-title">
+            <p class="mt-1 text-sm text-muted">Thème de l’interface. « Système » suit le réglage clair ou sombre de votre appareil.</p>
+            <x-theme-picker :theme="auth()->user()->theme" variant="cards" class="mt-4" />
+        </x-card>
+
         <x-card title="Supprimer mon compte" heading-id="delete-title" tone="danger">
             <livewire:profile.delete-account />
         </x-card>

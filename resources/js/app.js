@@ -265,6 +265,132 @@ const sidebar = (initiallyCollapsed = false) => ({
     },
 });
 
+/** Choix possibles (App\Enums\Theme) et leur nom affiché. */
+const THEME_LABELS = { light: 'Clair', dark: 'Sombre', system: 'Système' };
+
+const DARK_SCHEME_QUERY = '(prefers-color-scheme: dark)';
+
+/**
+ * Applique un thème sans rechargement : data-theme-preference garde le choix, data-theme
+ * le thème réellement affiché (lu par resources/css/app.css). Même calcul que le script
+ * en ligne de <x-theme-script> pour le mode Système.
+ */
+const applyTheme = (preference) => {
+    const root = document.documentElement;
+    const prefersDark = window.matchMedia(DARK_SCHEME_QUERY).matches;
+
+    root.dataset.themePreference = preference;
+    root.dataset.theme = preference === 'system' ? (prefersDark ? 'dark' : 'light') : preference;
+};
+
+/** Mode Système : le site suit en direct un changement du réglage de l'appareil. */
+window.matchMedia(DARK_SCHEME_QUERY).addEventListener('change', () => {
+    if (document.documentElement.dataset.themePreference === 'system') {
+        applyTheme('system');
+    }
+});
+
+/**
+ * Sélecteur du thème (<x-theme-picker>) : applique le choix tout de suite, prévient les
+ * autres sélecteurs de la page (`theme-changed`), puis l'enregistre en arrière-plan
+ * (POST /theme, avec le jeton CSRF du formulaire). Si l'enregistrement échoue, le thème
+ * reste appliqué pour cette page et un message le dit.
+ */
+const themePicker = (initial) => ({
+    preference: initial,
+    saveFailed: false,
+
+    pressed(value) {
+        return this.preference === value ? 'true' : 'false';
+    },
+
+    get statusMessage() {
+        return this.saveFailed ? 'Thème appliqué, mais votre choix n’a pas pu être enregistré. Réessayez plus tard.' : '';
+    },
+
+    sync(event) {
+        this.preference = event.detail.preference;
+    },
+
+    async choose(event) {
+        const form = event.target;
+        const button = event.submitter;
+        const value = button?.value;
+
+        if (!Object.hasOwn(THEME_LABELS, value)) {
+            return;
+        }
+
+        applyTheme(value);
+        window.dispatchEvent(new CustomEvent('theme-changed', { detail: { preference: value } }));
+        this.saveFailed = false;
+
+        try {
+            const response = await fetch(form.action, {
+                method: 'POST',
+                body: new FormData(form, button),
+                headers: { Accept: 'application/json' },
+                credentials: 'same-origin',
+            });
+
+            this.saveFailed = !response.ok;
+        } catch {
+            this.saveFailed = true;
+        }
+    },
+});
+
+/**
+ * Bouton du thème de la barre latérale : ouvre le menu (<x-theme-picker variant="list">)
+ * et place le focus sur le choix en cours ; Échap le referme et rend le focus au bouton.
+ */
+const themeMenu = (initial) => ({
+    open: false,
+    preference: initial,
+
+    get expandedState() {
+        return this.open ? 'true' : 'false';
+    },
+
+    get currentLabel() {
+        return THEME_LABELS[this.preference] ?? '';
+    },
+
+    is(value) {
+        return this.preference === value;
+    },
+
+    sync(event) {
+        this.preference = event.detail.preference;
+    },
+
+    toggle() {
+        if (this.open) {
+            this.close();
+
+            return;
+        }
+
+        this.open = true;
+        this.$nextTick(() => this.$root.querySelector('#theme-menu [aria-pressed="true"]')?.focus());
+    },
+
+    close() {
+        this.open = false;
+    },
+
+    /** Menu ouvert : Échap ne remonte pas jusqu'à la barre latérale, qui se fermerait aussi sur mobile. */
+    escape(event) {
+        if (!this.open) {
+            return;
+        }
+
+        event.stopPropagation();
+        this.open = false;
+        this.$refs.button.focus();
+    },
+});
+
 /**
  * Titre de l'onglet après une modification (événement Livewire `page-title-updated`) :
  * « <titre> — <nom de l'application> », comme le rend le layout. document.title
@@ -279,6 +405,8 @@ window.addEventListener('page-title-updated', (event) => {
 
 document.addEventListener('alpine:init', () => {
     Alpine.data('sidebar', sidebar);
+    Alpine.data('themePicker', themePicker);
+    Alpine.data('themeMenu', themeMenu);
     Alpine.data('paginationLinks', paginationLinks);
     Alpine.data('passwordFields', passwordFields);
     Alpine.data('deleteAccount', deleteAccount);

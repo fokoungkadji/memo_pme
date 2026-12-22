@@ -26,6 +26,7 @@ erDiagram
         bool is_active
         int credits_balance
         int free_requests_left
+        enum theme "light, dark, system"
     }
     documents {
         bigint id PK

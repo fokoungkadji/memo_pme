@@ -4,6 +4,7 @@ use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetNoReferrerPolicy;
 use App\Livewire\Auth\VerifyEmail;
+use App\Support\ThemePreference;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -37,7 +38,9 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Préférence d'affichage de la barre latérale, écrite par le navigateur (resources/js/app.js) :
         // non chiffrée, et le layout ne compare la valeur qu'à '1' (jamais affichée).
-        $middleware->encryptCookies(except: ['sidebar']);
+        // Thème (App\Support\ThemePreference) : non chiffré pour être lu aussi sur une page 404
+        // d'adresse inconnue, rendue hors du groupe `web` ; toute valeur hors de l'enum Theme est ignorée.
+        $middleware->encryptCookies(except: ['sidebar', ThemePreference::COOKIE]);
 
         $middleware->alias([
             'active' => EnsureAccountIsActive::class,
