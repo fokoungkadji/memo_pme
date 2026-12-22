@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Documents;
 
+use App\Enums\DocumentType;
 use App\Livewire\Concerns\LimitsAttempts;
 use App\Models\Document;
 use App\Models\User;
@@ -51,10 +52,13 @@ class UploadDocument extends Component
     public bool $saved = false;
 
     /**
-     * Un autre fichier remplace le précédent : l'envoi temporaire du précédent est effacé.
+     * Un autre fichier remplace le précédent : son envoi temporaire est effacé, et les erreurs
+     * de la tentative précédente (fichier refusé, titre manquant) disparaissent, le titre étant
+     * reproposé à partir du nom du nouveau fichier.
      */
     public function updatingFile(): void
     {
+        $this->resetErrorBag(['file', 'title']);
         $this->discardFile();
     }
 
@@ -190,6 +194,14 @@ class UploadDocument extends Component
     private function contentMatchesExtension(string $attribute, mixed $value, Closure $fail): void
     {
         if (! $value instanceof TemporaryUploadedFile) {
+            return;
+        }
+
+        $allowedExtensions = array_map(fn (DocumentType $type): string => $type->value, DocumentType::cases());
+
+        if (! in_array(strtolower($value->getClientOriginalExtension()), $allowedExtensions, true)) {
+            $fail(__('documents.format_not_allowed'));
+
             return;
         }
 

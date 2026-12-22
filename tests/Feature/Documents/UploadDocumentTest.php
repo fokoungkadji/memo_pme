@@ -193,6 +193,60 @@ class UploadDocumentTest extends TestCase
             ->assertSee('Votre document a été ajouté.');
     }
 
+    public function test_a_file_with_a_forbidden_extension_gets_the_allowed_formats_message(): void
+    {
+        foreach (['programme.exe', 'image.png', 'archive.zip', 'script.php', 'sans-extension'] as $name) {
+            Livewire::actingAs(User::factory()->create())
+                ->test(UploadDocument::class)
+                ->set('file', UploadedFile::fake()->createWithContent($name, 'Du texte ordinaire'))
+                ->assertHasErrors('file')
+                ->assertSee('Ce format n’est pas autorisé : seuls les fichiers TXT, PDF et DOCX sont acceptés');
+        }
+    }
+
+    public function test_the_forbidden_format_message_does_not_describe_the_content(): void
+    {
+        Livewire::actingAs(User::factory()->create())
+            ->test(UploadDocument::class)
+            ->set('file', UploadedFile::fake()->createWithContent('programme.exe', 'Du texte ordinaire'))
+            ->assertDontSee('ne correspond pas à son extension');
+    }
+
+    public function test_the_error_of_a_previous_attempt_disappears_when_a_new_file_is_chosen(): void
+    {
+        $component = Livewire::actingAs(User::factory()->create())
+            ->test(UploadDocument::class)
+            ->set('file', UploadedFile::fake()->createWithContent('programme.exe', 'Du texte'))
+            ->assertHasErrors('file');
+
+        $component->set('file', $this->fixtureUpload('procedure.txt'))
+            ->assertHasNoErrors();
+    }
+
+    public function test_the_stale_title_error_disappears_when_a_new_file_is_chosen(): void
+    {
+        Livewire::actingAs(User::factory()->create())
+            ->test(UploadDocument::class)
+            ->set('file', $this->fixtureUpload('procedure.txt'))
+            ->set('title', '')
+            ->call('save')
+            ->assertHasErrors(['title' => 'required'])
+            ->set('file', $this->fixtureUpload('contrat.pdf'))
+            ->assertHasNoErrors()
+            ->assertSet('title', 'contrat');
+    }
+
+    public function test_a_new_invalid_file_replaces_the_previous_error(): void
+    {
+        Livewire::actingAs(User::factory()->create())
+            ->test(UploadDocument::class)
+            ->set('file', $this->fixtureUpload('procedure.txt', 'faux.pdf'))
+            ->assertHasErrors('file')
+            ->set('file', UploadedFile::fake()->createWithContent('programme.exe', 'Du texte'))
+            ->assertHasErrors('file')
+            ->assertDontSee('ne correspond pas à son extension');
+    }
+
     public function test_a_file_of_another_type_is_refused(): void
     {
         $this->assertRefused($this->fixtureUpload('image.png'));

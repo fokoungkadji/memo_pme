@@ -13,6 +13,7 @@ use App\Models\Purchase;
 use App\Models\User;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Mockery;
@@ -175,6 +176,37 @@ class DeleteAccountTest extends TestCase
 
         $this->assertNull($purchase->refresh()->user_id);
         $this->assertNull($log->refresh()->user_id);
+    }
+
+    public function test_no_activity_log_row_disappears_when_the_account_is_deleted(): void
+    {
+        $user = $this->userWithKnownPassword();
+        $ownLogIds = ActivityLog::factory()->for($user)->count(3)->create()->modelKeys();
+        $otherLog = ActivityLog::factory()->create();
+        $rowsBefore = ActivityLog::query()->count();
+
+        Livewire::actingAs($user)
+            ->test(DeleteAccount::class)
+            ->set('password', self::PASSWORD)
+            ->call('delete');
+
+        // Les lignes d'avant, plus celle de la suppression elle-même : aucune n'a été effacée.
+        $this->assertGreaterThanOrEqual($rowsBefore + 1, ActivityLog::query()->count());
+
+        foreach ($ownLogIds as $id) {
+            $this->assertDatabaseHas('activity_logs', ['id' => $id, 'user_id' => null]);
+        }
+
+        $this->assertSame($otherLog->user_id, $otherLog->refresh()->user_id);
+    }
+
+    public function test_the_activity_log_foreign_key_sets_the_owner_to_null_instead_of_deleting_rows(): void
+    {
+        $foreignKey = collect(Schema::getForeignKeys('activity_logs'))
+            ->first(fn (array $key): bool => $key['columns'] === ['user_id']);
+
+        $this->assertNotNull($foreignKey);
+        $this->assertSame('set null', strtolower($foreignKey['on_delete']));
     }
 
     public function test_the_stored_files_of_the_documents_are_deleted(): void

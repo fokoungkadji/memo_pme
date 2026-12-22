@@ -55,7 +55,7 @@ class ActivityLogListenersTest extends TestCase
         $this->assertNotEmpty($log->ip_address);
     }
 
-    public function test_a_failed_login_is_logged_for_a_known_account(): void
+    public function test_a_failed_login_keeps_the_user_id_when_the_email_exists(): void
     {
         $user = User::factory()->create(['email' => 'awa@example.com']);
 

@@ -217,6 +217,9 @@ const paginationLinks = () => ({
 /** Largeur à partir de laquelle la barre latérale est une colonne fixe (lg de Tailwind). */
 const DESKTOP_QUERY = '(min-width: 64rem)';
 
+/** Nombre d'images pendant lesquelles on réessaie de placer le focus dans le panneau ouvert. */
+const FOCUS_RETRIES = 10;
+
 /** Durée de vie du cookie `sidebar` : un an. */
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 
@@ -249,12 +252,39 @@ const sidebar = (initiallyCollapsed = false) => ({
         document.cookie = `sidebar=${this.collapsed ? 1 : 0}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}; SameSite=Lax${secure}`;
     },
 
+    /**
+     * Ouvre le panneau et met le focus sur son premier lien. Le panneau est invisible tant
+     * qu'il est fermé : à la première ouverture le navigateur peut refuser le focus avant
+     * d'avoir rendu le panneau visible, on réessaie donc quelques images plus tard.
+     */
     openMobile() {
         this.mobileOpen = true;
+
+        this.$nextTick(() => this.focusFirstLink(FOCUS_RETRIES));
     },
 
+    focusFirstLink(retriesLeft) {
+        const panel = this.$refs.panel;
+        const firstLink = panel.querySelector('nav a[href]');
+
+        if (firstLink) {
+            firstLink.focus();
+        }
+
+        if (retriesLeft > 0 && this.mobileOpen && !panel.contains(document.activeElement)) {
+            window.requestAnimationFrame(() => this.focusFirstLink(retriesLeft - 1));
+        }
+    },
+
+    /** Ferme le panneau et rend le focus au bouton « Menu » (seulement s'il était ouvert). */
     closeMobile() {
+        const wasOpen = this.mobileOpen;
+
         this.mobileOpen = false;
+
+        if (wasOpen) {
+            this.$nextTick(() => this.$refs.menuButton.focus());
+        }
     },
 
     /** Passage en largeur ordinateur avec le panneau ouvert : on le referme (et libère le focus). */
