@@ -75,6 +75,11 @@ commandes pour pouvoir recommencer sur une autre machine.
 13. **Vhost** `000-default-le-ssl.conf` (copie `.bak-AAAAMMJJ` avant modification) : `DocumentRoot
     /var/www/memo_pme/current/public`, `Options -Indexes +FollowSymLinks`, `AllowOverride All`, et un
     `SetHandler "proxy:unix:/run/php/memo_pme.sock|fcgi://localhost"` pour les fichiers `.php`.
+    Vhost du port 80 (`000-default.conf`, copie `.bak` avant modification) : toute requête, quel que soit le
+    nom d'hôte demandé (adresse IP comprise), est redirigée en 301 vers `https://bezout.fokoung-kadji.13h37.io`,
+    sauf `/.well-known/acme-challenge/` : certbot renouvelle le certificat avec le plugin `apache` et a besoin
+    de répondre à ce défi (vérifié avec `certbot renew --dry-run`). Sans cette règle, l'ancien contenu de
+    `/var/www/html` restait atteignable par l'IP.
     Une version provisoire (page « Mise en ligne en cours ») est placée dans `releases/000-placeholder` tant
     que rien n'est déployé : le premier déploiement automatique la remplace.
 
