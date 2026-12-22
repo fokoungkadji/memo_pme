@@ -128,6 +128,19 @@
     }
 }
 
+/*
+ * Barre latérale repliée (ordinateur seulement) : `collapsed:` s'applique à l'élément
+ * qui porte data-collapsed="true" et à tout ce qu'il contient. En variante, elle passe
+ * après les classes de base et les classes `lg:` qu'elle doit remplacer.
+ */
+@custom-variant collapsed {
+    @media (width >= 64rem) {
+        &:is([data-collapsed='true'], [data-collapsed='true'] *) {
+            @slot;
+        }
+    }
+}
+
 /* Lien dans un texte. */
 @utility link {
     color: var(--color-accent);
