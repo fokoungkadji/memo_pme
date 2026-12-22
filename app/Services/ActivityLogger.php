@@ -3,7 +3,10 @@
 namespace App\Services;
 
 use App\Enums\ActivityAction;
+use App\Enums\ActivitySubject;
 use App\Models\ActivityLog;
+use App\Models\Document;
+use App\Models\User;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Throwable;
 
@@ -19,8 +22,11 @@ class ActivityLogger
     /**
      * Enregistre une action. Retourne null si l'écriture a échoué : une panne
      * du journal ne doit jamais bloquer la connexion ou l'action de l'utilisateur.
+     *
+     * @param  ?Authenticatable  $user  auteur de l'action
+     * @param  User|Document|null  $subject  cible de l'action (compte ou document visé par un administrateur)
      */
-    public function record(ActivityAction $action, ?Authenticatable $user = null): ?ActivityLog
+    public function record(ActivityAction $action, ?Authenticatable $user = null, User|Document|null $subject = null): ?ActivityLog
     {
         try {
             $log = new ActivityLog([
@@ -31,6 +37,12 @@ class ActivityLogger
                 'ip_address' => request()->ip(),
             ]);
             $log->user_id = $user?->getAuthIdentifier();
+            $log->subject_type = match (true) {
+                $subject instanceof User => ActivitySubject::User,
+                $subject instanceof Document => ActivitySubject::Document,
+                default => null,
+            };
+            $log->subject_id = $subject?->getKey();
             $log->save();
 
             return $log;

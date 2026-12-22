@@ -18,6 +18,7 @@ use Illuminate\Support\Carbon;
  * (job ExtractDocumentText) : ils ne sont pas dans #[Fillable].
  *
  * @property DocumentType $type
+ * @property int|null $size_bytes Taille du fichier stocké, écrite par DocumentService::store().
  * @property ExtractionStatus $extraction_status
  * @property ExtractionFailure|null $extraction_failure
  * @property int|null $word_count
@@ -47,6 +48,7 @@ class Document extends Model
     {
         return [
             'type' => DocumentType::class,
+            'size_bytes' => 'integer',
             'extraction_status' => ExtractionStatus::class,
             'extraction_failure' => ExtractionFailure::class,
             'word_count' => 'integer',

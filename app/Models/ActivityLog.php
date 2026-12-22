@@ -3,12 +3,22 @@
 namespace App\Models;
 
 use App\Enums\ActivityAction;
+use App\Enums\ActivitySubject;
 use Database\Factories\ActivityLogFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
+/**
+ * La cible (`subject_type`, `subject_id`) est écrite par ActivityLogger seulement.
+ *
+ * @property ActivityAction $action
+ * @property ActivitySubject|null $subject_type
+ * @property int|null $subject_id
+ * @property Carbon|null $created_at
+ */
 #[Fillable(['action', 'ip_address'])]
 class ActivityLog extends Model
 {
@@ -27,6 +37,8 @@ class ActivityLog extends Model
     {
         return [
             'action' => ActivityAction::class,
+            'subject_type' => ActivitySubject::class,
+            'subject_id' => 'integer',
         ];
     }
 

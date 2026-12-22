@@ -198,7 +198,7 @@ class UpdatePasswordTest extends TestCase
             ->call('save');
 
         $this->assertSame([ActivityAction::PasswordChanged], $user->activityLogs()->pluck('action')->all());
-        $this->assertSame(['id', 'user_id', 'action', 'ip_address', 'created_at'], array_keys($user->activityLogs()->firstOrFail()->getAttributes()));
+        $this->assertSame(['id', 'user_id', 'action', 'subject_type', 'subject_id', 'ip_address', 'created_at'], array_keys($user->activityLogs()->firstOrFail()->getAttributes()));
     }
 
     public function test_a_refused_password_change_writes_no_log_line(): void

@@ -59,6 +59,7 @@ class DocumentService
                 'type' => $type,
             ]);
             $document->file_path = $path;
+            $document->size_bytes = $file->getSize() ?: null;
             $owner->documents()->save($document);
         } catch (Throwable $exception) {
             $this->deleteFiles([$path]);

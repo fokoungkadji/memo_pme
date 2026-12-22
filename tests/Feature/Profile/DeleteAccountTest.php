@@ -88,7 +88,7 @@ class DeleteAccountTest extends TestCase
 
         $this->assertNull($log->user_id);
         $this->assertSame('127.0.0.1', $log->ip_address);
-        $this->assertSame(['id', 'user_id', 'action', 'ip_address', 'created_at'], array_keys($log->getAttributes()));
+        $this->assertSame(['id', 'user_id', 'action', 'subject_type', 'subject_id', 'ip_address', 'created_at'], array_keys($log->getAttributes()));
         $this->assertStringNotContainsString($user->email, json_encode($log->getAttributes()));
     }
 

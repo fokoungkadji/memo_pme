@@ -27,4 +27,14 @@ enum ActivityAction: string
     case DocumentDelete = 'document.delete';
     case AiRequest = 'ai.request';
     case CreditPurchase = 'credit.purchase';
+
+    // Actions de l'espace d'administration : l'auteur est l'administrateur, la cible
+    // (compte ou document) va dans `subject_type` et `subject_id`.
+    case AdminUserDeactivated = 'admin.user_deactivated';
+    case AdminUserReactivated = 'admin.user_reactivated';
+    case AdminUserDeleted = 'admin.user_deleted';
+    case AdminDocumentViewed = 'admin.document_viewed';
+    case AdminDocumentDeleted = 'admin.document_deleted';
+    // Rôle admin donné par la commande `memo:make-admin` (console : pas d'auteur ni d'IP).
+    case AdminUserPromoted = 'admin.user_promoted';
 }
