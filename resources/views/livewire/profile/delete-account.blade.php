@@ -1,34 +1,32 @@
-<div x-data="deleteAccount({{ $errors->isNotEmpty() ? 'true' : 'false' }})" class="mt-2">
-    <p class="text-sm text-slate-600">
+<div class="mt-2">
+    <p class="text-sm text-muted">
         Cette action est définitive : votre compte, vos documents et vos conversations seront supprimés.
     </p>
 
-    <button type="button" x-show="! open" x-on:click="show()" aria-controls="delete-form"
-            class="mt-4 w-full rounded-md border border-red-300 px-4 py-2.5 text-sm font-semibold text-red-700 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 sm:w-auto">
-        Supprimer mon compte
-    </button>
+    {{-- Rouverte après un envoi refusé (mot de passe faux) pour montrer l'erreur. --}}
+    <x-confirm-modal id="delete-account-dialog" title="Supprimer définitivement mon compte ?"
+                     :controller="'deleteAccount('.($errors->isNotEmpty() ? 'true' : 'false').')'">
+        <x-slot:trigger>
+            <x-button variant="danger" x-on:click="show()" aria-haspopup="dialog" aria-controls="delete-account-dialog" class="mt-4 w-full sm:w-auto">
+                <x-icon name="trash" />
+                Supprimer mon compte
+            </x-button>
+        </x-slot:trigger>
 
-    <form id="delete-form" wire:submit="delete" x-show="open" x-cloak class="mt-4 space-y-4" novalidate>
-        <div>
-            <label for="delete_password" class="block text-sm font-medium">Saisissez votre mot de passe pour confirmer</label>
-            <input id="delete_password" type="password" wire:model="password" autocomplete="current-password" required
-                   @error('password') aria-invalid="true" aria-describedby="delete_password-error" @enderror
-                   class="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-base shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30">
-            @error('password')
-                <p id="delete_password-error" role="alert" class="mt-1 text-sm text-red-700">{{ $message }}</p>
-            @enderror
-        </div>
+        <form id="delete-form" wire:submit="delete" class="space-y-5" novalidate>
+            <p class="text-sm text-muted">Votre compte, vos documents et vos conversations seront effacés. Il ne sera pas possible de les récupérer.</p>
 
-        <div class="flex flex-col gap-3 sm:flex-row">
-            <button type="submit" wire:loading.attr="disabled"
-                    class="w-full rounded-md bg-red-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-red-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 disabled:opacity-60 sm:w-auto">
-                <span wire:loading.remove wire:target="delete">Supprimer définitivement mon compte</span>
-                <span wire:loading wire:target="delete">Suppression…</span>
-            </button>
-            <button type="button" x-on:click="cancel()"
-                    class="w-full rounded-md border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 sm:w-auto">
-                Annuler
-            </button>
-        </div>
-    </form>
+            <x-field for="delete_password" label="Saisissez votre mot de passe pour confirmer" error="password">
+                <x-input type="password" wire:model="password" autocomplete="current-password" required />
+            </x-field>
+
+            <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                <x-button variant="secondary" x-on:click="cancel()">Annuler</x-button>
+                <x-button type="submit" variant="danger" wire:loading.attr="disabled">
+                    <span wire:loading.remove wire:target="delete">Supprimer définitivement mon compte</span>
+                    <span wire:loading wire:target="delete">Suppression…</span>
+                </x-button>
+            </div>
+        </form>
+    </x-confirm-modal>
 </div>

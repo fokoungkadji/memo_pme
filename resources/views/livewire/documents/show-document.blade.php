@@ -1,141 +1,127 @@
 <div>
-    <a href="{{ route('documents.index') }}" class="text-sm font-medium text-indigo-700 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">← Mes documents</a>
+    <a href="{{ route('documents.index') }}" class="link inline-flex items-center gap-1.5 rounded-md text-sm">
+        <x-icon name="arrow-left" size="size-4" />
+        Mes documents
+    </a>
 
-    <h1 class="mt-3 break-words text-2xl font-semibold">{{ $document->title }}</h1>
+    <x-page-header :title="$document->title" class="mt-3" />
 
     <div class="mt-6 max-w-2xl space-y-6">
-        <section class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200 sm:p-6" aria-labelledby="details-title">
-            <h2 id="details-title" class="text-lg font-semibold">Fichier</h2>
-
+        <x-card title="Fichier" heading-id="details-title">
             <dl class="mt-4 grid gap-3 text-sm sm:grid-cols-3">
-                <dt class="font-medium text-slate-600">Nom d’origine</dt>
+                <dt class="font-medium text-muted">Nom d’origine</dt>
                 <dd class="break-words sm:col-span-2">{{ $document->original_name }}</dd>
 
-                <dt class="font-medium text-slate-600">Format</dt>
+                <dt class="font-medium text-muted">Format</dt>
                 <dd class="sm:col-span-2">{{ __('documents.types.'.$document->type->value) }}</dd>
 
-                <dt class="font-medium text-slate-600">Ajouté le</dt>
-                <dd class="sm:col-span-2">
+                <dt class="font-medium text-muted">Ajouté le</dt>
+                <dd class="tabular-nums sm:col-span-2">
                     <time datetime="{{ $document->created_at?->toIso8601String() }}">{{ $document->created_at?->timezone(config('app.display_timezone'))->format('d/m/Y à H:i') }}</time>
                 </dd>
 
                 @if ($document->description !== null)
-                    <dt class="font-medium text-slate-600">Description</dt>
+                    <dt class="font-medium text-muted">Description</dt>
                     <dd class="whitespace-pre-line break-words sm:col-span-2">{{ $document->description }}</dd>
                 @endif
             </dl>
 
-            <a href="{{ route('documents.download', $document) }}"
-               class="mt-5 inline-block w-full rounded-md border border-slate-300 px-4 py-2.5 text-center text-sm font-semibold text-slate-700 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 sm:w-auto">
+            <x-button :href="route('documents.download', $document)" variant="secondary" class="mt-5 w-full sm:w-auto">
+                <x-icon name="arrow-down-tray" />
                 Télécharger le fichier d’origine
-            </a>
-        </section>
+            </x-button>
+        </x-card>
 
-        <section class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200 sm:p-6" aria-labelledby="text-title">
+        <x-card aria-labelledby="text-title">
             @if ($document->extraction_status->isInProgress())
                 {{-- Rafraîchit la page tant que l'extraction tourne ; disparaît une fois terminée. --}}
                 <span wire:poll.3s></span>
             @endif
 
             <div class="flex items-start justify-between gap-3">
-                <h2 id="text-title" class="text-lg font-semibold">Texte du document</h2>
+                <h2 id="text-title" class="text-lg font-semibold text-ink">Texte du document</h2>
                 <x-extraction-status :status="$document->extraction_status" />
             </div>
 
             <div aria-live="polite">
                 @if ($document->extraction_status->isInProgress())
-                    <p class="mt-3 text-sm text-slate-600">{{ __('documents.extraction.in_progress') }}</p>
+                    <p class="mt-3 text-sm text-muted">{{ __('documents.extraction.in_progress') }}</p>
                 @elseif ($document->extraction_status === \App\Enums\ExtractionStatus::Failed)
                     @php($failure = $document->extraction_failure ?? \App\Enums\ExtractionFailure::Unknown)
-                    <p class="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">{{ $failure->message() }}</p>
+                    {{-- Déjà annoncé par la région aria-live : pas de rôle en plus. --}}
+                    <x-alert type="error" role="none" class="mt-3">{{ $failure->message() }}</x-alert>
 
                     @if ($failure->canBeRetried() && auth()->user()?->can('update', $document))
-                        <button type="button" wire:click="retryExtraction" wire:loading.attr="disabled"
-                                @error('extraction') aria-describedby="extraction-error" @enderror
-                                class="mt-4 w-full rounded-md bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 disabled:opacity-60 sm:w-auto">
+                        <x-button wire:click="retryExtraction" wire:loading.attr="disabled"
+                                  :aria-describedby="$errors->has('extraction') ? 'extraction-error' : null"
+                                  class="mt-4 w-full sm:w-auto">
+                            <x-icon name="arrow-path" />
                             <span wire:loading.remove wire:target="retryExtraction">{{ __('documents.extraction.retry') }}</span>
                             <span wire:loading wire:target="retryExtraction">Relance…</span>
-                        </button>
+                        </x-button>
                     @endif
 
                     @error('extraction')
-                        <p id="extraction-error" role="alert" class="mt-2 text-sm text-red-700">{{ $message }}</p>
+                        <p id="extraction-error" role="alert" class="mt-2 text-sm text-danger">{{ $message }}</p>
                     @enderror
                 @elseif ($preview !== null)
                     @php($wordCount = $document->word_count ?? 0)
-                    <p class="mt-3 text-sm text-slate-600">
+                    <p class="mt-3 text-sm tabular-nums text-muted">
                         {{ number_format($wordCount, 0, ',', "\u{00A0}") }} {{ $wordCount > 1 ? 'mots' : 'mot' }}
                     </p>
 
-                    <h3 class="mt-4 text-sm font-medium text-slate-700">Aperçu des premières lignes</h3>
-                    <div class="mt-2 max-h-80 overflow-y-auto whitespace-pre-line break-words rounded-md bg-slate-50 p-3 text-sm text-slate-800 ring-1 ring-inset ring-slate-200">{{ $preview['text'] }}@if ($preview['isTruncated'])<span class="text-slate-500"> …</span>@endif</div>
+                    <h3 class="mt-4 text-sm font-medium text-ink-soft">Aperçu des premières lignes</h3>
+                    <div class="mt-2 max-h-80 overflow-y-auto whitespace-pre-line break-words rounded-md border border-line bg-surface-muted p-3 text-sm text-ink">{{ $preview['text'] }}@if ($preview['isTruncated'])<span class="text-muted"> …</span>@endif</div>
                 @endif
             </div>
-        </section>
+        </x-card>
 
         @can('update', $document)
-            <section class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200 sm:p-6" aria-labelledby="edit-title">
-                <h2 id="edit-title" class="text-lg font-semibold">Modifier les informations</h2>
-
+            <x-card title="Modifier les informations" heading-id="edit-title">
                 <form wire:submit="save" class="mt-4 space-y-5" novalidate>
-                    <div>
-                        <label for="edit_title" class="block text-sm font-medium">Titre</label>
-                        <input id="edit_title" type="text" wire:model="title" required maxlength="255"
-                               @error('title') aria-invalid="true" aria-describedby="edit_title-error" @enderror
-                               class="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-base shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30">
-                        @error('title')
-                            <p id="edit_title-error" role="alert" class="mt-1 text-sm text-red-700">{{ $message }}</p>
-                        @enderror
-                    </div>
+                    <x-field for="edit_title" label="Titre" error="title">
+                        <x-input type="text" wire:model="title" required maxlength="255" />
+                    </x-field>
 
-                    <div>
-                        <label for="edit_description" class="block text-sm font-medium">Description <span class="font-normal text-slate-500">(facultative)</span></label>
-                        <textarea id="edit_description" wire:model="description" rows="4" maxlength="{{ config('documents.description_max_length') }}"
-                                  @error('description') aria-invalid="true" aria-describedby="edit_description-error" @enderror
-                                  class="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-base shadow-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"></textarea>
-                        @error('description')
-                            <p id="edit_description-error" role="alert" class="mt-1 text-sm text-red-700">{{ $message }}</p>
-                        @enderror
-                    </div>
+                    <x-field for="edit_description" label="Description" error="description" optional>
+                        <x-input as="textarea" wire:model="description" rows="4" maxlength="{{ config('documents.description_max_length') }}" />
+                    </x-field>
 
                     @if ($saved)
-                        <p role="status" class="rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{{ __('documents.saved') }}</p>
+                        <x-alert type="success">{{ __('documents.saved') }}</x-alert>
                     @endif
 
-                    <button type="submit" wire:loading.attr="disabled"
-                            class="w-full rounded-md bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2 disabled:opacity-60 sm:w-auto">
+                    <x-button type="submit" wire:loading.attr="disabled" class="w-full sm:w-auto">
                         <span wire:loading.remove wire:target="save">Enregistrer</span>
                         <span wire:loading wire:target="save">Enregistrement…</span>
-                    </button>
+                    </x-button>
                 </form>
-            </section>
+            </x-card>
         @endcan
 
         @can('delete', $document)
-            <section class="rounded-xl bg-white p-5 shadow-sm ring-1 ring-red-200 sm:p-6" aria-labelledby="delete-title" x-data="confirmPanel">
-                <h2 id="delete-title" class="text-lg font-semibold text-red-800">Supprimer le document</h2>
-                <p class="mt-2 text-sm text-slate-600">Le fichier et tout ce qui a été tiré de son contenu seront supprimés définitivement.</p>
+            <x-card title="Supprimer le document" heading-id="delete-title" tone="danger">
+                <p class="mt-2 text-sm text-muted">Le fichier et tout ce qui a été tiré de son contenu seront supprimés définitivement.</p>
 
-                <button type="button" x-show="! open" x-on:click="show()" aria-controls="delete-confirmation"
-                        class="mt-4 w-full rounded-md border border-red-300 px-4 py-2.5 text-sm font-semibold text-red-700 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 sm:w-auto">
-                    Supprimer ce document
-                </button>
+                <x-confirm-modal id="delete-confirmation" title="Supprimer ce document ?">
+                    <x-slot:trigger>
+                        <x-button variant="danger" x-on:click="show()" aria-haspopup="dialog" aria-controls="delete-confirmation" class="mt-4 w-full sm:w-auto">
+                            <x-icon name="trash" />
+                            Supprimer ce document
+                        </x-button>
+                    </x-slot:trigger>
 
-                <div id="delete-confirmation" x-show="open" x-cloak class="mt-4">
-                    <p class="text-sm font-medium">Voulez-vous vraiment supprimer « {{ $document->title }} » ?</p>
-                    <div class="mt-3 flex flex-col gap-3 sm:flex-row">
-                        <button type="button" wire:click="delete" wire:loading.attr="disabled"
-                                class="w-full rounded-md bg-red-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-red-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 disabled:opacity-60 sm:w-auto">
+                    <p class="text-sm text-muted">Voulez-vous vraiment supprimer « {{ $document->title }} » ? Le fichier et son texte seront effacés définitivement.</p>
+
+                    <x-slot:actions>
+                        <x-button variant="secondary" x-on:click="cancel()">Annuler</x-button>
+                        <x-button variant="danger" wire:click="delete" wire:loading.attr="disabled">
                             <span wire:loading.remove wire:target="delete">Oui, supprimer définitivement</span>
                             <span wire:loading wire:target="delete">Suppression…</span>
-                        </button>
-                        <button type="button" x-on:click="cancel()"
-                                class="w-full rounded-md border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 sm:w-auto">
-                            Annuler
-                        </button>
-                    </div>
-                </div>
-            </section>
+                        </x-button>
+                    </x-slot:actions>
+                </x-confirm-modal>
+            </x-card>
         @endcan
     </div>
 </div>

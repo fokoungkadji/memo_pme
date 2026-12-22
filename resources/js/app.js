@@ -18,7 +18,7 @@ const passwordFields = (password, confirmation, minLength) => ({
     confirmation,
     minLength,
     levels: ['Très faible', 'Faible', 'Moyen', 'Fort', 'Très fort'],
-    colors: ['bg-red-500', 'bg-orange-500', 'bg-yellow-500', 'bg-lime-500', 'bg-emerald-600'],
+    colors: ['bg-danger', 'bg-warning', 'bg-warning', 'bg-success', 'bg-success'],
     edited: false,
 
     init() {
@@ -81,7 +81,7 @@ const passwordFields = (password, confirmation, minLength) => ({
     },
 
     stepClass(step) {
-        return step <= this.level + 1 ? this.colors[this.level] : 'bg-slate-200';
+        return step <= this.level + 1 ? this.colors[this.level] : 'bg-line';
     },
 
     get matches() {
@@ -142,15 +142,26 @@ const passwordFields = (password, confirmation, minLength) => ({
 });
 
 /**
- * Panneau de suppression du compte : replié par défaut, ouvert si le dernier
- * envoi a échoué.
+ * Fenêtre de confirmation (composant <x-confirm-modal>) : fermée par défaut.
  */
-const deleteAccount = (hasErrors) => ({
-    open: hasErrors,
+const confirmDialog = (initiallyOpen = false) => ({
+    open: initiallyOpen,
 
     show() {
         this.open = true;
     },
+
+    cancel() {
+        this.open = false;
+    },
+});
+
+/**
+ * Fenêtre de suppression du compte : rouverte si le dernier envoi a échoué ;
+ * l'annulation efface le mot de passe saisi.
+ */
+const deleteAccount = (hasErrors) => ({
+    ...confirmDialog(hasErrors),
 
     cancel() {
         this.open = false;
@@ -189,21 +200,6 @@ const uploadProgress = () => ({
 
     finish() {
         this.uploading = false;
-    },
-});
-
-/**
- * Panneau de confirmation (suppression d'un document) : replié par défaut.
- */
-const confirmPanel = () => ({
-    open: false,
-
-    show() {
-        this.open = true;
-    },
-
-    cancel() {
-        this.open = false;
     },
 });
 
@@ -252,5 +248,5 @@ document.addEventListener('alpine:init', () => {
     Alpine.data('deleteAccount', deleteAccount);
     Alpine.data('headerName', headerName);
     Alpine.data('uploadProgress', uploadProgress);
-    Alpine.data('confirmPanel', confirmPanel);
+    Alpine.data('confirmDialog', confirmDialog);
 });

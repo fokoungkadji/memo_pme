@@ -1,0 +1,35 @@
+@props(['variant' => 'primary', 'size' => 'md', 'href' => null, 'type' => 'button'])
+
+{{--
+    Bouton commun. Variantes : primary (action principale), secondary (action
+    neutre, annulation), danger (action destructive, toujours précédée d'une
+    confirmation). Avec `href`, rendu en lien (navigation) ; sinon en <button>,
+    de type "button" par défaut pour ne jamais envoyer un formulaire par erreur.
+    Les attributs reçus (wire:*, x-*, aria-*, class) sont transmis tels quels.
+    Taille : md (par défaut) ou sm (en-tête). Passer `size` plutôt que des classes de
+    hauteur ou de marge : deux classes Tailwind concurrentes ne se remplacent pas.
+--}}
+@php
+    $sizes = [
+        'md' => 'min-h-10 px-4 py-2',
+        'sm' => 'min-h-9 px-3 py-1.5',
+    ];
+
+    $variants = [
+        'primary' => 'bg-accent text-on-accent hover:bg-accent-hover',
+        'secondary' => 'border border-line-strong bg-surface text-ink hover:bg-hover',
+        'danger' => 'bg-danger text-on-accent hover:bg-danger-hover',
+    ];
+
+    $classes = [
+        'inline-flex items-center justify-center gap-2 rounded-md text-center text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60',
+        $sizes[$size] ?? throw new InvalidArgumentException("Taille de bouton inconnue : {$size}"),
+        $variants[$variant] ?? throw new InvalidArgumentException("Variante de bouton inconnue : {$variant}"),
+    ];
+@endphp
+
+@if ($href !== null)
+    <a href="{{ $href }}" {{ $attributes->class($classes) }}>{{ $slot }}</a>
+@else
+    <button type="{{ $type }}" {{ $attributes->class($classes) }}>{{ $slot }}</button>
+@endif

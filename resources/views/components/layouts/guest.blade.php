@@ -6,11 +6,12 @@
     <title>{{ isset($title) ? $title.' — ' : '' }}{{ config('app.name') }}</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="min-h-screen bg-slate-50 text-slate-900 antialiased">
+<body class="min-h-screen bg-canvas font-sans text-ink antialiased">
     <main class="flex min-h-screen flex-col items-center justify-center px-4 py-10 sm:px-6">
-        <a href="{{ url('/') }}" class="mb-6 text-2xl font-semibold tracking-tight text-indigo-700">{{ config('app.name') }}</a>
+        {{-- url('/') et non route('home') : les pages 500 et 503 sont parfois rendues avant les routes. --}}
+        <x-brand :href="url('/')" class="mb-6 text-lg" />
 
-        <div class="w-full max-w-md rounded-xl bg-white p-6 shadow-sm ring-1 ring-slate-200 sm:p-8">
+        <div class="w-full max-w-md rounded-sheet border border-line bg-surface p-6 sm:p-8">
             {{ $slot }}
         </div>
     </main>

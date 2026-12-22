@@ -3,9 +3,167 @@
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 
+/*
+ * Police : Inter (licence OFL, resources/fonts/inter/LICENSE.txt), servie par le
+ * site lui-même (la CSP n'autorise que font-src 'self'). Trois graisses, jeu de
+ * caractères latin seulement, pour garder des pages légères.
+ */
+@font-face {
+    font-family: 'Inter';
+    font-style: normal;
+    font-display: swap;
+    font-weight: 400;
+    src: url('../fonts/inter/inter-latin-400-normal.woff2') format('woff2');
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+    font-family: 'Inter';
+    font-style: normal;
+    font-display: swap;
+    font-weight: 500;
+    src: url('../fonts/inter/inter-latin-500-normal.woff2') format('woff2');
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+    font-family: 'Inter';
+    font-style: normal;
+    font-display: swap;
+    font-weight: 600;
+    src: url('../fonts/inter/inter-latin-600-normal.woff2') format('woff2');
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/*
+ * Couleurs de l'interface : une seule source de vérité. Les vues n'utilisent que
+ * les classes tirées de ces variables (bg-surface, text-muted, border-line…), jamais
+ * la palette par défaut de Tailwind (tests/Feature/DesignTokensTest.php).
+ *
+ * Mode sombre (tâche 12.6) : redéfinir ces mêmes variables --mp-* dans un bloc
+ * dédié ; aucune vue n'a à changer.
+ *
+ * Contrastes vérifiés (WCAG AA) : texte ≥ 4,5:1 sur son fond, bordure de champ et
+ * anneau de focus ≥ 3:1 sur la surface.
+ */
+:root {
+    color-scheme: light;
+
+    --mp-canvas: #f3f5f4;
+    --mp-surface: #ffffff;
+    --mp-surface-muted: #f7f9f8;
+    --mp-hover: #e8eceb;
+
+    --mp-ink: #1b2426;
+    --mp-ink-soft: #3e4a50;
+    --mp-muted: #56636a;
+
+    --mp-line: #d7dedf;
+    --mp-line-strong: #8a979c;
+
+    --mp-accent: #1d5c6b;
+    --mp-accent-hover: #164854;
+    --mp-accent-soft: #e3eef0;
+    --mp-on-accent: #ffffff;
+
+    --mp-success: #2b6436;
+    --mp-success-soft: #e5f1e7;
+    --mp-danger: #a8261d;
+    --mp-danger-hover: #8a1f18;
+    --mp-danger-soft: #fbe9e7;
+    --mp-warning: #7a4f00;
+    --mp-warning-soft: #fcf1d8;
+    --mp-neutral-soft: #eaeeee;
+
+    --mp-focus: #c2751a;
+    --mp-backdrop: rgb(27 36 38 / 0.45);
+}
+
+/* `inline` : les classes lisent la variable elle-même, donc suivent un changement de thème. */
+@theme inline {
+    --color-canvas: var(--mp-canvas);
+    --color-surface: var(--mp-surface);
+    --color-surface-muted: var(--mp-surface-muted);
+    --color-hover: var(--mp-hover);
+    --color-ink: var(--mp-ink);
+    --color-ink-soft: var(--mp-ink-soft);
+    --color-muted: var(--mp-muted);
+    --color-line: var(--mp-line);
+    --color-line-strong: var(--mp-line-strong);
+    --color-accent: var(--mp-accent);
+    --color-accent-hover: var(--mp-accent-hover);
+    --color-accent-soft: var(--mp-accent-soft);
+    --color-on-accent: var(--mp-on-accent);
+    --color-success: var(--mp-success);
+    --color-success-soft: var(--mp-success-soft);
+    --color-danger: var(--mp-danger);
+    --color-danger-hover: var(--mp-danger-hover);
+    --color-danger-soft: var(--mp-danger-soft);
+    --color-warning: var(--mp-warning);
+    --color-warning-soft: var(--mp-warning-soft);
+    --color-neutral-soft: var(--mp-neutral-soft);
+    --color-focus: var(--mp-focus);
+    --color-backdrop: var(--mp-backdrop);
+}
+
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
+        'Noto Color Emoji';
+
+    /* Le rayon grandit avec l'objet : rounded-md (6 px) pour un contrôle, card pour une carte, sheet pour la feuille. */
+    --radius-card: 10px;
+    --radius-sheet: 14px;
+}
+
+@layer base {
+    body {
+        background-color: var(--color-canvas);
+        color: var(--color-ink);
+    }
+
+    /* Focus clavier visible partout, de la même couleur sur tous les fonds. */
+    :focus-visible {
+        outline: 2px solid var(--color-focus);
+        outline-offset: 2px;
+    }
+}
+
+/* Lien dans un texte. */
+@utility link {
+    color: var(--color-accent);
+    font-weight: 500;
+    text-underline-offset: 2px;
+
+    &:hover {
+        color: var(--color-accent-hover);
+        text-decoration-line: underline;
+    }
+}
+
+/* Champ de saisie (input, textarea, select) : voir resources/views/components/input.blade.php. */
+@utility form-control {
+    display: block;
+    width: 100%;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--color-line-strong);
+    background-color: var(--color-surface);
+    color: var(--color-ink);
+    padding: 0.5rem 0.75rem;
+    font-size: 1rem;
+    line-height: 1.5rem;
+
+    &::placeholder {
+        color: var(--color-muted);
+    }
+
+    &:focus-visible {
+        border-color: var(--color-accent);
+        outline-offset: 1px;
+    }
+
+    &[aria-invalid='true'] {
+        border-color: var(--color-danger);
+    }
 }
 
 [x-cloak] {
