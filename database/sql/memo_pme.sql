@@ -128,11 +128,16 @@ CREATE TABLE `documents` (
   `file_path` varchar(255) NOT NULL,
   `type` enum('txt','pdf','docx') NOT NULL,
   `extracted_text` longtext DEFAULT NULL,
+  `extraction_status` enum('pending','processing','completed','failed') NOT NULL DEFAULT 'pending',
+  `extraction_failure` varchar(32) DEFAULT NULL,
+  `word_count` int(10) unsigned DEFAULT NULL,
+  `extracted_at` timestamp NULL DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `documents_id_user_id_unique` (`id`,`user_id`),
   KEY `documents_user_id_created_at_index` (`user_id`,`created_at`),
+  KEY `documents_extraction_status_index` (`extraction_status`),
   CONSTRAINT `documents_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 SET character_set_client = @saved_cs_client;
@@ -232,7 +237,7 @@ CREATE TABLE `migrations` (
   `migration` varchar(255) NOT NULL,
   `batch` int(11) NOT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=16 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=17 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 SET character_set_client = @saved_cs_client;
 SET @saved_cs_client     = @@character_set_client;
 SET character_set_client = utf8mb4;
@@ -330,6 +335,7 @@ SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION;
 
 
 -- Migrations déjà appliquées : 'php artisan migrate' n'a rien à rejouer après ce script.
+
 /*M!999999\- enable the sandbox mode */ 
 SET @OLD_AUTOCOMMIT=@@AUTOCOMMIT, @@AUTOCOMMIT=0;
 INSERT INTO `migrations` VALUES
@@ -347,6 +353,7 @@ INSERT INTO `migrations` VALUES
 (12,'2026_12_21_102158_create_invoices_table',1),
 (13,'2026_12_21_102159_create_activity_logs_table',1),
 (14,'2026_12_21_102200_add_account_columns_to_users_table',1),
-(15,'2026_12_21_102201_create_message_sources_table',1);
+(15,'2026_12_21_102201_create_message_sources_table',1),
+(16,'2026_12_22_090733_add_extraction_columns_to_documents_table',1);
 COMMIT;
 SET AUTOCOMMIT=@OLD_AUTOCOMMIT;
