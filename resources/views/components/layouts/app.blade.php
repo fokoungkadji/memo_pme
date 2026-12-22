@@ -1,7 +1,12 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+{{-- Thème (Clair, Sombre, Système) : compte de l'utilisateur, sinon cookie (App\Support\ThemePreference). --}}
+@php
+    $theme = app(\App\Support\ThemePreference::class)->for(request());
+@endphp
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" {{ new \Illuminate\View\ComponentAttributeBag($theme->htmlAttributes()) }}>
 <head>
     <meta charset="utf-8">
+    <x-theme-script :theme="$theme" />
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ isset($title) ? $title.' — ' : '' }}{{ config('app.name') }}</title>
     {{-- Lu par resources/js/app.js pour refaire le titre de l'onglet après une modification. --}}
@@ -57,7 +62,7 @@
                data-open="false"
                x-bind:data-open="mobileOpenState"
                x-trap.noscroll="mobileOpen"
-               class="invisible fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] -translate-x-full flex-col overflow-y-auto overscroll-contain bg-canvas py-4 pl-3 shadow-xl motion-safe:transition-[translate,visibility] data-[open=true]:visible data-[open=true]:translate-x-0 lg:visible lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:w-64 lg:max-w-none lg:translate-x-0 lg:shadow-none collapsed:w-[4.5rem] collapsed:overflow-visible">
+               class="invisible fixed inset-y-0 left-0 z-40 flex w-72 max-w-[85vw] -translate-x-full flex-col overflow-x-hidden overflow-y-auto overscroll-contain bg-canvas py-4 pl-3 shadow-xl motion-safe:transition-[translate,visibility] data-[open=true]:visible data-[open=true]:translate-x-0 lg:visible lg:sticky lg:top-0 lg:z-auto lg:h-screen lg:w-64 lg:max-w-none lg:translate-x-0 lg:shadow-none collapsed:w-[4.5rem] collapsed:overflow-visible">
 
             <div class="mb-4 flex min-h-11 items-center justify-between gap-2 px-3 collapsed:flex-col collapsed:items-start collapsed:gap-3">
                 <x-brand :href="route('dashboard')" />
@@ -110,6 +115,38 @@
                     <p class="text-xs text-muted tabular-nums">
                         {{ trans_choice(':count question offerte|:count questions offertes', $user?->free_requests_left ?? 0) }}
                     </p>
+                </div>
+
+                {{--
+                    Thème : un bouton compact (icône du choix en cours) qui ouvre un petit menu au-dessus
+                    de lui. Barre repliée : icône seule, nom dans l'infobulle, menu qui déborde à droite.
+                    Échap ferme le menu et rend le focus au bouton, sans fermer la barre sur mobile.
+                --}}
+                <div class="relative"
+                     x-data="themeMenu('{{ $theme->value }}')"
+                     x-on:keydown.escape="escape($event)"
+                     x-on:click.outside="close()"
+                     x-on:theme-changed.window="sync($event)">
+                    <button type="button" x-ref="button"
+                            aria-controls="theme-menu" aria-expanded="false" x-bind:aria-expanded="expandedState"
+                            x-on:click="toggle()"
+                            class="group/theme relative inline-flex min-h-9 w-full items-center gap-2 rounded-md border border-line-strong bg-surface px-3 py-1.5 text-sm font-medium text-ink transition-colors hover:bg-hover collapsed:w-auto">
+                        @foreach (\App\Enums\Theme::cases() as $option)
+                            <x-icon :name="$option->icon()" size="size-4"
+                                    x-show="is('{{ $option->value }}')" :x-cloak="$option !== $theme" />
+                        @endforeach
+                        <span class="collapsed:sr-only">Thème : <span x-text="currentLabel">{{ $theme->label() }}</span></span>
+                        <span aria-hidden="true"
+                              class="pointer-events-none absolute top-1/2 left-full z-50 ml-3 hidden -translate-y-1/2 whitespace-nowrap rounded-md bg-ink px-2.5 py-1 text-xs font-medium text-surface shadow-md collapsed:group-hover/theme:block collapsed:group-focus-visible/theme:block">
+                            Thème
+                        </span>
+                    </button>
+
+                    <div id="theme-menu" x-show="open" x-cloak
+                         class="absolute inset-x-0 bottom-full z-50 mb-2 rounded-card border border-line bg-surface p-1.5 shadow-lg collapsed:right-auto collapsed:w-56">
+                        <p class="px-3 pt-1.5 pb-1 text-xs font-medium text-muted">Thème de l’interface</p>
+                        <x-theme-picker :theme="$theme" variant="list" />
+                    </div>
                 </div>
 
                 <form method="POST" action="{{ route('logout') }}">

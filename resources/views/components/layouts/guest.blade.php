@@ -1,7 +1,12 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+{{-- Thème (Clair, Sombre, Système) : cookie `theme`, ou compte sur l'accueil (App\Support\ThemePreference). --}}
+@php
+    $theme = app(\App\Support\ThemePreference::class)->for(request());
+@endphp
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" {{ new \Illuminate\View\ComponentAttributeBag($theme->htmlAttributes()) }}>
 <head>
     <meta charset="utf-8">
+    <x-theme-script :theme="$theme" />
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ isset($title) ? $title.' — ' : '' }}{{ config('app.name') }}</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -14,6 +19,11 @@
         <div class="w-full max-w-md rounded-sheet border border-line bg-surface p-6 sm:p-8">
             {{ $slot }}
         </div>
+
+        {{-- Sans session (page 503 de maintenance), le formulaire ne pourrait pas être envoyé. --}}
+        @if (request()->hasSession())
+            <x-theme-picker :theme="$theme" variant="compact" class="mt-6" />
+        @endif
     </main>
 </body>
 </html>

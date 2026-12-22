@@ -40,11 +40,12 @@
  * les classes tirées de ces variables (bg-surface, text-muted, border-line…), jamais
  * la palette par défaut de Tailwind (tests/Feature/DesignTokensTest.php).
  *
- * Mode sombre (tâche 12.6) : redéfinir ces mêmes variables --mp-* dans un bloc
- * dédié ; aucune vue n'a à changer.
+ * Mode sombre : le bloc [data-theme='dark'] redéfinit ces mêmes variables ; aucune
+ * vue n'a à changer. Le thème est porté par <html data-theme> (layouts, composant
+ * <x-theme-head>) ; sans attribut (mode Système avant le script), le thème clair s'applique.
  *
- * Contrastes vérifiés (WCAG AA) : texte ≥ 4,5:1 sur son fond, bordure de champ et
- * anneau de focus ≥ 3:1 sur la surface.
+ * Contrastes calculés pour les deux thèmes (WCAG AA, tests/Feature/ThemeContrastTest.php) :
+ * texte ≥ 4,5:1 sur son fond, bordure de champ et anneau de focus ≥ 3:1.
  */
 :root {
     color-scheme: light;
@@ -78,6 +79,52 @@
     --mp-focus: #c2751a;
     --mp-backdrop: rgb(27 36 38 / 0.45);
 }
+
+/*
+ * Thème sombre : gris-bleu très foncés de la teinte de l'accent (pas de noir pur, qui
+ * fatigue à côté d'un texte clair), surfaces un peu plus claires que le fond pour garder
+ * la profondeur, accent pétrole éclairci avec un texte foncé dessus, couleurs de statut
+ * en pastel sur des fonds foncés saturés.
+ */
+[data-theme='dark'] {
+    color-scheme: dark;
+
+    --mp-canvas: #111618;
+    --mp-surface: #192124;
+    --mp-surface-muted: #1e272a;
+    --mp-hover: #283236;
+
+    --mp-ink: #e3e9ea;
+    --mp-ink-soft: #c2ccce;
+    --mp-muted: #9aa7ab;
+
+    --mp-line: #2e393d;
+    --mp-line-strong: #6b7b80;
+
+    --mp-accent: #6bbdcc;
+    --mp-accent-hover: #8ccfdb;
+    --mp-accent-soft: #183a42;
+    --mp-on-accent: #0c1d21;
+
+    --mp-success: #80c78c;
+    --mp-success-soft: #183322;
+    --mp-danger: #f28b82;
+    --mp-danger-hover: #f6a8a1;
+    --mp-danger-soft: #3f1c19;
+    --mp-warning: #e3b55a;
+    --mp-warning-soft: #372a12;
+    --mp-neutral-soft: #273034;
+
+    --mp-focus: #e0954a;
+    --mp-backdrop: rgb(5 8 9 / 0.7);
+}
+
+/*
+ * Variante `dark:` de Tailwind branchée sur data-theme (et non sur prefers-color-scheme) :
+ * elle suit le choix de l'utilisateur. Les couleurs passent d'abord par les variables :
+ * la variante n'est là que pour un réglage qui ne serait pas une couleur.
+ */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
 /* `inline` : les classes lisent la variable elle-même, donc suivent un changement de thème. */
 @theme inline {
