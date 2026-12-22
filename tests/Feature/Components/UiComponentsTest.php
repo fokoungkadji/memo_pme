@@ -1,0 +1,261 @@
+<?php
+
+namespace Tests\Feature\Components;
+
+use App\Enums\ExtractionStatus;
+use App\Enums\Icon;
+use Illuminate\View\ViewException;
+use Tests\TestCase;
+
+/**
+ * Composants Blade communs (resources/views/components) : variantes, accessibilité
+ * et couleurs passant uniquement par les variables du thème.
+ */
+class UiComponentsTest extends TestCase
+{
+    public function test_a_button_is_a_button_of_type_button_by_default(): void
+    {
+        $this->blade('<x-button>Enregistrer</x-button>')
+            ->assertSee('<button type="button"', false)
+            ->assertSee('bg-accent', false)
+            ->assertSee('Enregistrer');
+    }
+
+    public function test_a_button_keeps_the_type_and_livewire_attributes_it_receives(): void
+    {
+        $this->blade('<x-button type="submit" wire:loading.attr="disabled" class="w-full">Envoyer</x-button>')
+            ->assertSee('type="submit"', false)
+            ->assertSee('wire:loading.attr="disabled"', false)
+            ->assertSee('w-full', false);
+    }
+
+    public function test_button_variants_use_their_own_colours(): void
+    {
+        $this->blade('<x-button variant="secondary">Annuler</x-button>')
+            ->assertSee('border-line-strong', false)
+            ->assertDontSee('bg-accent', false);
+
+        $this->blade('<x-button variant="danger">Supprimer</x-button>')
+            ->assertSee('bg-danger', false);
+    }
+
+    public function test_a_button_with_a_link_is_rendered_as_a_link(): void
+    {
+        $this->blade('<x-button href="/documents">Mes documents</x-button>')
+            ->assertSee('<a href="/documents"', false)
+            ->assertDontSee('<button', false);
+    }
+
+    public function test_a_small_button_replaces_the_default_size_instead_of_adding_to_it(): void
+    {
+        $this->blade('<x-button size="sm">Menu</x-button>')
+            ->assertSee('min-h-9', false)
+            ->assertSee('px-3', false)
+            ->assertDontSee('min-h-10', false)
+            ->assertDontSee('px-4', false);
+
+        $this->blade('<x-button>Enregistrer</x-button>')
+            ->assertSee('min-h-10', false)
+            ->assertDontSee('min-h-9', false);
+    }
+
+    public function test_an_unknown_button_size_is_refused(): void
+    {
+        $this->expectException(ViewException::class);
+
+        $this->blade('<x-button size="xl">Oups</x-button>');
+    }
+
+    public function test_an_unknown_button_variant_is_refused(): void
+    {
+        $this->expectException(ViewException::class);
+
+        $this->blade('<x-button variant="rainbow">Oups</x-button>');
+    }
+
+    public function test_a_field_links_its_label_help_and_control(): void
+    {
+        $this->blade('<x-field for="email" label="Adresse email" error="email" help="Celle de votre compte."><x-input type="email" /></x-field>')
+            ->assertSee('<label for="email"', false)
+            ->assertSee('id="email"', false)
+            ->assertSee('id="email-help"', false)
+            ->assertSee('aria-describedby="email-help"', false)
+            ->assertDontSee('aria-invalid', false)
+            ->assertDontSee('role="alert"', false);
+    }
+
+    public function test_a_field_shows_its_validation_error_and_marks_the_control_invalid(): void
+    {
+        $this->withViewErrors(['email' => 'Adresse email invalide.'])
+            ->blade('<x-field for="email" label="Adresse email" error="email"><x-input type="email" /></x-field>')
+            ->assertSee('aria-invalid="true"', false)
+            ->assertSee('aria-describedby="email-error"', false)
+            ->assertSee('id="email-error" role="alert"', false)
+            ->assertSee('Adresse email invalide.');
+    }
+
+    public function test_a_field_ignores_the_errors_of_other_fields(): void
+    {
+        $this->withViewErrors(['password' => 'Mot de passe trop court.'])
+            ->blade('<x-field for="email" label="Adresse email" error="email"><x-input type="email" /></x-field>')
+            ->assertDontSee('aria-invalid', false)
+            ->assertDontSee('Mot de passe trop court.');
+    }
+
+    public function test_an_optional_field_says_so_in_its_label(): void
+    {
+        $this->blade('<x-field for="description" label="Description" optional><x-input as="textarea" rows="3" /></x-field>')
+            ->assertSee('(facultative)')
+            ->assertSee('<textarea', false)
+            ->assertSee('rows="3"', false);
+    }
+
+    public function test_an_input_can_be_a_select_with_its_options(): void
+    {
+        $this->blade('<x-field for="sort" label="Trier"><x-input as="select"><option value="newest">Plus récents</option></x-input></x-field>')
+            ->assertSee('<select', false)
+            ->assertSee('<option value="newest">Plus récents</option>', false);
+    }
+
+    public function test_success_and_information_messages_are_polite_status_messages(): void
+    {
+        $this->blade('<x-alert type="success">Document déposé.</x-alert>')
+            ->assertSee('role="status"', false)
+            ->assertSee('bg-success-soft', false)
+            ->assertSee('Document déposé.');
+
+        $this->blade('<x-alert type="info">Pour information.</x-alert>')
+            ->assertSee('role="status"', false);
+    }
+
+    public function test_error_and_warning_messages_are_alerts(): void
+    {
+        $this->blade('<x-alert type="error">Échec.</x-alert>')
+            ->assertSee('role="alert"', false)
+            ->assertSee('bg-danger-soft', false);
+
+        $this->blade('<x-alert type="warning">Lien expiré.</x-alert>')
+            ->assertSee('role="alert"', false)
+            ->assertSee('bg-warning-soft', false);
+    }
+
+    public function test_a_message_role_can_be_overridden(): void
+    {
+        $this->blade('<x-alert type="warning" role="status">Email non validé.</x-alert>')
+            ->assertSee('role="status"', false)
+            ->assertDontSee('role="alert"', false);
+    }
+
+    public function test_each_extraction_status_has_its_own_badge_tone(): void
+    {
+        $expectedTones = [
+            'pending' => 'bg-neutral-soft',
+            'processing' => 'bg-accent-soft',
+            'completed' => 'bg-success-soft',
+            'failed' => 'bg-danger-soft',
+        ];
+
+        foreach (ExtractionStatus::cases() as $status) {
+            $this->blade('<x-extraction-status :status="$status" />', ['status' => $status])
+                ->assertSee($expectedTones[$status->value], false)
+                ->assertSee($status->label())
+                ->assertSee('Lecture du texte :');
+        }
+    }
+
+    public function test_only_the_running_extraction_badge_pulses_and_only_without_reduced_motion(): void
+    {
+        $this->blade('<x-extraction-status :status="$status" />', ['status' => ExtractionStatus::Processing])
+            ->assertSee('motion-safe:animate-pulse', false);
+
+        $this->blade('<x-extraction-status :status="$status" />', ['status' => ExtractionStatus::Completed])
+            ->assertDontSee('animate-pulse', false);
+    }
+
+    public function test_a_card_with_a_title_is_a_labelled_section(): void
+    {
+        $this->blade('<x-card title="Informations personnelles" heading-id="profile-title">Contenu</x-card>')
+            ->assertSee('<section', false)
+            ->assertSee('aria-labelledby="profile-title"', false)
+            ->assertSeeInOrder(['<h2', 'id="profile-title"', 'Informations personnelles', '</h2>', 'Contenu'], false);
+    }
+
+    public function test_a_danger_card_announces_its_tone(): void
+    {
+        $this->blade('<x-card tone="danger" title="Supprimer mon compte" heading-id="delete-title">…</x-card>')
+            ->assertSee('text-danger', false);
+    }
+
+    public function test_an_empty_state_shows_its_title_text_and_actions(): void
+    {
+        $this->blade('<x-empty-state title="Aucun document">Déposez un fichier.<x-slot:actions><a href="/documents">Déposer</a></x-slot:actions></x-empty-state>')
+            ->assertSee('Aucun document')
+            ->assertSee('Déposez un fichier.')
+            ->assertSee('<a href="/documents">Déposer</a>', false);
+    }
+
+    public function test_a_confirmation_modal_is_an_accessible_dialog_with_a_focus_trap(): void
+    {
+        $this->blade(
+            '<x-confirm-modal id="delete-document" title="Supprimer ce document ?">'
+            .'<x-slot:trigger><button type="button" x-on:click="show()">Supprimer</button></x-slot:trigger>'
+            .'<p>Action définitive.</p>'
+            .'<x-slot:actions><button type="button" x-on:click="cancel()">Annuler</button></x-slot:actions>'
+            .'</x-confirm-modal>'
+        )
+            ->assertSee('x-data="confirmDialog"', false)
+            ->assertSee('role="dialog"', false)
+            ->assertSee('aria-modal="true"', false)
+            ->assertSee('aria-labelledby="delete-document-title"', false)
+            ->assertSee('<h2 id="delete-document-title"', false)
+            ->assertSee('x-trap.noscroll="open"', false)
+            ->assertDontSee('.inert', false)
+            ->assertSee('x-on:keydown.escape="cancel()"', false)
+            ->assertSee('x-on:click.self="cancel()"', false)
+            ->assertSee('x-cloak', false)
+            ->assertSeeInOrder(['Supprimer', 'Supprimer ce document ?', 'Action définitive.', 'Annuler']);
+    }
+
+    public function test_a_confirmation_modal_can_use_its_own_alpine_controller(): void
+    {
+        $this->blade('<x-confirm-modal id="delete-account" title="Supprimer mon compte ?" controller="deleteAccount(true)"><x-slot:trigger></x-slot:trigger>…</x-confirm-modal>')
+            ->assertSee('x-data="deleteAccount(true)"', false);
+    }
+
+    public function test_an_icon_is_hidden_from_screen_readers_by_default(): void
+    {
+        $this->blade('<x-icon name="document-text" />')
+            ->assertSee('<svg', false)
+            ->assertSee('aria-hidden="true"', false)
+            ->assertSee('d="'.Icon::DocumentText->paths()[0].'"', false);
+    }
+
+    public function test_an_icon_with_a_label_is_announced(): void
+    {
+        $this->blade('<x-icon name="check-circle" label="Terminé" />')
+            ->assertSee('role="img"', false)
+            ->assertSee('aria-label="Terminé"', false)
+            ->assertDontSee('aria-hidden', false);
+    }
+
+    public function test_an_unknown_icon_is_refused(): void
+    {
+        $this->expectException(ViewException::class);
+
+        $this->blade('<x-icon name="licorne" />');
+    }
+
+    public function test_every_icon_has_at_least_one_path(): void
+    {
+        foreach (Icon::cases() as $icon) {
+            $this->assertNotEmpty($icon->paths(), $icon->value);
+        }
+    }
+
+    public function test_a_page_header_shows_its_title_description_and_actions(): void
+    {
+        $this->blade('<x-page-header title="Mes documents" description="Vos fichiers."><x-slot:actions><a href="/x">Action</a></x-slot:actions></x-page-header>')
+            ->assertSee('<h1', false)
+            ->assertSeeInOrder(['Mes documents', 'Vos fichiers.', 'Action']);
+    }
+}
