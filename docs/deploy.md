@@ -1,0 +1,137 @@
+# Déploiement de Mémo_PME
+
+Ce document explique comment l'application est installée sur la VM de production, comment chaque
+modification de `main` y arrive automatiquement, et comment revenir en arrière. Il ne contient aucun
+secret : les valeurs sont dans le `.env` du serveur et dans les secrets GitHub.
+
+- Site : https://bezout.fokoung-kadji.13h37.io/
+- Serveur : une VM Debian 13 (4 vCPU, 8 Go de RAM, sans GPU), Apache 2.4, PHP 8.4 en PHP-FPM, MariaDB 11.8, Ollama.
+
+## 1. Architecture sur le serveur
+
+```
+/var/www/memo_pme/
+├── current -> releases/20261222210500-a1b2c3d   lien vers la version en ligne
+├── releases/                                    les 5 dernières versions
+│   └── 20261222210500-a1b2c3d/
+│       ├── .env      -> shared/.env             lien (pas de copie)
+│       ├── storage   -> shared/storage          lien (pas de copie)
+│       └── …          code, vendor/, public/build/ (front compilé)
+└── shared/
+    ├── .env                                     configuration de production (droits 640)
+    └── storage/                                 documents, sessions, journaux, caches
+```
+
+| Composant | Rôle |
+|---|---|
+| Apache (`mpm_event` + `proxy_fcgi`) | Sert `current/public` en HTTPS, certificat Let's Encrypt renouvelé par `certbot.timer`. `ServerTokens Prod`, `ServerSignature Off`. |
+| PHP-FPM, pool `memo_pme` | Socket `/run/php/memo_pme.sock`. `memory_limit` 256M, `upload_max_filesize` 12M, `post_max_size` 13M. `expose_php=Off`. |
+| MariaDB 11.8 | Base `memo_pme`, utilisateur `memo_pme` (droits limités à cette base). Écoute en local seulement. Type `VECTOR` disponible. |
+| Ollama | Écoute sur `127.0.0.1:11434`. Modèles `llama3.2` et `nomic-embed-text`. `OLLAMA_NUM_PARALLEL=1`, un seul modèle chargé. |
+| `memo-queue.service` (systemd) | Worker de la file d'attente (`queue:work`, 60 s, 1 essai), sous `www-data`, relancé s'il s'arrête. |
+| `/etc/cron.d/memo-pme` | `schedule:run` chaque minute (extraction en attente, etc.). |
+| Utilisateur `deploy` | Reçoit les déploiements. Pas de mot de passe. `sudo` limité à `systemctl reload php8.4-fpm` et `systemctl restart memo-queue`. |
+| `/usr/local/bin/memo-deploy` | Script de déploiement (copie de `.github/deploy/memo-deploy.sh`), propriété de root. |
+
+La clé SSH de GitHub Actions est celle de `deploy`, jamais celle de root. Dans
+`~deploy/.ssh/authorized_keys`, elle est écrite sous la forme
+`command="/usr/local/bin/memo-deploy",restrict ssh-ed25519 …` : elle ne peut lancer que
+`deploy <sha>`, `rollback` et `releases`, ni shell, ni autre commande, ni redirection de port.
+
+## 2. Premier déploiement, pas à pas
+
+À faire une seule fois, en root sur la VM. Ce qui suit a été fait pour ce projet ; on garde les
+commandes pour pouvoir recommencer sur une autre machine.
+
+1. **Paquets** : `apt install composer unzip php8.4-fpm php8.4-intl php8.4-bcmath` (PHP, MariaDB ≥ 11.7,
+   Apache et Git étaient déjà là). Node n'est pas nécessaire.
+2. **Swap** de 2 Go permanent (`fallocate`, `mkswap`, ligne dans `/etc/fstab`, `vm.swappiness=10`).
+3. **Ollama** : script officiel, puis `ollama pull nomic-embed-text` et `ollama pull llama3.2`. Un fichier
+   `/etc/systemd/system/ollama.service.d/memo-pme.conf` fixe `OLLAMA_HOST=127.0.0.1:11434`,
+   `OLLAMA_NUM_PARALLEL=1`, `OLLAMA_MAX_LOADED_MODELS=1`.
+4. **PHP-FPM** : pool `/etc/php/8.4/fpm/pool.d/memo_pme.conf` ; `expose_php = Off` dans `fpm/php.ini` ;
+   `UMask=0002` pour `php8.4-fpm` (drop-in systemd) afin que `deploy` et `www-data` écrivent tous deux dans `storage/`.
+5. **Apache** : `a2dismod php8.4 mpm_prefork`, `a2enmod mpm_event proxy proxy_fcgi`, `a2enconf php8.4-fpm`,
+   `ServerTokens Prod` et `ServerSignature Off` dans `conf-available/security.conf`. Sauvegarde préalable de
+   `/etc/apache2` et `/etc/php/8.4` dans une archive en `chmod 600`.
+6. **Base de données** : `CREATE DATABASE memo_pme CHARACTER SET utf8mb4`, utilisateur `memo_pme@localhost`
+   avec un mot de passe aléatoire (`openssl rand -hex 24`) et `GRANT ALL` sur cette base seulement.
+7. **Utilisateur et dossiers** : `useradd -m -G www-data deploy` (mot de passe verrouillé) ; dossiers
+   `releases/` et `shared/storage/…` en `2775 deploy:www-data` (setgid).
+8. **`shared/.env`** (droits 640) : `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://…`,
+   `SESSION_SECURE_COOKIE=true`, `LOG_LEVEL=warning`, `DB_*`, `LLM_*` et `EMBED_*` (Ollama local,
+   `EMBED_DIM=768`), `MAIL_MAILER=smtp`. `APP_KEY` et `DB_PASSWORD` sont générés sur le serveur.
+   Les trois lignes `MAIL_USERNAME`, `MAIL_PASSWORD` et `MAIL_FROM_ADDRESS` (compte SMTP Brevo) sont
+   remplies à la main en SSH ; l'adresse d'expéditeur doit être **validée dans Brevo**.
+9. **Service du worker** : `memo-queue.service` (voir § 1), puis `systemctl enable memo-queue`. Il démarre
+   au premier déploiement.
+10. **Script de déploiement** : `install -o root -g root -m 755 .github/deploy/memo-deploy.sh /usr/local/bin/memo-deploy`.
+    Après chaque modification de ce fichier dans le dépôt, le réinstaller de la même façon (c'est volontaire :
+    le pipeline ne peut pas modifier le script qui le contrôle).
+11. **Clé de déploiement** : `ssh-keygen -t ed25519 -N ""` sur une machine de confiance ; la clé publique va dans
+    `~deploy/.ssh/authorized_keys` avec le préfixe de l'étape § 1 ; la clé privée va dans le secret GitHub
+    `DEPLOY_SSH_KEY`, puis est effacée.
+12. **Sudo** : `/etc/sudoers.d/deploy-memo-pme` (vérifié avec `visudo -cf`).
+13. **Vhost** `000-default-le-ssl.conf` (copie `.bak-AAAAMMJJ` avant modification) : `DocumentRoot
+    /var/www/memo_pme/current/public`, `Options -Indexes +FollowSymLinks`, `AllowOverride All`, et un
+    `SetHandler "proxy:unix:/run/php/memo_pme.sock|fcgi://localhost"` pour les fichiers `.php`.
+    Une version provisoire (page « Mise en ligne en cours ») est placée dans `releases/000-placeholder` tant
+    que rien n'est déployé : le premier déploiement automatique la remplace.
+
+## 3. Déploiement automatique
+
+Fichier : `.github/workflows/deploy.yml`. Il se déclenche quand le workflow **CI** se termine avec succès
+sur un push de `main` (jamais pour une pull request, jamais si la CI échoue).
+
+1. Il vérifie que le commit est toujours le plus récent de `main` (sinon il s'efface devant le suivant).
+2. Il récupère le code, installe Node 24, lance `npm ci` et `npm run build` (le serveur n'a pas Node).
+3. Il fabrique `release.tar.gz` sans `.git`, `node_modules`, `tests`, `docs`, `storage`, `.env*`.
+4. Il écrit la clé SSH dans un fichier temporaire (`chmod 600`) avec `known_hosts`, puis envoie l'archive à
+   `deploy@HÔTE` par `ssh … "deploy <sha>"`.
+5. Sur le serveur, `memo-deploy` : décompresse dans `releases/<date>-<sha7>`, crée les liens `.env` et
+   `storage`, lance `composer install --no-dev --optimize-autoloader`, `php artisan migrate --force`,
+   `config:cache`, `route:cache`, `view:cache`, `event:cache`, bascule `current` de façon atomique,
+   recharge PHP-FPM, lance `queue:restart`, puis appelle `/up` (jusqu'à 10 essais). Si `/up` ne répond pas,
+   **retour automatique** à la version précédente et le job échoue.
+6. Il garde les 5 dernières versions.
+7. Le job appelle ensuite `https://HÔTE/up` depuis GitHub : `{"status":"ok"}` est exigé, sinon le job
+   échoue avec une erreur claire. La clé SSH est effacée en fin de job.
+
+Secrets GitHub (Settings → Secrets and variables → Actions) : `DEPLOY_HOST`, `DEPLOY_USER` (= `deploy`),
+`DEPLOY_SSH_KEY` (clé privée de `deploy`), `DEPLOY_KNOWN_HOSTS` (ligne `known_hosts` du serveur, lue sur le
+serveur : `cat /etc/ssh/ssh_host_ed25519_key.pub`).
+
+## 4. Retour en arrière
+
+```bash
+ssh root@VM sudo -u deploy /usr/local/bin/memo-deploy releases    # liste, * = active
+ssh root@VM sudo -u deploy /usr/local/bin/memo-deploy rollback    # revient à la version précédente
+```
+
+Le retour est un simple changement du lien `current` suivi du rechargement de PHP-FPM. **Les migrations
+déjà appliquées ne sont pas annulées** : une migration doit donc rester compatible avec la version
+précédente du code (ajouter une colonne, jamais en supprimer dans le même déploiement).
+Pour corriger la cause, faire un `git revert` sur `main` : le pipeline redéploie l'état corrigé.
+
+## 5. Dépannage
+
+| Symptôme | Cause probable et remède |
+|---|---|
+| Le job échoue à l'étape SSH | Secret `DEPLOY_KNOWN_HOSTS` périmé (le serveur a une nouvelle clé d'hôte) ou `DEPLOY_SSH_KEY` erroné ; vérifier avec `ssh -i clé deploy@HÔTE releases`. |
+| `identifiant de commit invalide` / `action inconnue` | Le script refuse toute autre commande : c'est normal. |
+| `les fichiers front compilés manquent` | `npm run build` n'a pas produit `public/build/manifest.json`. |
+| Échec de `composer install` | Extension PHP manquante : `composer check-platform-reqs` sur le serveur. |
+| Échec de `migrate` | La version précédente reste en ligne (la bascule n'a pas eu lieu) ; lire la sortie du job. |
+| `/up` ne répond pas, retour automatique | `tail /var/www/memo_pme/shared/storage/logs/laravel-*.log`, `journalctl -u php8.4-fpm`, `/var/log/apache2/error.log`. |
+| Erreur 500 juste après une bascule | `.env` incomplet : l'application refuse de démarrer en production avec `MAIL_MAILER=log` ou `array`. |
+| Les emails ne partent pas | `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS` vides, ou adresse d'expéditeur non validée dans Brevo. Après modification du `.env`, `sudo -u deploy php artisan config:cache` dans `current`, puis `systemctl reload php8.4-fpm`. |
+| Un document reste « en attente » | `systemctl status memo-queue`, `journalctl -u memo-queue`. |
+| `storage` : permission refusée | Fichiers créés avec un `umask` 022 ; corriger avec `chgrp -R www-data` et `chmod -R g+rwX` sur `shared/storage`. |
+| Une valeur du `.env` ne change rien | La configuration est en cache : relancer `php artisan config:cache` puis recharger PHP-FPM. |
+
+## 6. Limites connues
+
+- Ollama sans GPU : la génération est lente (environ 5 à 8 tokens/s avec `llama3.2`). Le choix pour le chat
+  (modèle plus petit, streaming, file d'attente ou API externe) est à faire aux tâches 18 à 21.
+- HSTS est à 1 jour (voir `docs/security.md`).
+- La VM est une VM d'école qui sera supprimée : ce document permet de tout refaire.
