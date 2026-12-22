@@ -214,18 +214,54 @@ const paginationLinks = () => ({
     },
 });
 
-/**
- * Menu de l'en-tête sur petit écran : replié par défaut, fermé par Échap.
- */
-const mobileMenu = () => ({
-    open: false,
+/** Largeur à partir de laquelle la barre latérale est une colonne fixe (lg de Tailwind). */
+const DESKTOP_QUERY = '(min-width: 64rem)';
 
-    toggle() {
-        this.open = !this.open;
+/** Durée de vie du cookie `sidebar` : un an. */
+const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
+
+/**
+ * Barre latérale (layout des pages connectées).
+ * Ordinateur : repliable en rail d'icônes ; le choix est gardé dans le cookie `sidebar`
+ * (1 = repliée), lu par le serveur pour rendre la page directement dans le bon état.
+ * Téléphone et tablette : panneau ouvert par le bouton « Menu », par-dessus la page.
+ */
+const sidebar = (initiallyCollapsed = false) => ({
+    collapsed: initiallyCollapsed,
+    mobileOpen: false,
+
+    get collapsedState() {
+        return this.collapsed ? 'true' : 'false';
     },
 
-    close() {
-        this.open = false;
+    get mobileOpenState() {
+        return this.mobileOpen ? 'true' : 'false';
+    },
+
+    get toggleLabel() {
+        return this.collapsed ? 'Agrandir le menu' : 'Réduire le menu';
+    },
+
+    toggleCollapsed() {
+        this.collapsed = !this.collapsed;
+
+        const secure = window.location.protocol === 'https:' ? '; Secure' : '';
+        document.cookie = `sidebar=${this.collapsed ? 1 : 0}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}; SameSite=Lax${secure}`;
+    },
+
+    openMobile() {
+        this.mobileOpen = true;
+    },
+
+    closeMobile() {
+        this.mobileOpen = false;
+    },
+
+    /** Passage en largeur ordinateur avec le panneau ouvert : on le referme (et libère le focus). */
+    closeMobileOnDesktop() {
+        if (window.matchMedia(DESKTOP_QUERY).matches) {
+            this.mobileOpen = false;
+        }
     },
 });
 
@@ -242,7 +278,7 @@ window.addEventListener('page-title-updated', (event) => {
 });
 
 document.addEventListener('alpine:init', () => {
-    Alpine.data('mobileMenu', mobileMenu);
+    Alpine.data('sidebar', sidebar);
     Alpine.data('paginationLinks', paginationLinks);
     Alpine.data('passwordFields', passwordFields);
     Alpine.data('deleteAccount', deleteAccount);

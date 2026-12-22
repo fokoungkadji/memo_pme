@@ -35,6 +35,10 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->preventRequestsDuringMaintenance(except: ['/up']);
 
+        // Préférence d'affichage de la barre latérale, écrite par le navigateur (resources/js/app.js) :
+        // non chiffrée, et le layout ne compare la valeur qu'à '1' (jamais affichée).
+        $middleware->encryptCookies(except: ['sidebar']);
+
         $middleware->alias([
             'active' => EnsureAccountIsActive::class,
             'auth.session' => AuthenticateSession::class,

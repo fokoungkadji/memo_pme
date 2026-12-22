@@ -49,5 +49,12 @@ Route::middleware(['throttle:60,1', 'auth', 'auth.session', 'active'])->group(fu
         Route::get('/documents/{document}/telecharger', DownloadDocumentController::class)
             ->where('document', $documentId)
             ->name('documents.download');
+
+        // Pages de la barre latérale pas encore construites : « Bientôt disponible ».
+        Route::view('/assistant', 'coming-soon', ['title' => 'Assistant'])->name('assistant');
+        Route::view('/credits', 'coming-soon', ['title' => 'Crédits et achats'])->name('credits.index');
+        Route::view('/administration', 'coming-soon', ['title' => 'Administration'])
+            ->middleware('can:access-admin')
+            ->name('admin.index');
     });
 });
