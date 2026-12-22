@@ -32,6 +32,16 @@ class AdminAccessTest extends TestCase
         ];
     }
 
+    /**
+     * Les mêmes pages, sans le texte attendu (tests de refus d'accès).
+     *
+     * @return array<string, array{string}>
+     */
+    public static function adminRoutes(): array
+    {
+        return array_map(fn (array $page): array => [$page[0]], self::adminPages());
+    }
+
     private function pageUrl(string $routeName): string
     {
         return match ($routeName) {
@@ -54,7 +64,7 @@ class AdminAccessTest extends TestCase
             ->assertSee('href="'.route('admin.index').'" aria-current="page"', false);
     }
 
-    #[DataProvider('adminPages')]
+    #[DataProvider('adminRoutes')]
     public function test_a_regular_user_is_refused(string $routeName): void
     {
         $url = $this->pageUrl($routeName);
@@ -62,7 +72,7 @@ class AdminAccessTest extends TestCase
         $this->actingAs(User::factory()->create())->get($url)->assertForbidden();
     }
 
-    #[DataProvider('adminPages')]
+    #[DataProvider('adminRoutes')]
     public function test_a_guest_is_sent_to_the_login_page(string $routeName): void
     {
         $url = $this->pageUrl($routeName);
@@ -70,7 +80,7 @@ class AdminAccessTest extends TestCase
         $this->get($url)->assertRedirect(route('login'));
     }
 
-    #[DataProvider('adminPages')]
+    #[DataProvider('adminRoutes')]
     public function test_a_deactivated_admin_is_logged_out(string $routeName): void
     {
         $url = $this->pageUrl($routeName);
@@ -81,7 +91,7 @@ class AdminAccessTest extends TestCase
         $this->assertGuest();
     }
 
-    #[DataProvider('adminPages')]
+    #[DataProvider('adminRoutes')]
     public function test_an_admin_with_an_unverified_email_must_verify_it_first(string $routeName): void
     {
         $url = $this->pageUrl($routeName);
