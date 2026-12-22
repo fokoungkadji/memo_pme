@@ -259,6 +259,15 @@ La CI (`.github/workflows/ci.yml`) lance à chaque push et chaque pull request :
 - Pint (style), Larastan niveau 5 (analyse statique) et la suite de tests, sur PHP 8.4
   et 8.5.
 
+Le déploiement (`.github/workflows/deploy.yml`, détail dans `docs/deploy.md`) ne part que si
+cette CI réussit sur `main`. La clé SSH de GitHub est celle d'un utilisateur `deploy` sans
+mot de passe : dans `authorized_keys`, elle est liée à un seul programme (`command=`,
+`restrict`), qui n'accepte que `deploy <sha>`, `rollback` et `releases`. Ce programme
+(`/usr/local/bin/memo-deploy`) appartient à root : un dépôt compromis ne peut pas le
+modifier. `sudo` n'est donné à `deploy` que pour recharger PHP-FPM et redémarrer le worker.
+Le `.env` de production n'existe que sur le serveur (droits 640) ; les secrets GitHub ne
+contiennent que l'hôte, l'utilisateur, la clé de déploiement et l'empreinte du serveur.
+
 ## 12. Points laissés de côté, et pourquoi
 
 | Point | Décision | Raison |

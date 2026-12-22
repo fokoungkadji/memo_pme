@@ -127,9 +127,26 @@ Pour corriger la cause, faire un `git revert` sur `main` : le pipeline redéploi
 | Les emails ne partent pas | `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS` vides, ou adresse d'expéditeur non validée dans Brevo. Après modification du `.env`, `sudo -u deploy php artisan config:cache` dans `current`, puis `systemctl reload php8.4-fpm`. |
 | Un document reste « en attente » | `systemctl status memo-queue`, `journalctl -u memo-queue`. |
 | `storage` : permission refusée | Fichiers créés avec un `umask` 022 ; corriger avec `chgrp -R www-data` et `chmod -R g+rwX` sur `shared/storage`. |
-| Une valeur du `.env` ne change rien | La configuration est en cache : relancer `php artisan config:cache` puis recharger PHP-FPM. |
+| Une valeur du `.env` ne change rien | La configuration est en cache : relancer `php artisan config:cache` puis recharger PHP-FPM (le prochain déploiement le fait aussi). |
+| Le nom de l'application est faux dans les pages et les emails | Faute dans `APP_NAME` du `.env` du serveur (le nom attendu est `Mémo_PME`, avec l'underscore). |
+| Le lien de l'email passe par `sendibt3.com` | Brevo réécrit les liens pour compter les clics : le lien signé fonctionne, mais l'adresse du site est masquée. Désactiver le suivi des clics dans Brevo (réglages des emails transactionnels). |
 
-## 6. Limites connues
+## 6. Recette en production
+
+Faite le 22/12/2026 sur https://bezout.fokoung-kadji.13h37.io/ après le premier déploiement automatique.
+
+- `curl -I` : HTTPS 200, HTTP redirigé en 301, `Server: Apache` sans version, pas de `X-Powered-By`,
+  `Strict-Transport-Security`, CSP avec nonce, `X-Frame-Options`, `nosniff`, cookies `secure` et `httponly`.
+  `.env`, `artisan`, `composer.json`, `storage/logs` et les anciens scripts répondent 404.
+- Chrome : inscription avec une adresse yopmail.com, email de validation reçu (par Brevo), connexion
+  automatique après validation, dépôt d'un TXT, d'un PDF et d'un DOCX (les trois passent à « Texte prêt » en
+  quelques secondes grâce au worker), page de détail, mode clair et sombre, affichage mobile (500 px),
+  aucune erreur CSP dans la console. Le compte de test a ensuite été supprimé par `/profil` : plus aucun
+  utilisateur, document ni fichier sur le serveur.
+- Reverse proxy : aucun. L'adresse IP enregistrée dans le journal d'activité est l'adresse publique réelle
+  du visiteur et Apache ne reçoit pas d'en-tête `X-Forwarded-For`, donc `trustProxies` n'est pas configuré.
+
+## 7. Limites connues
 
 - Ollama sans GPU : la génération est lente (environ 5 à 8 tokens/s avec `llama3.2`). Le choix pour le chat
   (modèle plus petit, streaming, file d'attente ou API externe) est à faire aux tâches 18 à 21.
