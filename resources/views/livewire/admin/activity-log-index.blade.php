@@ -30,6 +30,21 @@
         </x-field>
     </div>
 
+    @if ($accountId !== null)
+        <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-muted">
+            <span>
+                Actions du compte
+                @if ($accountFilter !== null)
+                    <a href="{{ route('admin.users.show', $accountFilter->id) }}" class="link break-words">{{ $accountFilter->name }}</a>
+                @else
+                    n° {{ $accountId }} (supprimé)
+                @endif
+                seulement.
+            </span>
+            <button type="button" wire:click="clearAccount" class="link rounded-md">Voir tous les comptes</button>
+        </div>
+    @endif
+
     <div class="mt-4 flex flex-wrap items-center justify-between gap-2">
         <p class="text-sm text-muted" aria-live="polite">
             {{ $logs->total() }} {{ $logs->total() > 1 ? 'actions' : 'action' }}
@@ -42,7 +57,7 @@
     @if ($logs->isEmpty())
         <x-empty-state :title="$isFiltering ? 'Aucune action ne correspond à ces critères.' : 'Le journal est vide.'" icon="magnifying-glass" class="mt-3" />
     @else
-        <div wire:loading.class="opacity-60" wire:target="action,user,from,to,ip,resetFilters,gotoPage,nextPage,previousPage">
+        <div wire:loading.class="opacity-60" wire:target="action,user,from,to,ip,account,clearAccount,resetFilters,gotoPage,nextPage,previousPage">
             {{-- Ordinateur : tableau. --}}
             <div class="mt-3 hidden overflow-x-auto rounded-card border border-line bg-surface md:block">
                 <table class="w-full text-left text-sm">

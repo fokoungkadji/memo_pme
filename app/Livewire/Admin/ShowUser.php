@@ -81,7 +81,8 @@ class ShowUser extends Component
     {
         $account = $this->account();
         $this->authorize('delete', $account);
-        $this->limitAdminAction();
+        // Refus affiché dans la fenêtre de confirmation, sous le champ de l'email.
+        $this->limitAdminAction('confirmationEmail');
 
         $typedEmail = mb_strtolower(trim(mb_substr($this->confirmationEmail, 0, self::EMAIL_MAX_LENGTH)));
         $this->reset('confirmationEmail');

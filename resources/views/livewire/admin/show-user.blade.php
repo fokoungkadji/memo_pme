@@ -68,7 +68,7 @@
             <x-card aria-labelledby="account-logs-title">
                 <div class="flex flex-wrap items-baseline justify-between gap-2">
                     <h2 id="account-logs-title" class="text-lg font-semibold text-ink">Dernières actions</h2>
-                    <a href="{{ route('admin.activity.index', ['utilisateur' => $account->email]) }}" class="link text-sm">Tout le journal de ce compte</a>
+                    <a href="{{ route('admin.activity.index', ['compte' => $account->id]) }}" class="link text-sm">Tout le journal de ce compte</a>
                 </div>
 
                 @if ($recentLogs->isEmpty())

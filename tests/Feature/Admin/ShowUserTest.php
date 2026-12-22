@@ -176,6 +176,34 @@ class ShowUserTest extends TestCase
         $this->assertTrue($account->fresh()?->is_active);
     }
 
+    /**
+     * La suppression se confirme dans une fenêtre : le refus doit s'y afficher (sous le
+     * champ de l'email), pas sur la page cachée derrière.
+     */
+    public function test_a_rate_limited_deletion_shows_its_error_in_the_confirmation_dialog(): void
+    {
+        $account = User::factory()->create(['email' => 'alice@example.com']);
+        $component = Livewire::actingAs($this->admin)->test(ShowUser::class, ['user' => $account->id]);
+
+        for ($attempt = 0; $attempt < ShowUser::ACTIONS_PER_MINUTE; $attempt++) {
+            $component->call($attempt % 2 === 0 ? 'deactivate' : 'reactivate');
+        }
+
+        $component->set('confirmationEmail', 'alice@example.com')
+            ->call('deleteAccount')
+            ->assertHasErrors(['confirmationEmail']);
+        $this->assertDatabaseHas('users', ['id' => $account->id]);
+    }
+
+    public function test_the_full_journal_link_filters_on_this_account_only(): void
+    {
+        $account = User::factory()->create(['email' => 'a@b.fr']);
+
+        Livewire::actingAs($this->admin)
+            ->test(ShowUser::class, ['user' => $account->id])
+            ->assertSee(route('admin.activity.index', ['compte' => $account->id]), false);
+    }
+
     public function test_an_action_on_an_account_deleted_meanwhile_gives_a_404(): void
     {
         $account = User::factory()->create();

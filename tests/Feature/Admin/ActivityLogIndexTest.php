@@ -170,6 +170,57 @@ class ActivityLogIndexTest extends TestCase
     }
 
     /**
+     * Le lien « Tout le journal de ce compte » filtre par identifiant : un email contenu
+     * dans un autre (a@b.fr dans la@b.fr) ne mélange pas les deux historiques.
+     */
+    public function test_the_account_filter_shows_only_that_account(): void
+    {
+        $account = User::factory()->create(['email' => 'a@b.fr']);
+        $other = User::factory()->create(['email' => 'la@b.fr']);
+        ActivityLog::factory()->for($account)->create(['ip_address' => '198.51.100.1']);
+        ActivityLog::factory()->for($other)->create(['ip_address' => '198.51.100.2']);
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.activity.index', ['compte' => $account->id]))
+            ->assertOk()
+            ->assertSee('198.51.100.1')
+            ->assertDontSee('198.51.100.2')
+            ->assertSee('Voir tous les comptes');
+    }
+
+    public function test_an_invalid_account_filter_is_ignored(): void
+    {
+        ActivityLog::factory()->create(['ip_address' => '198.51.100.1']);
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.activity.index', ['compte' => '1 OR 1=1']))
+            ->assertOk()
+            ->assertSee('198.51.100.1');
+    }
+
+    /**
+     * Les jours de changement d'heure durent 23 ou 25 heures à Paris : la fin de la
+     * journée « au » se calcule dans ce fuseau, pas en ajoutant 24 heures en UTC.
+     */
+    public function test_the_end_date_follows_daylight_saving_changes(): void
+    {
+        // 29 mars 2026 (passage à l'heure d'été) : 23:30 à Paris = 21:30 UTC ; 00:30 le 30 = 22:30 UTC.
+        ActivityLog::factory()->create(['ip_address' => '198.51.100.1', 'created_at' => Carbon::parse('2026-03-29 21:30:00', 'UTC')]);
+        ActivityLog::factory()->create(['ip_address' => '198.51.100.2', 'created_at' => Carbon::parse('2026-03-29 22:30:00', 'UTC')]);
+        // 25 octobre 2026 (retour à l'heure d'hiver) : 23:30 à Paris = 22:30 UTC.
+        ActivityLog::factory()->create(['ip_address' => '198.51.100.3', 'created_at' => Carbon::parse('2026-10-25 22:30:00', 'UTC')]);
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.activity.index', ['du' => '2026-03-29', 'au' => '2026-03-29']))
+            ->assertSee('198.51.100.1')
+            ->assertDontSee('198.51.100.2');
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.activity.index', ['du' => '2026-10-25', 'au' => '2026-10-25']))
+            ->assertSee('198.51.100.3');
+    }
+
+    /**
      * Livewire décode les paramètres d'URL en JSON : sans précaution, « 10.0 » devenait
      * le nombre 10 et le filtre trouvait aussi « 100.x » (lien partagé, page rechargée).
      */

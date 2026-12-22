@@ -43,6 +43,8 @@ class ActivityLogIndex extends Component
 
     private const DATE_PATTERN = '/^\d{4}-\d{2}-\d{2}$/';
 
+    private const ID_MAX_DIGITS = 18;
+
     #[Url(except: '')]
     public string $action = '';
 
@@ -58,6 +60,13 @@ class ActivityLogIndex extends Component
     #[Url(except: '')]
     public string $ip = '';
 
+    /**
+     * Identifiant d'un compte (lien « Tout le journal de ce compte » de la fiche) : filtre
+     * exact, contrairement à l'email qui cherche une partie de l'adresse.
+     */
+    #[Url(as: 'compte', except: '')]
+    public string $account = '';
+
     public function mount(): void
     {
         $this->keepTextQueryParameters(['user' => 'utilisateur', 'ip' => 'ip']);
@@ -65,14 +74,20 @@ class ActivityLogIndex extends Component
 
     public function updated(string $property): void
     {
-        if (in_array($property, ['action', 'user', 'from', 'to', 'ip'], true)) {
+        if (in_array($property, ['action', 'user', 'from', 'to', 'ip', 'account'], true)) {
             $this->resetPage();
         }
     }
 
     public function resetFilters(): void
     {
-        $this->reset('action', 'user', 'from', 'to', 'ip');
+        $this->reset('action', 'user', 'from', 'to', 'ip', 'account');
+        $this->resetPage();
+    }
+
+    public function clearAccount(): void
+    {
+        $this->reset('account');
         $this->resetPage();
     }
 
@@ -89,8 +104,17 @@ class ActivityLogIndex extends Component
             'logs' => $logs,
             'subjects' => $this->subjectsOf($logs),
             'actions' => ActivityAction::cases(),
-            'isFiltering' => $this->action !== '' || $this->user !== '' || $this->from !== '' || $this->to !== '' || $this->ip !== '',
+            'accountFilter' => $this->accountId() === null ? null : User::query()->select(['id', 'name'])->find($this->accountId()),
+            'accountId' => $this->accountId(),
+            'isFiltering' => $this->action !== '' || $this->user !== '' || $this->from !== '' || $this->to !== '' || $this->ip !== '' || $this->accountId() !== null,
         ]);
+    }
+
+    private function accountId(): ?int
+    {
+        $account = trim($this->account);
+
+        return preg_match('/^[1-9][0-9]{0,'.(self::ID_MAX_DIGITS - 1).'}$/', $account) === 1 ? (int) $account : null;
     }
 
     /**
@@ -105,18 +129,20 @@ class ActivityLogIndex extends Component
             ->with('user:id,name,email')
             ->when(ActivityAction::tryFrom($this->action), fn (Builder $query, ActivityAction $action) => $query->where('action', $action->value))
             ->when($user !== '', fn (Builder $query) => $query->whereHas('user', fn (Builder $owner) => $owner->where('email', 'like', LikePattern::contains($user))))
+            ->when($this->accountId(), fn (Builder $query, int $accountId) => $query->where('user_id', $accountId))
             ->when(preg_match(self::IP_PATTERN, $ip) === 1, fn (Builder $query) => $query->where('ip_address', 'like', LikePattern::startsWith($ip)))
-            ->when($this->startOfDay($this->from), fn (Builder $query, Carbon $from) => $query->where('created_at', '>=', $from))
-            ->when($this->startOfDay($this->to), fn (Builder $query, Carbon $to) => $query->where('created_at', '<', $to->addDay()))
+            ->when($this->localDay($this->from), fn (Builder $query, Carbon $from) => $query->where('created_at', '>=', $from->utc()))
+            // Lendemain à minuit dans le fuseau d'affichage : une journée de changement d'heure dure 23 ou 25 h.
+            ->when($this->localDay($this->to), fn (Builder $query, Carbon $to) => $query->where('created_at', '<', $to->addDay()->utc()))
             ->latest('created_at')
             ->latest('id');
     }
 
     /**
-     * Début de la journée saisie (AAAA-MM-JJ) dans le fuseau d'affichage, converti en UTC ;
-     * null si la date est vide ou invalide.
+     * Minuit du jour saisi (AAAA-MM-JJ) dans le fuseau d'affichage (pas encore converti
+     * en UTC) ; null si la date est vide ou invalide.
      */
-    private function startOfDay(string $date): ?Carbon
+    private function localDay(string $date): ?Carbon
     {
         if (preg_match(self::DATE_PATTERN, $date) !== 1) {
             return null;
@@ -133,7 +159,7 @@ class ActivityLogIndex extends Component
             return null;
         }
 
-        return $day->utc();
+        return $day;
     }
 
     /**

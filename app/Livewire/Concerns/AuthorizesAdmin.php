@@ -36,9 +36,11 @@ trait AuthorizesAdmin
     }
 
     /**
-     * Compte une action de l'administrateur ; refuse au-delà de la limite (erreur `action`).
+     * Compte une action de l'administrateur ; refuse au-delà de la limite, avec une erreur
+     * sur `$errorField` (par défaut `action` ; le champ d'une fenêtre de confirmation pour
+     * que le refus s'y affiche).
      */
-    protected function limitAdminAction(): void
+    protected function limitAdminAction(string $errorField = 'action'): void
     {
         $limits = [[
             'key' => 'admin-actions:'.$this->admin()->id,
@@ -46,7 +48,7 @@ trait AuthorizesAdmin
             'decay' => self::ADMIN_ACTION_DECAY_SECONDS,
         ]];
 
-        $this->throwIfTooManyAttempts($limits, 'action');
+        $this->throwIfTooManyAttempts($limits, $errorField);
         $this->hitLimits($limits);
     }
 }
