@@ -1,0 +1,77 @@
+<div>
+    @php
+        $count = fn (int $value): string => number_format($value, 0, ',', "\u{00A0}");
+    @endphp
+
+    <x-page-header title="Administration" description="Vue d’ensemble de la plateforme : comptes, documents et sécurité." />
+
+    <x-admin-nav current="dashboard" class="mt-6" />
+
+    <div class="mt-6 space-y-8">
+        <section aria-labelledby="stats-users-title">
+            <h2 id="stats-users-title" class="text-lg font-semibold text-ink">Utilisateurs</h2>
+            <div class="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <x-stat label="Comptes" :value="$count($users['total'])" :href="route('admin.users.index')" />
+                <x-stat label="Actifs" :value="$count($users['active'])" :href="route('admin.users.index', ['statut' => 'active'])" />
+                <x-stat label="Désactivés" :value="$count($users['inactive'])" :href="route('admin.users.index', ['statut' => 'inactive'])" />
+                <x-stat label="Email non validé" :value="$count($users['unverified'])" :href="route('admin.users.index', ['email' => 'unverified'])" />
+            </div>
+        </section>
+
+        <section aria-labelledby="stats-documents-title">
+            <h2 id="stats-documents-title" class="text-lg font-semibold text-ink">Documents</h2>
+            <div class="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <x-stat label="Documents" :value="$count($documents['total'])" :href="route('admin.documents.index')">
+                    @foreach ($documents['byType'] as $type => $total)
+                        {{ __('documents.types.'.$type) }} : {{ $count($total) }}@if (! $loop->last) · @endif
+                    @endforeach
+                </x-stat>
+                <x-stat label="Espace disque utilisé" :value="\App\Support\ByteSize::format($documents['bytes'])">
+                    @if ($documents['withoutSize'] > 0)
+                        Taille inconnue pour {{ $count($documents['withoutSize']) }} {{ $documents['withoutSize'] > 1 ? 'documents' : 'document' }}
+                    @endif
+                </x-stat>
+                <x-stat label="Échecs d’extraction" :value="$count($documents['failed'])"
+                        :tone="$documents['failed'] > 0 ? 'danger' : 'default'"
+                        :href="route('admin.documents.index', ['statut' => 'failed'])" />
+            </div>
+        </section>
+
+        <section aria-labelledby="stats-activity-title">
+            <h2 id="stats-activity-title" class="text-lg font-semibold text-ink">Activité récente</h2>
+            <div class="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <x-stat label="Inscriptions (7 jours)" :value="$count($activity['registrations']['last7Days'])" />
+                <x-stat label="Inscriptions (30 jours)" :value="$count($activity['registrations']['last30Days'])" />
+                <x-stat label="Dépôts (7 jours)" :value="$count($activity['uploads']['last7Days'])" />
+                <x-stat label="Dépôts (30 jours)" :value="$count($activity['uploads']['last30Days'])" />
+            </div>
+        </section>
+
+        <section aria-labelledby="stats-security-title">
+            <h2 id="stats-security-title" class="text-lg font-semibold text-ink">Sécurité</h2>
+            <div class="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <x-stat label="Connexions échouées (24 h)" :value="$count($security['failedLogins']['last24Hours'])"
+                        :href="route('admin.activity.index', ['action' => \App\Enums\ActivityAction::LoginFailed->value])" />
+                <x-stat label="Connexions échouées (7 jours)" :value="$count($security['failedLogins']['last7Days'])"
+                        :href="route('admin.activity.index', ['action' => \App\Enums\ActivityAction::LoginFailed->value])" />
+                <x-stat label="Verrouillages (24 h)" :value="$count($security['lockouts']['last24Hours'])"
+                        :tone="$security['lockouts']['last24Hours'] > 0 ? 'danger' : 'default'"
+                        :href="route('admin.activity.index', ['action' => \App\Enums\ActivityAction::LoginLocked->value])" />
+                <x-stat label="Verrouillages (7 jours)" :value="$count($security['lockouts']['last7Days'])"
+                        :href="route('admin.activity.index', ['action' => \App\Enums\ActivityAction::LoginLocked->value])" />
+            </div>
+        </section>
+
+        <div class="grid gap-3 md:grid-cols-2">
+            <x-card title="Requêtes IA et coûts" heading-id="ai-costs-title">
+                <x-badge class="mt-2" :dot="false">Disponible bientôt</x-badge>
+                <p class="mt-3 text-sm text-muted">Nombre de requêtes, tokens consommés et coût estimé par modèle et par utilisateur, dès que l’assistant sera en service.</p>
+            </x-card>
+
+            <x-card title="Achats" heading-id="purchases-title">
+                <x-badge class="mt-2" :dot="false">Disponible bientôt</x-badge>
+                <p class="mt-3 text-sm text-muted">Packs de crédits et abonnements vendus, chiffre d’affaires et factures, dès que la boutique sera en service.</p>
+            </x-card>
+        </div>
+    </div>
+</div>

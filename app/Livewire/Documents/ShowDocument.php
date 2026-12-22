@@ -2,7 +2,6 @@
 
 namespace App\Livewire\Documents;
 
-use App\Enums\ExtractionStatus;
 use App\Livewire\Concerns\LimitsAttempts;
 use App\Models\Document;
 use App\Models\User;
@@ -129,7 +128,7 @@ class ShowDocument extends Component
 
         return view('livewire.documents.show-document', [
             'document' => $document,
-            'preview' => $this->preview($document),
+            'preview' => app(DocumentService::class)->preview($document),
         ])->title($document->title);
     }
 
@@ -148,36 +147,5 @@ class ShowDocument extends Component
         $this->authorize('view', $document);
 
         return $document;
-    }
-
-    /**
-     * Premières lignes du texte extrait : seul le début du texte est lu en base.
-     *
-     * @return array{text: string, isTruncated: bool}|null
-     */
-    private function preview(Document $document): ?array
-    {
-        if ($document->extraction_status !== ExtractionStatus::Completed) {
-            return null;
-        }
-
-        $maxCharacters = (int) config('documents.extraction.preview_characters');
-        $maxLines = (int) config('documents.extraction.preview_lines');
-
-        /** @var User $user */
-        $user = Auth::user();
-        $start = (string) $user->documents()
-            ->whereKey($document->id)
-            ->toBase()
-            ->selectRaw('SUBSTRING(extracted_text, 1, ?) AS preview', [$maxCharacters + 1])
-            ->value('preview');
-
-        $lines = explode("\n", mb_substr($start, 0, $maxCharacters));
-        $isTruncated = mb_strlen($start) > $maxCharacters || count($lines) > $maxLines;
-
-        return [
-            'text' => rtrim(implode("\n", array_slice($lines, 0, $maxLines))),
-            'isTruncated' => $isTruncated,
-        ];
     }
 }

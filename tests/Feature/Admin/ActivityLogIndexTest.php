@@ -1,0 +1,171 @@
+<?php
+
+namespace Tests\Feature\Admin;
+
+use App\Enums\ActivityAction;
+use App\Livewire\Admin\ActivityLogIndex;
+use App\Models\ActivityLog;
+use App\Models\Document;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class ActivityLogIndexTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $admin;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->admin = User::factory()->admin()->create(['email' => 'admin@example.com']);
+    }
+
+    public function test_every_action_has_a_french_label(): void
+    {
+        foreach (ActivityAction::cases() as $action) {
+            $this->assertNotSame('admin.actions.'.$action->name, $action->label(), $action->value);
+        }
+    }
+
+    public function test_it_lists_the_actions_with_their_user_ip_and_paris_time(): void
+    {
+        $alice = User::factory()->create(['email' => 'alice@example.com']);
+        ActivityLog::factory()->for($alice)->create([
+            'action' => ActivityAction::Login,
+            'ip_address' => '203.0.113.7',
+            // 22 h 30 UTC en hiver = 23 h 30 à Paris.
+            'created_at' => Carbon::parse('2026-12-20 22:30:00', 'UTC'),
+        ]);
+
+        Livewire::actingAs($this->admin)
+            ->test(ActivityLogIndex::class)
+            ->assertSee('Connexion')
+            ->assertSee('alice@example.com')
+            ->assertSee('203.0.113.7')
+            ->assertSee('20/12/2026 à 23:30:00');
+    }
+
+    public function test_it_shows_the_target_of_an_admin_action(): void
+    {
+        $account = User::factory()->create(['name' => 'Alice Martin']);
+        $document = Document::factory()->create(['title' => 'Contrat de bail']);
+        ActivityLog::factory()->for($this->admin)->create(['action' => ActivityAction::AdminUserDeactivated, 'subject_type' => 'user', 'subject_id' => $account->id]);
+        ActivityLog::factory()->for($this->admin)->create(['action' => ActivityAction::AdminDocumentViewed, 'subject_type' => 'document', 'subject_id' => $document->id]);
+        ActivityLog::factory()->for($this->admin)->create(['action' => ActivityAction::AdminUserDeleted, 'subject_type' => 'user', 'subject_id' => 987654]);
+
+        Livewire::actingAs($this->admin)
+            ->test(ActivityLogIndex::class)
+            ->assertSee('Alice Martin')
+            ->assertSee(route('admin.users.show', $account), false)
+            ->assertSee('Contrat de bail')
+            ->assertSee('Compte n° 987654 (supprimé)');
+    }
+
+    public function test_it_filters_by_action(): void
+    {
+        ActivityLog::factory()->create(['action' => ActivityAction::Login, 'ip_address' => '198.51.100.1']);
+        ActivityLog::factory()->create(['action' => ActivityAction::LoginFailed, 'ip_address' => '198.51.100.2']);
+
+        Livewire::actingAs($this->admin)
+            ->test(ActivityLogIndex::class)
+            ->set('action', 'login.failed')
+            ->assertSee('198.51.100.2')
+            ->assertDontSee('198.51.100.1');
+    }
+
+    public function test_it_filters_by_user_email(): void
+    {
+        $alice = User::factory()->create(['email' => 'alice@example.com']);
+        ActivityLog::factory()->for($alice)->create(['ip_address' => '198.51.100.1']);
+        ActivityLog::factory()->create(['ip_address' => '198.51.100.2']);
+
+        Livewire::actingAs($this->admin)
+            ->test(ActivityLogIndex::class)
+            ->set('user', 'alice@')
+            ->assertSee('198.51.100.1')
+            ->assertDontSee('198.51.100.2');
+    }
+
+    public function test_it_filters_by_ip_prefix(): void
+    {
+        ActivityLog::factory()->create(['ip_address' => '198.51.100.1']);
+        ActivityLog::factory()->create(['ip_address' => '203.0.113.9']);
+
+        Livewire::actingAs($this->admin)
+            ->test(ActivityLogIndex::class)
+            ->set('ip', '203.0.')
+            ->assertSee('203.0.113.9')
+            ->assertDontSee('198.51.100.1');
+    }
+
+    public function test_an_invalid_ip_filter_is_ignored(): void
+    {
+        ActivityLog::factory()->create(['ip_address' => '198.51.100.1']);
+
+        Livewire::actingAs($this->admin)
+            ->test(ActivityLogIndex::class)
+            ->set('ip', "1' OR '1'='1")
+            ->assertSee('198.51.100.1');
+    }
+
+    public function test_the_period_is_read_in_paris_time(): void
+    {
+        // 20/12 à 23 h 30 à Paris (22 h 30 UTC) : dans la journée du 20 pour Paris.
+        ActivityLog::factory()->create(['ip_address' => '198.51.100.1', 'created_at' => Carbon::parse('2026-12-20 22:30:00', 'UTC')]);
+        // 21/12 à 00 h 30 à Paris (23 h 30 UTC le 20) : le lendemain pour Paris.
+        ActivityLog::factory()->create(['ip_address' => '198.51.100.2', 'created_at' => Carbon::parse('2026-12-20 23:30:00', 'UTC')]);
+
+        Livewire::actingAs($this->admin)
+            ->test(ActivityLogIndex::class)
+            ->set('from', '2026-12-20')
+            ->set('to', '2026-12-20')
+            ->assertSee('198.51.100.1')
+            ->assertDontSee('198.51.100.2')
+            ->set('from', '2026-12-21')
+            ->set('to', '')
+            ->assertSee('198.51.100.2')
+            ->assertDontSee('198.51.100.1');
+    }
+
+    public function test_invalid_dates_and_actions_are_ignored(): void
+    {
+        ActivityLog::factory()->create(['ip_address' => '198.51.100.1']);
+
+        Livewire::actingAs($this->admin)
+            ->test(ActivityLogIndex::class)
+            ->set('from', '2026-13-45')
+            ->set('to', 'hier')
+            ->set('action', 'drop.table')
+            ->assertOk()
+            ->assertSee('198.51.100.1');
+    }
+
+    public function test_the_newest_actions_come_first_and_the_list_is_paginated(): void
+    {
+        ActivityLog::factory()->count(ActivityLogIndex::PER_PAGE)->create(['ip_address' => '198.51.100.1', 'created_at' => now()->subDay()]);
+        ActivityLog::factory()->create(['ip_address' => '203.0.113.9', 'created_at' => now()]);
+
+        Livewire::actingAs($this->admin)
+            ->test(ActivityLogIndex::class)
+            ->assertSeeInOrder(['203.0.113.9', '198.51.100.1'])
+            ->assertViewHas('logs', fn ($logs): bool => $logs->count() === ActivityLogIndex::PER_PAGE && $logs->total() === ActivityLogIndex::PER_PAGE + 1);
+    }
+
+    public function test_filters_are_read_from_the_url(): void
+    {
+        $alice = User::factory()->create(['email' => 'alice@example.com']);
+        ActivityLog::factory()->for($alice)->create(['ip_address' => '198.51.100.1']);
+        ActivityLog::factory()->create(['ip_address' => '198.51.100.2']);
+
+        $this->actingAs($this->admin)
+            ->get(route('admin.activity.index', ['utilisateur' => 'alice@example.com']))
+            ->assertOk()
+            ->assertSee('198.51.100.1')
+            ->assertDontSee('198.51.100.2');
+    }
+}

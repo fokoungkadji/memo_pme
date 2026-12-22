@@ -37,4 +37,13 @@ enum ActivityAction: string
     case AdminDocumentDeleted = 'admin.document_deleted';
     // Rôle admin donné par la commande `memo:make-admin` (console : pas d'auteur ni d'IP).
     case AdminUserPromoted = 'admin.user_promoted';
+
+    /**
+     * Libellé français (journal de l'espace d'administration). La clé est le nom du cas :
+     * la valeur contient des points, que le traducteur lirait comme des sous-clés.
+     */
+    public function label(): string
+    {
+        return __('admin.actions.'.$this->name);
+    }
 }

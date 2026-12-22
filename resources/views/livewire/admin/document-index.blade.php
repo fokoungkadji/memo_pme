@@ -1,0 +1,106 @@
+<div>
+    @if (session('status'))
+        <x-alert type="success" class="mb-4">{{ session('status') }}</x-alert>
+    @endif
+
+    <x-page-header title="Tous les documents" description="Les documents de tous les comptes. L’ouverture du détail d’un document est inscrite au journal." />
+
+    <x-admin-nav current="documents" class="mt-6" />
+
+    <div class="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <x-field for="document_search" label="Rechercher (titre, propriétaire)" class="sm:col-span-2">
+            <x-input type="search" wire:model.live.debounce.300ms="search" maxlength="255" placeholder="Ex. : contrat ou martin" />
+        </x-field>
+        <x-field for="document_type" label="Format">
+            <x-input as="select" wire:model.live="type">
+                <option value="">Tous</option>
+                @foreach (\App\Enums\DocumentType::cases() as $documentType)
+                    <option value="{{ $documentType->value }}">{{ __('documents.types.'.$documentType->value) }}</option>
+                @endforeach
+            </x-input>
+        </x-field>
+        <x-field for="document_status" label="Extraction du texte">
+            <x-input as="select" wire:model.live="status">
+                <option value="">Tous</option>
+                @foreach (\App\Enums\ExtractionStatus::cases() as $extractionStatus)
+                    <option value="{{ $extractionStatus->value }}">{{ $extractionStatus->label() }}</option>
+                @endforeach
+            </x-input>
+        </x-field>
+    </div>
+
+    @if ($ownerId !== null)
+        <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-muted">
+            <span>Documents du compte n° {{ $ownerId }} seulement.</span>
+            <button type="button" wire:click="clearOwner" class="link rounded-md">Voir tous les comptes</button>
+        </div>
+    @endif
+
+    <p class="mt-4 text-sm text-muted" aria-live="polite">
+        {{ $documents->total() }} {{ $documents->total() > 1 ? 'documents' : 'document' }}
+    </p>
+
+    @if ($documents->isEmpty())
+        <x-empty-state :title="$isFiltering ? 'Aucun document ne correspond à ces critères.' : 'Aucun document déposé.'" icon="magnifying-glass" class="mt-3">
+            @if ($isFiltering)
+                Modifiez la recherche ou les filtres.
+            @endif
+        </x-empty-state>
+    @else
+        <div wire:loading.class="opacity-60" wire:target="search,type,status,owner,clearOwner,gotoPage,nextPage,previousPage">
+            {{-- Ordinateur : tableau. --}}
+            <div class="mt-3 hidden overflow-x-auto rounded-card border border-line bg-surface md:block">
+                <table class="w-full text-left text-sm">
+                    <thead class="border-b border-line bg-surface-muted text-xs font-medium text-muted">
+                        <tr>
+                            <th scope="col" class="px-4 py-3">Titre</th>
+                            <th scope="col" class="px-4 py-3">Propriétaire</th>
+                            <th scope="col" class="px-4 py-3">Format</th>
+                            <th scope="col" class="px-4 py-3">Extraction</th>
+                            <th scope="col" class="px-4 py-3">Ajouté le</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-line">
+                        @foreach ($documents as $document)
+                            <tr wire:key="document-row-{{ $document->id }}" class="hover:bg-surface-muted">
+                                <td class="px-4 py-3 font-medium">
+                                    <a href="{{ route('admin.documents.show', $document) }}" class="link break-words">{{ $document->title }}</a>
+                                </td>
+                                <td class="px-4 py-3">
+                                    <span class="block break-words text-ink">{{ $document->user?->name }}</span>
+                                    <span class="block break-all text-xs text-muted">{{ $document->user?->email }}</span>
+                                </td>
+                                <td class="px-4 py-3"><x-badge :dot="false">{{ __('documents.types.'.$document->type->value) }}</x-badge></td>
+                                <td class="px-4 py-3"><x-extraction-status :status="$document->extraction_status" /></td>
+                                <td class="whitespace-nowrap px-4 py-3 tabular-nums text-muted">
+                                    <time datetime="{{ $document->created_at?->toIso8601String() }}">{{ $document->created_at?->timezone(config('app.display_timezone'))->format('d/m/Y à H:i') }}</time>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+
+            {{-- Mobile : cartes. --}}
+            <ul class="mt-3 space-y-3 md:hidden">
+                @foreach ($documents as $document)
+                    <li wire:key="document-card-{{ $document->id }}">
+                        <a href="{{ route('admin.documents.show', $document) }}" class="group block rounded-card border border-line bg-surface p-4 transition-colors hover:border-accent">
+                            <div class="flex items-start justify-between gap-3">
+                                <p class="min-w-0 break-words font-medium text-ink group-hover:text-accent">{{ $document->title }}</p>
+                                <x-badge :dot="false">{{ __('documents.types.'.$document->type->value) }}</x-badge>
+                            </div>
+                            <p class="mt-1 break-words text-sm text-ink-soft">{{ $document->user?->name }}</p>
+                            <x-extraction-status :status="$document->extraction_status" class="mt-2" />
+                            <p class="mt-2 text-xs tabular-nums text-muted">
+                                Ajouté le <time datetime="{{ $document->created_at?->toIso8601String() }}">{{ $document->created_at?->timezone(config('app.display_timezone'))->format('d/m/Y à H:i') }}</time>
+                            </p>
+                        </a>
+                    </li>
+                @endforeach
+            </ul>
+        </div>
+
+        {{ $documents->links() }}
+    @endif
+</div>
