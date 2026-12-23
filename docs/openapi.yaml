@@ -1,0 +1,339 @@
+openapi: 3.1.0
+info:
+  title: API REST de Mémo_PME
+  version: 1.0.0
+  description: |
+    API REST de Mémo_PME : lister, déposer et supprimer ses documents, consulter son
+    historique de requêtes IA et son solde. Authentification par jeton personnel
+    (Bearer), créé sur la page Profil, section « Accès API ». Le cookie de session du
+    site n'est jamais accepté. Guide complet avec exemples curl : docs/api.md.
+servers:
+  - url: https://bezout.fokoung-kadji.13h37.io/api/v1
+    description: Production
+  - url: http://localhost:8000/api/v1
+    description: Développement local
+security:
+  - bearerAuth: []
+tags:
+  - name: Compte
+  - name: Documents
+  - name: IA
+
+paths:
+  /me:
+    get:
+      tags: [Compte]
+      summary: Mon compte et mon solde de requêtes
+      description: Aucun droit particulier n'est exigé, seulement un jeton valide.
+      operationId: getMe
+      responses:
+        '200':
+          description: Le compte du propriétaire du jeton.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Account' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/AccountForbidden' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /documents:
+    get:
+      tags: [Documents]
+      summary: Mes documents (paginés, plus récents d'abord)
+      description: 'Droit exigé : `documents:read`.'
+      operationId: listDocuments
+      parameters:
+        - name: search
+          in: query
+          description: Texte cherché dans le titre (`%` et `_` cherchés tels quels).
+          schema: { type: string, maxLength: 255 }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: Une page de documents.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, links, meta]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Document' }
+                  links: { $ref: '#/components/schemas/PaginationLinks' }
+                  meta: { $ref: '#/components/schemas/PaginationMeta' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+    post:
+      tags: [Documents]
+      summary: Déposer un document (TXT, PDF ou DOCX)
+      description: |
+        Droit exigé : `documents:write`. Envoi en `multipart/form-data`. Le type est
+        reconnu à partir du contenu du fichier et doit correspondre à l'extension.
+        L'extraction du texte démarre aussitôt (statut `pending`, puis `processing`,
+        puis `completed` ou `failed`). Limite : 20 dépôts par heure (site et API confondus).
+      operationId: createDocument
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file, title]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Fichier TXT, PDF ou DOCX de 10 Mo au plus.
+                title: { type: string, maxLength: 255 }
+                description: { type: string, maxLength: 2000 }
+      responses:
+        '201':
+          description: Document créé.
+          headers:
+            Location:
+              description: Adresse du document créé.
+              schema: { type: string, format: uri }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Document' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /documents/{document}:
+    parameters:
+      - name: document
+        in: path
+        required: true
+        description: Identifiant du document (1 à 18 chiffres).
+        schema: { type: integer, minimum: 1 }
+    get:
+      tags: [Documents]
+      summary: Détail d'un de mes documents
+      description: "Droit exigé : `documents:read`. Le document d'un autre compte répond 404."
+      operationId: getDocument
+      responses:
+        '200':
+          description: Le document.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Document' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+    delete:
+      tags: [Documents]
+      summary: Supprimer un de mes documents et son fichier
+      description: "Droit exigé : `documents:write`. Le document d'un autre compte répond 404."
+      operationId: deleteDocument
+      responses:
+        '204':
+          description: Document supprimé (réponse vide).
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /ai/history:
+    get:
+      tags: [IA]
+      summary: Mon historique de requêtes IA (paginé, plus récentes d'abord)
+      description: "Droit exigé : `ai:read`. Liste vide tant que l'assistant n'a reçu aucune question."
+      operationId: listAiHistory
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+      responses:
+        '200':
+          description: Une page de l'historique.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, links, meta]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/AiRequest' }
+                  links: { $ref: '#/components/schemas/PaginationLinks' }
+                  meta: { $ref: '#/components/schemas/PaginationMeta' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: "Jeton personnel au format `<id>|memo_<secret>`, créé sur la page Profil."
+
+  parameters:
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    PerPage:
+      name: per_page
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 15 }
+
+  schemas:
+    Account:
+      type: object
+      required: [id, name, email, email_verified_at, created_at, credits]
+      properties:
+        id: { type: integer, example: 42 }
+        name: { type: string, example: Alice Martin }
+        email: { type: string, format: email, example: alice@example.test }
+        email_verified_at: { type: [string, 'null'], format: date-time }
+        created_at: { type: string, format: date-time }
+        credits:
+          type: object
+          required: [free_requests, subscription_requests, purchased, total, subscription_ends_at]
+          properties:
+            free_requests: { type: integer, example: 3 }
+            subscription_requests: { type: integer, example: 0 }
+            purchased: { type: integer, example: 40 }
+            total: { type: integer, example: 43 }
+            subscription_ends_at: { type: [string, 'null'], format: date-time }
+
+    Document:
+      type: object
+      required: [id, title, description, type, original_name, size_bytes, extraction, created_at, updated_at]
+      properties:
+        id: { type: integer, example: 12 }
+        title: { type: string, example: Contrat de maintenance }
+        description: { type: [string, 'null'] }
+        type: { type: string, enum: [txt, pdf, docx] }
+        original_name: { type: string, example: contrat.pdf }
+        size_bytes: { type: [integer, 'null'], example: 48213 }
+        extraction:
+          type: object
+          required: [status, failure, word_count, extracted_at]
+          properties:
+            status: { type: string, enum: [pending, processing, completed, failed] }
+            failure:
+              type: [string, 'null']
+              enum: [scanned_pdf, protected_pdf, corrupted, unsafe_archive, no_text, too_much_text, timeout, resource_limit, unknown, null]
+            word_count: { type: [integer, 'null'] }
+            extracted_at: { type: [string, 'null'], format: date-time }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    AiRequest:
+      type: object
+      required: [id, model, input_tokens, output_tokens, estimated_cost, currency, created_at]
+      properties:
+        id: { type: integer }
+        model: { type: string, example: llama3.2 }
+        input_tokens: { type: integer }
+        output_tokens: { type: integer }
+        estimated_cost: { type: string, description: Décimal à 6 chiffres après la virgule., example: '0.012345' }
+        currency: { type: string, example: EUR }
+        created_at: { type: string, format: date-time }
+
+    PaginationLinks:
+      type: object
+      properties:
+        first: { type: string, format: uri }
+        last: { type: string, format: uri }
+        prev: { type: [string, 'null'], format: uri }
+        next: { type: [string, 'null'], format: uri }
+
+    PaginationMeta:
+      type: object
+      properties:
+        current_page: { type: integer }
+        from: { type: [integer, 'null'] }
+        last_page: { type: integer }
+        path: { type: string, format: uri }
+        per_page: { type: integer }
+        to: { type: [integer, 'null'] }
+        total: { type: integer }
+
+    Error:
+      type: object
+      required: [message, code]
+      properties:
+        message: { type: string, description: Message en français, sans détail technique. }
+        code:
+          type: string
+          enum: [unauthenticated, account_inactive, email_not_verified, missing_ability, forbidden, not_found, method_not_allowed, payload_too_large, validation_failed, too_many_requests, upload_limit, server_error, service_unavailable, http_error]
+        errors:
+          type: object
+          description: 'Seulement pour 422 : messages par champ.'
+          additionalProperties:
+            type: array
+            items: { type: string }
+
+  responses:
+    Unauthenticated:
+      description: Jeton absent, invalide, expiré ou révoqué.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { message: 'Jeton d’accès absent, invalide, expiré ou révoqué.', code: unauthenticated }
+    AccountForbidden:
+      description: Compte désactivé ou email non validé.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { message: 'Validez votre adresse email avant d’utiliser l’API.', code: email_not_verified }
+    Forbidden:
+      description: Droit du jeton manquant (ou compte désactivé, email non validé).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { message: 'Ce jeton n’a pas le droit nécessaire : documents:write.', code: missing_ability }
+    NotFound:
+      description: Document inexistant ou appartenant à un autre compte.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { message: 'Ressource introuvable.', code: not_found }
+    PayloadTooLarge:
+      description: Requête plus grosse que la limite du serveur.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    ValidationFailed:
+      description: Données invalides ; messages en français par champ.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example:
+            message: 'Les données envoyées ne sont pas valides.'
+            code: validation_failed
+            errors:
+              title: ['Le champ titre est obligatoire.']
+    TooManyRequests:
+      description: Limite de débit atteinte (60 requêtes par minute et par jeton, 120 par IP).
+      headers:
+        Retry-After:
+          description: Secondes à attendre.
+          schema: { type: integer }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { message: 'Trop de requêtes. Réessayez dans 42 secondes.', code: too_many_requests }

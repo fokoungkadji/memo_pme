@@ -115,6 +115,7 @@ erDiagram
         string action
         enum subject_type "user, document, invoice, nullable"
         bigint subject_id "nullable, sans clé étrangère"
+        enum channel "web, api, nullable"
         string ip_address
     }
 ```
@@ -137,6 +138,10 @@ ils sont nécessaires à la comptabilité et à la traçabilité.
 `activity_logs.subject_type` et `subject_id` désignent la cible d'une action d'administration
 (compte désactivé ou supprimé, document consulté ou supprimé). `subject_id` n'a volontairement
 pas de clé étrangère : la ligne garde le numéro de la cible après sa suppression.
+`activity_logs.channel` dit d'où vient l'action : `web` (le site), `api` (l'API REST, tâche 17),
+vide pour une commande ou une tâche planifiée (et pour les lignes antérieures à la colonne).
+`personal_access_tokens` (jetons de l'API, Sanctum) est polymorphe, donc sans clé étrangère :
+les jetons d'un compte sont supprimés par le code à la suppression du compte (`User::booted()`).
 `documents.size_bytes` (taille du fichier stocké) alimente l'espace disque du tableau de bord.
 
 ## Recherche vectorielle

@@ -5,8 +5,10 @@ namespace App\Models;
 use App\Enums\DocumentType;
 use App\Enums\ExtractionFailure;
 use App\Enums\ExtractionStatus;
+use App\Support\LikePattern;
 use Database\Factories\DocumentFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -70,5 +72,17 @@ class Document extends Model
     public function chunks(): HasMany
     {
         return $this->hasMany(DocumentChunk::class);
+    }
+
+    /**
+     * Titre contenant le texte cherché ; `%` et `_` sont cherchés tels quels, pas
+     * comme jokers SQL (requête préparée, valeur liée).
+     *
+     * @param  Builder<Document>  $query
+     * @return Builder<Document>
+     */
+    public function scopeWhereTitleContains(Builder $query, string $search): Builder
+    {
+        return $query->where('title', 'like', LikePattern::contains($search));
     }
 }

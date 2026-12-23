@@ -23,6 +23,8 @@ return [
         'EmailChanged' => 'Email modifié',
         'PasswordChanged' => 'Mot de passe modifié',
         'AccountDeleted' => 'Compte supprimé par son titulaire',
+        'ApiTokenCreated' => 'Jeton d’API créé',
+        'ApiTokenRevoked' => 'Jeton d’API révoqué',
         'DocumentUpload' => 'Dépôt d’un document',
         'DocumentDelete' => 'Suppression d’un document',
         'AiRequest' => 'Requête IA',

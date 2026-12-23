@@ -76,7 +76,12 @@
                                 <td class="whitespace-nowrap px-4 py-3 tabular-nums text-muted">
                                     <time datetime="{{ $log->created_at?->toIso8601String() }}">{{ $log->created_at?->timezone($timezone)->format('d/m/Y à H:i:s') }}</time>
                                 </td>
-                                <td class="px-4 py-3 text-ink">{{ $log->action->label() }}</td>
+                                <td class="px-4 py-3 text-ink">
+                                    {{ $log->action->label() }}
+                                    @if ($log->channel === \App\Enums\ActivityChannel::Api)
+                                        <x-badge tone="accent" :dot="false" class="ml-1" data-channel="api">API</x-badge>
+                                    @endif
+                                </td>
                                 <td class="break-all px-4 py-3">@include('livewire.admin.partials.log-user', ['log' => $log])</td>
                                 <td class="px-4 py-3">@include('livewire.admin.partials.log-subject', ['log' => $log, 'subjects' => $subjects])</td>
                                 <td class="whitespace-nowrap px-4 py-3 tabular-nums text-ink-soft">{{ $log->ip_address ?? '—' }}</td>
@@ -90,7 +95,12 @@
             <ul class="mt-3 space-y-3 md:hidden">
                 @foreach ($logs as $log)
                     <li wire:key="log-card-{{ $log->id }}" class="rounded-card border border-line bg-surface p-4 text-sm">
-                        <p class="font-medium text-ink">{{ $log->action->label() }}</p>
+                        <p class="font-medium text-ink">
+                            {{ $log->action->label() }}
+                            @if ($log->channel === \App\Enums\ActivityChannel::Api)
+                                <x-badge tone="accent" :dot="false" class="ml-1" data-channel="api">API</x-badge>
+                            @endif
+                        </p>
                         <p class="mt-1 text-xs tabular-nums text-muted">
                             <time datetime="{{ $log->created_at?->toIso8601String() }}">{{ $log->created_at?->timezone($timezone)->format('d/m/Y à H:i:s') }}</time>
                             · {{ $log->ip_address ?? 'IP inconnue' }}

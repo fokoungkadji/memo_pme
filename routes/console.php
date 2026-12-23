@@ -16,3 +16,6 @@ Schedule::command('billing:generate-missing-invoices')->everyTenMinutes()->witho
 
 // Renouvellement simulé des abonnements (quota mensuel remis à zéro) ; idempotent.
 Schedule::command('billing:renew-subscriptions')->hourly()->withoutOverlapping();
+
+// Jetons d'API expirés depuis plus de 7 jours : retirés de la base (et de la page Profil).
+Schedule::command('sanctum:prune-expired', ['--hours' => 168])->daily();

@@ -90,7 +90,7 @@ class DocumentIndex extends Component
 
         return $user->documents()
             ->select(['id', 'user_id', 'title', 'original_name', 'type', 'extraction_status', 'created_at'])
-            ->when($search !== '', fn ($query) => $query->where('title', 'like', '%'.$this->escapeLike($search).'%'))
+            ->when($search !== '', fn ($query) => $query->whereTitleContains($search))
             ->orderBy('created_at', $direction)
             ->orderBy('id', $direction);
     }
@@ -98,13 +98,5 @@ class DocumentIndex extends Component
     private function normalizedSearch(): string
     {
         return mb_substr(trim($this->search), 0, self::SEARCH_MAX_LENGTH);
-    }
-
-    /**
-     * `%` et `_` cherchés tels quels, pas comme jokers SQL.
-     */
-    private function escapeLike(string $value): string
-    {
-        return str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $value);
     }
 }

@@ -196,6 +196,37 @@ const headerName = () => ({
 });
 
 /**
+ * Copie du jeton d'API tout juste créé (page Profil). Le jeton est lu dans le champ
+ * (x-ref="token"), jamais écrit dans un attribut JavaScript. Si le presse-papiers est
+ * refusé (page non sécurisée, permission), le texte est sélectionné pour une copie manuelle.
+ */
+const COPY_FEEDBACK_MS = 2000;
+
+const copyToken = () => ({
+    label: 'Copier',
+    status: '',
+
+    selectToken() {
+        this.$refs.token.select();
+    },
+
+    async copy() {
+        try {
+            await navigator.clipboard.writeText(this.$refs.token.value);
+            this.label = 'Copié';
+            this.status = 'Jeton copié dans le presse-papiers.';
+        } catch {
+            this.selectToken();
+            this.status = 'Copie automatique impossible : le jeton est sélectionné, copiez-le avec Ctrl+C.';
+        }
+
+        setTimeout(() => {
+            this.label = 'Copier';
+        }, COPY_FEEDBACK_MS);
+    },
+});
+
+/**
  * Barre de progression de l'envoi d'un document (événements d'upload de Livewire).
  */
 const uploadProgress = () => ({
@@ -457,4 +488,5 @@ document.addEventListener('alpine:init', () => {
     Alpine.data('headerName', headerName);
     Alpine.data('uploadProgress', uploadProgress);
     Alpine.data('confirmDialog', confirmDialog);
+    Alpine.data('copyToken', copyToken);
 });

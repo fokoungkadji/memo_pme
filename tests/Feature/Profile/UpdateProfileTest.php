@@ -595,7 +595,7 @@ class UpdateProfileTest extends TestCase
             ->call('save');
 
         $this->assertSame([ActivityAction::ProfileUpdated], $user->activityLogs()->pluck('action')->all());
-        $this->assertSame(['id', 'user_id', 'action', 'subject_type', 'subject_id', 'ip_address', 'created_at'], array_keys($user->activityLogs()->firstOrFail()->getAttributes()));
+        $this->assertSame(['id', 'user_id', 'action', 'subject_type', 'subject_id', 'channel', 'ip_address', 'created_at'], array_keys($user->activityLogs()->firstOrFail()->getAttributes()));
     }
 
     public function test_changing_the_email_is_logged_as_a_fact_only(): void

@@ -4,6 +4,7 @@ namespace App\Livewire\Auth;
 
 use App\Livewire\Concerns\LimitsAttempts;
 use App\Models\User;
+use App\Services\ApiTokenService;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Contracts\Auth\CanResetPassword;
 use Illuminate\Contracts\View\View;
@@ -80,6 +81,8 @@ class ResetPassword extends Component
                     'password' => $password,
                     'remember_token' => Str::random(60),
                 ])->save();
+
+                app(ApiTokenService::class)->revokeAll($user);
 
                 event(new PasswordReset($user));
             },

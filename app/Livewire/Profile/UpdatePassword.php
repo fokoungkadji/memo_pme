@@ -9,6 +9,7 @@ use App\Livewire\Concerns\DismissesSuccessMessage;
 use App\Livewire\Concerns\LogsOutOtherDevices;
 use App\Models\User;
 use App\Services\ActivityLogger;
+use App\Services\ApiTokenService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
@@ -30,7 +31,7 @@ class UpdatePassword extends Component
      * Change le mot de passe de l'utilisateur connecté, puis déconnecte ses
      * autres sessions (le middleware `auth.session` fait le reste).
      */
-    public function save(ActivityLogger $activityLogger): void
+    public function save(ActivityLogger $activityLogger, ApiTokenService $apiTokens): void
     {
         $this->beginAction();
 
@@ -56,6 +57,7 @@ class UpdatePassword extends Component
         /** @var User $user */
         $user = Auth::user();
         $user->update(['password' => $validated['password']]);
+        $apiTokens->revokeAll($user);
         $activityLogger->record(ActivityAction::PasswordChanged, $user);
 
         $this->logoutOtherDevicesKeepingThisOne($validated['password']);
