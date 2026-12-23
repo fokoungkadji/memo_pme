@@ -15,11 +15,13 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Carbon;
 use Laravel\Sanctum\HasApiTokens;
 
 /**
  * @property UserRole $role
  * @property Theme $theme Écrit seulement par ThemePreference::save() (hors #[Fillable]).
+ * @property Carbon|null $email_verified_at
  */
 #[Fillable(['name', 'email', 'password'])]
 #[Hidden(['password', 'remember_token'])]
@@ -65,6 +67,15 @@ class User extends Authenticatable implements MustVerifyEmail
             if ($wasActiveAdmin && ! $user->isActiveAdmin()) {
                 $user->ensureAnotherActiveAdminExists();
             }
+        });
+
+        // Un nouveau mot de passe révoque les jetons de l'API, mais pas ici :
+        // voir ApiTokenService::revokeAll() (appelé par UpdatePassword et ResetPassword).
+
+        // La table des jetons est polymorphe (aucune clé étrangère) : rien ne les supprime
+        // avec le compte, sinon ici.
+        static::deleted(function (User $user): void {
+            $user->tokens()->delete();
         });
     }
 

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\ActivityAction;
+use App\Enums\ActivityChannel;
 use App\Enums\ActivitySubject;
 use Database\Factories\ActivityLogFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -12,11 +13,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
 /**
- * La cible (`subject_type`, `subject_id`) est écrite par ActivityLogger seulement.
+ * La cible (`subject_type`, `subject_id`) et l'origine (`channel`) sont écrites par ActivityLogger seulement.
  *
  * @property ActivityAction $action
  * @property ActivitySubject|null $subject_type
  * @property int|null $subject_id
+ * @property ActivityChannel|null $channel
  * @property Carbon|null $created_at
  */
 #[Fillable(['action', 'ip_address'])]
@@ -39,6 +41,7 @@ class ActivityLog extends Model
             'action' => ActivityAction::class,
             'subject_type' => ActivitySubject::class,
             'subject_id' => 'integer',
+            'channel' => ActivityChannel::class,
         ];
     }
 

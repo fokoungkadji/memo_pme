@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use InvalidArgumentException;
+use Laravel\Sanctum\PersonalAccessToken;
 use Livewire\Livewire;
 
 class AppServiceProvider extends ServiceProvider
@@ -75,6 +76,7 @@ class AppServiceProvider extends ServiceProvider
 
         $this->limitLivewireRequests();
         $this->limitTemporaryUploads();
+        $this->limitApiRequests();
 
         Livewire::addPersistentMiddleware([
             Authenticate::class,
@@ -96,6 +98,21 @@ class AppServiceProvider extends ServiceProvider
 
         Livewire::setUpdateRoute(fn (array $handle, string $path) => Route::post($path, $handle)
             ->middleware(['web', 'throttle:livewire']));
+    }
+
+    /**
+     * API REST (routes/api.php) : limite par jeton, une fois authentifié ; deux jetons
+     * d'un même compte ont chacun la leur (config/api.php). La limite par IP, avant
+     * l'authentification, est le middleware LimitApiRequestsByIp.
+     */
+    private function limitApiRequests(): void
+    {
+        RateLimiter::for('api', function (Request $request): Limit {
+            $token = $request->user()?->currentAccessToken();
+            $key = $token instanceof PersonalAccessToken ? 'token|'.$token->getKey() : 'ip|'.$request->ip();
+
+            return Limit::perMinute((int) config('api.requests_per_minute'))->by('api|'.$key);
+        });
     }
 
     /**

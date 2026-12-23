@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\ActivityAction;
+use App\Enums\ActivityChannel;
 use App\Enums\ActivitySubject;
 use App\Models\ActivityLog;
 use App\Models\Document;
@@ -32,6 +33,22 @@ class ActivityLoggerTest extends TestCase
             'ip_address' => '203.0.113.7',
         ]);
         $this->assertNotNull($log->created_at);
+    }
+
+    public function test_an_action_outside_an_http_request_has_no_channel(): void
+    {
+        $log = app(ActivityLogger::class)->record(ActivityAction::AdminUserPromoted);
+
+        $this->assertNull($log?->channel);
+    }
+
+    public function test_an_action_made_on_the_site_is_recorded_with_the_web_channel(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->post(route('logout'));
+
+        $this->assertSame(ActivityChannel::Web, ActivityLog::query()->where('action', ActivityAction::Logout->value)->sole()->channel);
     }
 
     public function test_it_records_an_action_without_user(): void

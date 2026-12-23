@@ -176,5 +176,14 @@ return [
         'file' => 'fichier',
         'title' => 'titre',
         'description' => 'description',
+        // Jetons de l'API (page Profil).
+        'tokenName' => 'nom du jeton',
+        'abilities' => 'droits',
+        'abilities.*' => 'droit',
+        'lifetime' => 'durée de validité',
+        // Paramètres des listes de l'API REST.
+        'page' => 'page',
+        'per_page' => 'nombre par page',
+        'search' => 'recherche',
     ],
 ];

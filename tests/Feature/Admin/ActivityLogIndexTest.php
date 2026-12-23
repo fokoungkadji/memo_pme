@@ -50,6 +50,26 @@ class ActivityLogIndexTest extends TestCase
             ->assertSee('20/12/2026 à 23:30:00');
     }
 
+    public function test_an_action_made_through_the_api_is_marked_api(): void
+    {
+        $alice = User::factory()->create();
+        ActivityLog::factory()->for($alice)->create(['action' => ActivityAction::DocumentUpload, 'channel' => 'api']);
+
+        Livewire::actingAs($this->admin)
+            ->test(ActivityLogIndex::class)
+            ->assertSeeHtml('data-channel="api"');
+    }
+
+    public function test_an_action_made_on_the_site_is_not_marked_api(): void
+    {
+        $alice = User::factory()->create();
+        ActivityLog::factory()->for($alice)->create(['action' => ActivityAction::DocumentUpload, 'channel' => 'web']);
+
+        Livewire::actingAs($this->admin)
+            ->test(ActivityLogIndex::class)
+            ->assertDontSeeHtml('data-channel="api"');
+    }
+
     public function test_it_shows_the_target_of_an_admin_action(): void
     {
         $account = User::factory()->create(['name' => 'Alice Martin']);

@@ -35,9 +35,12 @@ return [
     | are able to authenticate the request, Sanctum will use the bearer
     | token that's present on an incoming request for authentication.
     |
+    | Mémo_PME : aucun garde. L'API n'accepte QUE les jetons personnels (Bearer) :
+    | le cookie de session du site n'ouvre jamais l'accès à /api (tâche 17).
+    |
     */
 
-    'guard' => ['web'],
+    'guard' => [],
 
     /*
     |--------------------------------------------------------------------------
@@ -63,9 +66,12 @@ return [
     |
     | See: https://docs.github.com/en/code-security/secret-scanning/about-secret-scanning
     |
+    | Mémo_PME : préfixe fixe (ce n'est pas un secret), qui rend un jeton reconnaissable
+    | s'il est collé par erreur dans un dépôt ou un ticket.
+    |
     */
 
-    'token_prefix' => env('SANCTUM_TOKEN_PREFIX', ''),
+    'token_prefix' => 'memo_',
 
     /*
     |--------------------------------------------------------------------------

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\ActivityAction;
+use App\Enums\ActivityChannel;
 use App\Enums\ActivitySubject;
 use App\Models\ActivityLog;
 use App\Models\Document;
@@ -45,6 +46,7 @@ class ActivityLogger
                 default => null,
             };
             $log->subject_id = $subject?->getKey();
+            $log->channel = $this->channel();
             $log->save();
 
             return $log;
@@ -53,5 +55,18 @@ class ActivityLogger
 
             return null;
         }
+    }
+
+    /**
+     * Origine de l'action : l'API REST (`/api/…`), le site, ou rien hors d'une requête
+     * HTTP routée (commande, tâche planifiée, job du worker).
+     */
+    private function channel(): ?ActivityChannel
+    {
+        if (request()->route() === null) {
+            return null;
+        }
+
+        return request()->is('api/*') ? ActivityChannel::Api : ActivityChannel::Web;
     }
 }

@@ -22,6 +22,9 @@ enum ActivityAction: string
     case EmailChanged = 'email.changed';
     case PasswordChanged = 'password.changed';
     case AccountDeleted = 'account.deleted';
+    // Jetons personnels de l'API REST (page Profil, tâche 17). Jamais le jeton lui-même.
+    case ApiTokenCreated = 'api_token.created';
+    case ApiTokenRevoked = 'api_token.revoked';
     case DocumentUpload = 'document.upload';
     case DocumentDelete = 'document.delete';
     case AiRequest = 'ai.request';

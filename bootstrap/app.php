@@ -1,17 +1,22 @@
 <?php
 
+use App\Exceptions\ApiExceptionRenderer;
 use App\Http\Controllers\HealthController;
 use App\Http\Middleware\EnsureAccountIsActive;
+use App\Http\Middleware\EnsureApiAccountIsUsable;
+use App\Http\Middleware\LimitApiRequestsByIp;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetNoReferrerPolicy;
 use App\Livewire\Auth\VerifyEmail;
 use App\Support\ThemePreference;
+use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Session\Middleware\AuthenticateSession;
 use Illuminate\Support\Facades\Route;
+use Laravel\Sanctum\Http\Middleware\CheckAbilities;
 use Livewire\Exceptions\MethodNotFoundException;
 use Livewire\Exceptions\PublicPropertyNotFoundException;
 use Livewire\Features\SupportComputed\CannotCallComputedDirectlyException;
@@ -24,6 +29,8 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
+        api: __DIR__.'/../routes/api.php',
+        apiPrefix: 'api/v1',
         commands: __DIR__.'/../routes/console.php',
         // Route de supervision déclarée ici plutôt qu'avec `health:` pour lui donner une limite de débit.
         then: function (): void {
@@ -44,9 +51,15 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'active' => EnsureAccountIsActive::class,
+            'api.account' => EnsureApiAccountIsUsable::class,
+            'api.ip' => LimitApiRequestsByIp::class,
+            'abilities' => CheckAbilities::class,
             'auth.session' => AuthenticateSession::class,
             'no-referrer' => SetNoReferrerPolicy::class,
         ]);
+
+        // Limite par IP de l'API : avant l'authentification, sinon un jeton faux n'est jamais compté.
+        $middleware->prependToPriorityList(before: AuthenticatesRequests::class, prepend: LimitApiRequestsByIp::class);
 
         $middleware->redirectGuestsTo(fn () => route('login'));
         $middleware->redirectUsersTo(fn () => route('dashboard'));
@@ -55,6 +68,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
+        // API REST : toutes les erreurs au format de l'API, sans trace ni message technique.
+        $exceptions->render(new ApiExceptionRenderer);
 
         // Lien de validation refusé (signature absente ou expirée, autre compte, ancienne adresse) :
         // retour à la page de vérification, qui l'explique et propose un nouvel email. Rien n'est validé.

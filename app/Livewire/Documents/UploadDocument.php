@@ -2,13 +2,12 @@
 
 namespace App\Livewire\Documents;
 
-use App\Enums\DocumentType;
 use App\Livewire\Concerns\LimitsAttempts;
 use App\Models\Document;
 use App\Models\User;
 use App\Services\DocumentService;
 use App\Support\DocumentTypeDetector;
-use Closure;
+use App\Support\DocumentUploadRules;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
@@ -31,8 +30,6 @@ class UploadDocument extends Component
     use WithFileUploads {
         _uploadErrored as private rejectTemporaryUpload;
     }
-
-    private const UPLOAD_LIMIT_DECAY_SECONDS = 3600;
 
     /** @var TemporaryUploadedFile|null */
     public $file = null;
@@ -125,11 +122,7 @@ class UploadDocument extends Component
         $this->saved = false;
 
         $user = $this->currentUser();
-        $limits = [[
-            'key' => 'document-upload|'.$user->id,
-            'max' => (int) config('documents.uploads_per_hour'),
-            'decay' => self::UPLOAD_LIMIT_DECAY_SECONDS,
-        ]];
+        $limits = [DocumentUploadRules::limit($user)];
         $this->throwIfTooManyAttempts($limits, 'file');
 
         $this->title = trim($this->title);
@@ -168,11 +161,7 @@ class UploadDocument extends Component
      */
     protected function rules(): array
     {
-        return [
-            'file' => ['required', 'file', 'max:'.(int) config('documents.max_size_kb'), $this->contentMatchesExtension(...)],
-            'title' => ['required', 'string', 'max:255'],
-            'description' => ['nullable', 'string', 'max:'.(int) config('documents.description_max_length')],
-        ];
+        return DocumentUploadRules::rules();
     }
 
     /**
@@ -180,42 +169,7 @@ class UploadDocument extends Component
      */
     protected function messages(): array
     {
-        return [
-            'file.max' => __('documents.too_large', ['max' => $this->maxSizeMegabytes()]),
-        ];
-    }
-
-    /**
-     * Le contenu doit être un TXT, un PDF ou un DOCX, et l'extension doit
-     * correspondre : un fichier texte renommé en `.pdf` est refusé.
-     *
-     * @param  Closure(string): void  $fail
-     */
-    private function contentMatchesExtension(string $attribute, mixed $value, Closure $fail): void
-    {
-        if (! $value instanceof TemporaryUploadedFile) {
-            return;
-        }
-
-        $allowedExtensions = array_map(fn (DocumentType $type): string => $type->value, DocumentType::cases());
-
-        if (! in_array(strtolower($value->getClientOriginalExtension()), $allowedExtensions, true)) {
-            $fail(__('documents.format_not_allowed'));
-
-            return;
-        }
-
-        $type = app(DocumentTypeDetector::class)->detect($value->getRealPath());
-
-        if ($type === null) {
-            $fail(__('documents.invalid_type'));
-
-            return;
-        }
-
-        if (strtolower($value->getClientOriginalExtension()) !== $type->value) {
-            $fail(__('documents.extension_mismatch', ['type' => strtoupper($type->value)]));
-        }
+        return DocumentUploadRules::messages();
     }
 
     /**
@@ -247,7 +201,7 @@ class UploadDocument extends Component
 
     private function maxSizeMegabytes(): float
     {
-        return round((int) config('documents.max_size_kb') / 1024, 1);
+        return DocumentUploadRules::maxSizeMegabytes();
     }
 
     private function currentUser(): User

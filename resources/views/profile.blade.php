@@ -15,6 +15,10 @@
             <x-theme-picker :theme="auth()->user()->theme" variant="cards" class="mt-4" />
         </x-card>
 
+        <x-card title="Accès API" heading-id="api-tokens-title">
+            <livewire:profile.api-tokens />
+        </x-card>
+
         <x-card title="Supprimer mon compte" heading-id="delete-title" tone="danger">
             <livewire:profile.delete-account />
         </x-card>
