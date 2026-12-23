@@ -7,6 +7,7 @@ use App\Http\Middleware\EnsureAccountIsActive;
 use App\Models\User;
 use App\Services\Payment\SimulatedGateway;
 use App\Support\EnsureSafeProductionConfig;
+use App\Support\NumberFormat;
 use App\Support\ThemePreference;
 use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Auth\Middleware\EnsureEmailIsVerified;
@@ -16,6 +17,7 @@ use Illuminate\Session\Middleware\AuthenticateSession;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\ServiceProvider;
 use InvalidArgumentException;
 use Laravel\Sanctum\PersonalAccessToken;
@@ -77,6 +79,7 @@ class AppServiceProvider extends ServiceProvider
         $this->limitLivewireRequests();
         $this->limitTemporaryUploads();
         $this->limitApiRequests();
+        $this->formatValidationLimits();
 
         Livewire::addPersistentMiddleware([
             Authenticate::class,
@@ -84,6 +87,29 @@ class AppServiceProvider extends ServiceProvider
             EnsureEmailIsVerified::class,
             AuthenticateSession::class,
         ]);
+    }
+
+    /**
+     * Limites des messages de validation écrites à la française : « 2 000 caractères ».
+     * Un remplaçant déclaré pour une règle prend la place de celui de Laravel : il remplit
+     * donc lui-même `:min`, `:max` ou `:size`. Une limite décimale (« 10.5 ») reste telle quelle.
+     */
+    private function formatValidationLimits(): void
+    {
+        $placeholdersByRule = ['min' => ['min'], 'max' => ['max'], 'size' => ['size'], 'between' => ['min', 'max']];
+
+        foreach ($placeholdersByRule as $rule => $placeholders) {
+            Validator::replacer($rule, function (string $message, string $attribute, string $rule, array $parameters) use ($placeholders): string {
+                $replacements = [];
+
+                foreach ($placeholders as $index => $placeholder) {
+                    $limit = (string) ($parameters[$index] ?? '');
+                    $replacements[':'.$placeholder] = preg_match('/^-?\d+$/', $limit) === 1 ? NumberFormat::integer((int) $limit) : $limit;
+                }
+
+                return strtr($message, $replacements);
+            });
+        }
     }
 
     /**

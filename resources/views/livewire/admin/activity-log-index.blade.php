@@ -47,7 +47,7 @@
 
     <div class="mt-4 flex flex-wrap items-center justify-between gap-2">
         <p class="text-sm text-muted" aria-live="polite">
-            {{ $logs->total() }} {{ $logs->total() > 1 ? 'actions' : 'action' }}
+            {{ \App\Support\NumberFormat::integer($logs->total()) }} {{ $logs->total() > 1 ? 'actions' : 'action' }}
         </p>
         @if ($isFiltering)
             <button type="button" wire:click="resetFilters" class="link rounded-md text-sm">Effacer les filtres</button>

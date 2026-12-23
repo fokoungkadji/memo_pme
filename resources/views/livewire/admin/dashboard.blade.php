@@ -1,6 +1,6 @@
 <div>
     @php
-        $count = fn (int $value): string => number_format($value, 0, ',', "\u{00A0}");
+        $count = \App\Support\NumberFormat::integer(...);
     @endphp
 
     <x-page-header title="Administration" description="Vue d’ensemble de la plateforme : comptes, documents, achats et sécurité." />

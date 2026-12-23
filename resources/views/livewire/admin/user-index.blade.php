@@ -44,7 +44,7 @@
     </div>
 
     <p class="mt-4 text-sm text-muted" aria-live="polite">
-        {{ $users->total() }} {{ $users->total() > 1 ? 'comptes' : 'compte' }}
+        {{ \App\Support\NumberFormat::integer($users->total()) }} {{ $users->total() > 1 ? 'comptes' : 'compte' }}
     </p>
 
     @if ($users->isEmpty())

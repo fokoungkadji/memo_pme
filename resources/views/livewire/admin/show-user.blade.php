@@ -48,21 +48,21 @@
 
                     <dt class="font-medium text-muted">Documents</dt>
                     <dd class="sm:col-span-2">
-                        <span class="tabular-nums">{{ $account->documents_count }}</span>
+                        <span class="tabular-nums">{{ \App\Support\NumberFormat::integer($account->documents_count) }}</span>
                         @if ($account->documents_count > 0)
                             · <a href="{{ route('admin.documents.index', ['proprietaire' => $account->id]) }}" class="link">voir ses documents</a>
                         @endif
                     </dd>
 
                     <dt class="font-medium text-muted">Crédits</dt>
-                    <dd class="tabular-nums sm:col-span-2">{{ $account->credits_balance }}</dd>
+                    <dd class="tabular-nums sm:col-span-2">{{ \App\Support\NumberFormat::integer($account->credits_balance) }}</dd>
 
                     <dt class="font-medium text-muted">Requêtes gratuites restantes</dt>
-                    <dd class="tabular-nums sm:col-span-2">{{ $account->free_requests_left }}</dd>
+                    <dd class="tabular-nums sm:col-span-2">{{ \App\Support\NumberFormat::integer($account->free_requests_left) }}</dd>
 
                     <dt class="font-medium text-muted">Achats</dt>
                     <dd class="sm:col-span-2">
-                        <span class="tabular-nums">{{ $account->purchases_count }}</span>
+                        <span class="tabular-nums">{{ \App\Support\NumberFormat::integer($account->purchases_count) }}</span>
                         @if ($account->purchases_count > 0)
                             · <a href="{{ route('admin.purchases.index', ['compte' => $account->id]) }}" class="link">voir ses achats</a>
                         @endif

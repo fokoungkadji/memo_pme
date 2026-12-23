@@ -14,7 +14,7 @@
             </div>
             <div class="flex justify-between gap-4 py-2">
                 <dt class="text-muted">Requêtes</dt>
-                <dd class="tabular-nums text-ink">{{ $purchase->credits }}{{ $purchase->type === \App\Enums\PurchaseType::Subscription ? ' par mois' : '' }}</dd>
+                <dd class="tabular-nums text-ink">{{ \App\Support\NumberFormat::integer($purchase->credits) }}{{ $purchase->type === \App\Enums\PurchaseType::Subscription ? ' par mois' : '' }}</dd>
             </div>
             <div class="flex justify-between gap-4 py-2">
                 <dt class="text-muted">Montant</dt>

@@ -40,7 +40,7 @@
             {{-- Écrans moyens et grands : résumé et numéros de page. --}}
             <div class="hidden sm:flex sm:items-center sm:justify-between sm:gap-4">
                 <p class="text-sm text-muted">
-                    {{ __('pagination.summary', ['first' => $paginator->firstItem(), 'last' => $paginator->lastItem(), 'total' => $paginator->total()]) }}
+                    {{ __('pagination.summary', ['first' => $paginator->firstItem(), 'last' => $paginator->lastItem(), 'total' => \App\Support\NumberFormat::integer($paginator->total())]) }}
                 </p>
 
                 <ul class="flex flex-wrap items-center gap-1">

@@ -37,7 +37,7 @@
     @endif
 
     <p class="mt-4 text-sm text-muted" aria-live="polite">
-        {{ $documents->total() }} {{ $documents->total() > 1 ? 'documents' : 'document' }}
+        {{ \App\Support\NumberFormat::integer($documents->total()) }} {{ $documents->total() > 1 ? 'documents' : 'document' }}
     </p>
 
     @if ($documents->isEmpty())

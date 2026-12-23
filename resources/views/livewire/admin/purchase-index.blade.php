@@ -37,7 +37,7 @@
     @endif
 
     <p class="mt-4 text-sm text-muted" aria-live="polite">
-        {{ $purchases->total() }} {{ $purchases->total() > 1 ? 'achats' : 'achat' }}
+        {{ \App\Support\NumberFormat::integer($purchases->total()) }} {{ $purchases->total() > 1 ? 'achats' : 'achat' }}
     </p>
 
     @if ($purchases->isEmpty())
@@ -66,7 +66,7 @@
                             <tr wire:key="purchase-row-{{ $purchase->id }}" class="hover:bg-surface-muted">
                                 <td class="px-4 py-3 font-medium">
                                     <span class="block break-words text-ink">{{ $purchase->label }}</span>
-                                    <span class="block text-xs font-normal tabular-nums text-muted">{{ $purchase->credits }} {{ $purchase->credits > 1 ? 'requêtes' : 'requête' }}</span>
+                                    <span class="block text-xs font-normal tabular-nums text-muted">{{ \App\Support\NumberFormat::integer($purchase->credits) }} {{ $purchase->credits > 1 ? 'requêtes' : 'requête' }}</span>
                                 </td>
                                 <td class="px-4 py-3">
                                     @if ($purchase->user !== null)

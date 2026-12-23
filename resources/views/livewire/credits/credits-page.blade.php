@@ -19,16 +19,16 @@
     <section class="mt-6" aria-labelledby="balance-title">
         <h2 id="balance-title" class="sr-only">Mon solde</h2>
         <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <x-stat label="Requêtes disponibles" :value="$balance->total()">au total, toutes sources confondues</x-stat>
-            <x-stat label="Requêtes offertes" :value="$balance->freeRequests">consommées en premier</x-stat>
-            <x-stat label="Abonnement" :value="$balance->subscriptionRequests">
+            <x-stat label="Requêtes disponibles" :value="\App\Support\NumberFormat::integer($balance->total())">au total, toutes sources confondues</x-stat>
+            <x-stat label="Requêtes offertes" :value="\App\Support\NumberFormat::integer($balance->freeRequests)">consommées en premier</x-stat>
+            <x-stat label="Abonnement" :value="\App\Support\NumberFormat::integer($balance->subscriptionRequests)">
                 @if ($balance->subscriptionEndsAt !== null)
                     jusqu’au {{ $balance->subscriptionEndsAt->timezone($displayTimezone)->format('d/m/Y') }}
                 @else
                     aucun abonnement en cours
                 @endif
             </x-stat>
-            <x-stat label="Crédits achetés" :value="$balance->credits">consommés en dernier</x-stat>
+            <x-stat label="Crédits achetés" :value="\App\Support\NumberFormat::integer($balance->credits)">consommés en dernier</x-stat>
         </div>
     </section>
 
@@ -57,7 +57,7 @@
 
     <x-card title="Abonnement mensuel" heading-id="subscription-title" class="mt-8">
         <p class="mt-1 text-sm text-muted">
-            {{ $subscriptionOffer->requests }} requêtes par mois pour {{ $subscriptionOffer->formattedPrice() }}.
+            {{ \App\Support\NumberFormat::integer($subscriptionOffer->requests) }} requêtes par mois pour {{ $subscriptionOffer->formattedPrice() }}.
             Le quota est remis à zéro à chaque renouvellement.
         </p>
 
@@ -77,7 +77,7 @@
                 </div>
                 <div>
                     <dt class="text-muted">Requêtes restantes</dt>
-                    <dd class="tabular-nums text-ink">{{ $subscription->requests_left }} sur {{ $subscription->requests_per_period }}</dd>
+                    <dd class="tabular-nums text-ink">{{ \App\Support\NumberFormat::integer($subscription->requests_left) }} sur {{ \App\Support\NumberFormat::integer($subscription->requests_per_period) }}</dd>
                 </div>
             </dl>
 
@@ -119,7 +119,7 @@
                             <p class="break-words font-medium text-ink">{{ $purchase->label }}</p>
                             <p class="mt-1 text-xs tabular-nums text-muted">
                                 <time datetime="{{ $purchase->created_at?->toIso8601String() }}">{{ $purchase->created_at?->timezone($displayTimezone)->format('d/m/Y à H:i') }}</time>
-                                · {{ $purchase->credits }} {{ $purchase->credits > 1 ? 'requêtes' : 'requête' }}
+                                · {{ \App\Support\NumberFormat::integer($purchase->credits) }} {{ $purchase->credits > 1 ? 'requêtes' : 'requête' }}
                             </p>
                         </div>
                         <div class="flex items-center gap-3">

@@ -109,14 +109,14 @@
                               x-text="name">{{ $user?->name }}</span>
                     </a>
                     <p class="mt-0.5 text-xs text-muted tabular-nums">
-                        {{ trans_choice(':count crédit|:count crédits', $user?->credits_balance ?? 0) }}
+                        {{ trans_choice(':count crédit|:count crédits', $user?->credits_balance ?? 0, ['count' => \App\Support\NumberFormat::integer($user?->credits_balance ?? 0)]) }}
                     </p>
                     <p class="text-xs text-muted tabular-nums">
-                        {{ trans_choice(':count question offerte|:count questions offertes', $user?->free_requests_left ?? 0) }}
+                        {{ trans_choice(':count requête offerte|:count requêtes offertes', $user?->free_requests_left ?? 0, ['count' => \App\Support\NumberFormat::integer($user?->free_requests_left ?? 0)]) }}
                     </p>
                     @if ($subscriptionRequests > 0)
                         <p class="text-xs text-muted tabular-nums">
-                            {{ trans_choice(':count requête d’abonnement|:count requêtes d’abonnement', $subscriptionRequests) }}
+                            {{ trans_choice(':count requête d’abonnement|:count requêtes d’abonnement', $subscriptionRequests, ['count' => \App\Support\NumberFormat::integer($subscriptionRequests)]) }}
                         </p>
                     @endif
                 </div>
