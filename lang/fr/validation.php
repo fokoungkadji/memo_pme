@@ -181,8 +181,8 @@ return [
         'description' => 'description',
         // Jetons de l'API (page Profil).
         'tokenName' => 'nom du jeton',
-        'abilities' => 'droits',
-        'abilities.*' => 'droit',
+        'abilities' => 'droits du jeton',
+        'abilities.*' => 'droit du jeton',
         'lifetime' => 'durée de validité',
         // Paramètres des listes de l'API REST.
         'page' => 'page',

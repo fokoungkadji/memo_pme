@@ -4,6 +4,10 @@
         avec seulement les droits que vous choisissez. Gardez-le secret comme un mot de passe.
     </p>
 
+    @if ($revokedTokenName !== null)
+        <x-alert type="success">Le jeton « {{ $revokedTokenName }} » a été révoqué.</x-alert>
+    @endif
+
     @if ($plainTextToken !== null)
         <div class="space-y-3 rounded-card border border-line p-4">
             <x-alert type="warning">Copiez ce jeton maintenant : il ne sera plus jamais affiché. Si vous le perdez, révoquez-le et créez-en un autre.</x-alert>
@@ -107,6 +111,7 @@
                             <x-slot:trigger>
                                 <x-button variant="secondary" size="sm" x-on:click="show()" aria-haspopup="dialog" aria-controls="revoke-api-token-{{ $token->id }}" class="w-full sm:w-auto">
                                     Révoquer
+                                    <span class="sr-only">le jeton « {{ $token->name }} »</span>
                                 </x-button>
                             </x-slot:trigger>
 

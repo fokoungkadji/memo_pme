@@ -54,15 +54,18 @@ class ApiTokenService
     }
 
     /**
-     * Révoque (supprime) un jeton de l'utilisateur.
+     * Révoque (supprime) un jeton de l'utilisateur et retourne son nom (message de confirmation).
      *
      * @throws ModelNotFoundException si le jeton n'est pas le sien
      */
-    public function revoke(User $user, int $tokenId): void
+    public function revoke(User $user, int $tokenId): string
     {
-        $user->tokens()->whereKey($tokenId)->firstOrFail()->delete();
+        $token = $user->tokens()->whereKey($tokenId)->firstOrFail();
+        $token->delete();
 
         $this->activityLogger->record(ActivityAction::ApiTokenRevoked, $user);
+
+        return (string) $token->name;
     }
 
     /**
@@ -70,10 +73,19 @@ class ApiTokenService
      * de passe (page Profil, mot de passe oublié). Pas depuis le modèle : Laravel réécrit
      * aussi le hash du même mot de passe (`logoutOtherDevices()` au changement d'email,
      * rehash à la connexion), ce qui ne doit pas couper les scripts de l'utilisateur.
+     *
+     * Une ligne `api_token.revoked` par jeton, comme une révocation à la main ; retourne
+     * le nombre de jetons révoqués (message affiché à l'utilisateur).
      */
-    public function revokeAll(User $user): void
+    public function revokeAll(User $user): int
     {
-        $user->tokens()->delete();
+        $revoked = $user->tokens()->delete();
+
+        for ($line = 0; $line < $revoked; $line++) {
+            $this->activityLogger->record(ActivityAction::ApiTokenRevoked, $user);
+        }
+
+        return $revoked;
     }
 
     /**
