@@ -112,7 +112,7 @@ class UpdateProfileTest extends TestCase
             ->set('current_password', self::PASSWORD)
             ->call('save')
             ->assertHasErrors(['email'])
-            ->assertSee('Cette adresse email est déjà utilisée.');
+            ->assertSee('Cette adresse est déjà utilisée par un autre compte.');
 
         $this->assertSame($originalEmail, $user->refresh()->email);
     }
