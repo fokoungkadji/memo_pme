@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Billing;
 
+use App\Enums\PurchaseType;
 use App\Models\Purchase;
 use App\Models\User;
 use App\Support\InvoiceData;
@@ -30,7 +31,7 @@ class InvoiceDataTest extends TestCase
 
         $this->assertSame('MEMO-2026-000001', $data->number);
         $this->assertSame('Mémo_PME', $data->sellerName);
-        $this->assertSame(['12 rue de l\'Exemple', '75000 Paris', 'France'], $data->sellerAddressLines);
+        $this->assertSame(['12 rue de l’Exemple', '75000 Paris', 'France'], $data->sellerAddressLines);
         $this->assertSame('Alice Martin', $data->customerName);
         $this->assertSame('alice@example.test', $data->customerEmail);
         $this->assertSame('Pack de 200 requêtes', $data->designation);
@@ -42,6 +43,48 @@ class InvoiceDataTest extends TestCase
         $this->assertSame('EUR', $data->currency);
         $this->assertSame('Paiement simulé (démonstration)', $data->paymentMethod);
         $this->assertSame('2026-12-23T10:00:00+00:00', $data->soldAt->toIso8601String());
+    }
+
+    public function test_a_credit_pack_has_no_billed_period(): void
+    {
+        $data = InvoiceData::fromPurchase($this->purchase(), 'MEMO-2026-000001', now());
+
+        $this->assertNull($data->periodStartsAt);
+        $this->assertNull($data->periodEndsAt);
+    }
+
+    public function test_a_subscription_keeps_its_billed_period(): void
+    {
+        $purchase = $this->purchase(1990);
+        $purchase->type = PurchaseType::Subscription;
+        $purchase->expires_at = Carbon::parse('2027-01-23 10:00:00', 'UTC');
+
+        $data = InvoiceData::fromPurchase($purchase, 'MEMO-2026-000001', Carbon::parse('2026-12-23 10:00:05', 'UTC'));
+
+        $this->assertSame('2026-12-23T10:00:00+00:00', $data->periodStartsAt?->toIso8601String());
+        $this->assertSame('2027-01-23T10:00:00+00:00', $data->periodEndsAt?->toIso8601String());
+        $this->assertEquals($data, InvoiceData::fromArray($data->toArray()));
+    }
+
+    public function test_the_period_starts_at_the_later_of_the_payment_and_one_period_before_its_end(): void
+    {
+        $purchase = $this->purchase(1990);
+        $purchase->type = PurchaseType::Subscription;
+        // Fin le 23/12 à 10 h, payé le 23/11 à 10 h 40 : la période commence au paiement, pas avant.
+        $purchase->paid_at = Carbon::parse('2026-11-23 10:40:00', 'UTC');
+        $purchase->expires_at = Carbon::parse('2026-12-23 10:00:00', 'UTC');
+
+        $data = InvoiceData::fromPurchase($purchase, 'MEMO-2026-000001', now());
+
+        $this->assertSame('2026-11-23T10:40:00+00:00', $data->periodStartsAt?->toIso8601String());
+    }
+
+    public function test_an_invoice_stored_before_the_period_existed_is_still_read(): void
+    {
+        $stored = InvoiceData::fromPurchase($this->purchase(), 'MEMO-2026-000001', now())->toArray();
+        unset($stored['period']);
+
+        $this->assertNull(InvoiceData::fromArray($stored)->periodStartsAt);
     }
 
     public function test_it_reads_the_vat_rate_from_the_config(): void

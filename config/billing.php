@@ -59,7 +59,7 @@ return [
     */
     'seller' => [
         'name' => 'Mémo_PME',
-        'address_lines' => ['12 rue de l\'Exemple', '75000 Paris', 'France'],
+        'address_lines' => ['12 rue de l’Exemple', '75000 Paris', 'France'],
         'siren' => '000 000 000',
         'vat_number' => 'FR00 000000000',
         'email' => 'facturation@example.test',

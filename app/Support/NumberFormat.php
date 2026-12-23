@@ -3,7 +3,7 @@
 namespace App\Support;
 
 /**
- * Nombres entiers à la française : « 1 960 », milliers séparés par une espace fine
+ * Nombres entiers à la française : « 1 960 », milliers séparés par une espace fine
  * insécable (U+202F), qui ne se coupe pas en fin de ligne. Sans l'extension intl
  * (absente du serveur), d'où `number_format()`.
  */

@@ -90,9 +90,9 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * Limites des messages de validation écrites à la française : « 2 000 caractères ».
+     * Limites des messages de validation écrites à la française : « 2 000 caractères ».
      * Un remplaçant déclaré pour une règle prend la place de celui de Laravel : il remplit
-     * donc lui-même `:min`, `:max` ou `:size`. Une limite décimale (« 10.5 ») reste telle quelle.
+     * donc lui-même `:min`, `:max` ou `:size`. Une limite décimale (« 10.5 ») reste telle quelle.
      */
     private function formatValidationLimits(): void
     {

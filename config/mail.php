@@ -110,6 +110,24 @@ return [
     |
     */
 
+    /*
+    |--------------------------------------------------------------------------
+    | Emails Markdown
+    |--------------------------------------------------------------------------
+    |
+    | Thème `memo` (resources/views/vendor/mail/html/themes/memo.css) : celui de Laravel
+    | avec un pied de page lisible (contraste AA). Le dossier contient aussi la version
+    | texte du bouton et de l'en-tête (espace insécable avant le deux-points).
+    |
+    */
+
+    'markdown' => [
+        'theme' => 'memo',
+        'paths' => [
+            resource_path('views/vendor/mail'),
+        ],
+    ],
+
     'from' => [
         'address' => env('MAIL_FROM_ADDRESS', 'hello@example.com'),
         'name' => env('MAIL_FROM_NAME', env('APP_NAME', 'Laravel')),
