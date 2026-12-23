@@ -30,6 +30,9 @@ class FrenchTypographyTest extends TestCase
     private const string LEADING = '/^[ \t]([?!:;]|%(?![\p{L}{(]))(?=$|[\s"\'’)»}\]&.,]|\x{00A0})/u';
 
     /** Paramètre lié d'une requête SQL (`= ?`, `, ?)`) ou option d'une signature Artisan (`{email : …}`). */
+    /** Ce qui remplace un affichage {{ }} dans le texte d'une vue : un mot, comme la valeur affichée. */
+    private const string ECHO_PLACEHOLDER = '0';
+
     private const string NOT_TEXT = '/[=,(]\s*\?|\{-{0,2}[\w-]+\??\*?\s:\s/u';
 
     public function test_french_punctuation_holds_to_its_word_with_a_non_breaking_space(): void
@@ -70,6 +73,7 @@ class FrenchTypographyTest extends TestCase
             {{ $count > 0 ? 'Total : '.$count : '' }}
             @if ($a ? true : false) Fini ! @endif
             <span>12 %</span>
+            <li>{{ $type }} : {{ $total }}</li>
             BLADE;
 
         $text = implode("\n", array_merge(...$this->bladeText($blade)));
@@ -80,6 +84,8 @@ class FrenchTypographyTest extends TestCase
         $this->assertStringContainsString('Total : ', $text);
         $this->assertStringContainsString('Fini !', $text);
         $this->assertStringContainsString('12 %', $text);
+        $this->assertMatchesRegularExpression(self::PUNCTUATION, $text, 'Le texte entre deux affichages {{ }} est vérifié.');
+        $this->assertStringContainsString('0 : 0', $text);
         $this->assertStringNotContainsString('Commentaire', $text);
         $this->assertStringNotContainsString("'a' : 'b'", $text);
         $this->assertDoesNotMatchRegularExpression(self::PUNCTUATION, "Thème\u{00A0}: clair\u{00A0}; compte\u{202F}?");
@@ -154,7 +160,12 @@ class FrenchTypographyTest extends TestCase
         };
 
         $source = (string) preg_replace_callback('/@php\b(.*?)@endphp/s', $keepStrings, $source);
-        $source = (string) preg_replace_callback('/\{!!(.*?)!!\}|\{\{(.*?)\}\}/s', fn (array $m) => $keepStrings([0, ($m[1] ?? '').($m[2] ?? '')]), $source);
+        // Un affichage {{ }} devient « 0 » : le texte qui l'entoure (« {{ $type }} : {{ $total }} ») reste vérifié.
+        $source = (string) preg_replace_callback(
+            '/\{!!(.*?)!!\}|\{\{(.*?)\}\}/s',
+            fn (array $m): string => trim($keepStrings([0, ($m[1] ?? '').($m[2] ?? '')])).self::ECHO_PLACEHOLDER,
+            $source,
+        );
         $source = (string) preg_replace_callback('/@\w+\s*(\((?:[^()]|(?1))*\))/', fn (array $m) => $keepStrings([0, $m[1]]), $source);
 
         // Attributs de code (Alpine, Livewire, props PHP « :prop », classes) : seules leurs chaînes comptent.

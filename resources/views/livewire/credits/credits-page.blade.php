@@ -27,7 +27,7 @@
                     aucun abonnement en cours
                 @endif
             </x-stat>
-            <x-stat label="Requêtes achetées" :value="\App\Support\NumberFormat::integer($balance->credits)">consommés en dernier</x-stat>
+            <x-stat label="Requêtes achetées" :value="\App\Support\NumberFormat::integer($balance->credits)">consommées en dernier</x-stat>
         </div>
     </section>
 

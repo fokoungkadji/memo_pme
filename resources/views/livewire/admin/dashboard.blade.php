@@ -23,7 +23,7 @@
             <div class="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
                 <x-stat label="Documents" :value="$count($documents['total'])" :href="route('admin.documents.index')">
                     @foreach ($documents['byType'] as $type => $total)
-                        {{ __('documents.types.'.$type) }} : {{ $count($total) }}@if (! $loop->last) · @endif
+                        {{ __('documents.types.'.$type) }} : {{ $count($total) }}@if (! $loop->last) · @endif
                     @endforeach
                 </x-stat>
                 <x-stat label="Espace disque utilisé" :value="\App\Support\ByteSize::format($documents['bytes'])">
