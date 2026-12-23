@@ -3,6 +3,7 @@
 namespace Tests\Feature\Auth;
 
 use App\Enums\ActivityAction;
+use App\Livewire\Auth\Login;
 use App\Livewire\Auth\Register;
 use App\Livewire\Auth\VerifyEmail;
 use App\Models\ActivityLog;
@@ -13,6 +14,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class EmailVerificationTest extends TestCase
@@ -206,17 +208,193 @@ class EmailVerificationTest extends TestCase
         $this->assertFalse($user->refresh()->hasVerifiedEmail());
     }
 
-    public function test_a_link_for_another_account_is_refused(): void
-    {
-        $victim = User::factory()->unverified()->create();
-        $attacker = User::factory()->unverified()->create();
+    // --- Lien ouvert en étant connecté avec un AUTRE compte ----------------------------
 
-        $this->actingAs($attacker)
-            ->get($this->verificationUrl($victim))
+    public function test_a_valid_link_opened_from_another_account_verifies_the_right_account_without_switching_session(): void
+    {
+        $owner = User::factory()->unverified()->create();
+        $other = User::factory()->unverified()->create();
+
+        $this->actingAs($other)
+            ->get($this->verificationUrl($owner))
+            ->assertRedirect(route('verification.notice'))
+            ->assertSessionHas('status', __('auth.email_verified_other_account'));
+
+        $this->assertTrue($owner->refresh()->hasVerifiedEmail());
+        $this->assertFalse($other->refresh()->hasVerifiedEmail());
+        $this->assertAuthenticatedAs($other);
+        $this->assertSame($owner->id, ActivityLog::where('action', ActivityAction::EmailVerified)->sole()->user_id);
+    }
+
+    public function test_the_other_account_message_is_shown_on_the_page_the_user_lands_on(): void
+    {
+        $owner = User::factory()->unverified()->create();
+
+        $this->actingAs(User::factory()->unverified()->create())
+            ->followingRedirects()
+            ->get($this->verificationUrl($owner))
+            ->assertOk()
+            ->assertSee('Votre session n’a pas changé');
+
+        $this->actingAs(User::factory()->create())
+            ->followingRedirects()
+            ->get($this->verificationUrl($another = User::factory()->unverified()->create()))
+            ->assertOk()
+            ->assertSee('Votre session n’a pas changé');
+
+        $this->assertTrue($another->refresh()->hasVerifiedEmail());
+    }
+
+    // --- Lien ouvert sans session (téléphone, navigation privée) -------------------------
+
+    public function test_a_guest_can_verify_the_email_and_is_sent_to_the_login_page_without_being_logged_in(): void
+    {
+        $user = User::factory()->unverified()->create(['password' => self::STRONG_PASSWORD]);
+
+        $this->get($this->verificationUrl($user))
+            ->assertRedirect(route('login'))
+            ->assertSessionHas('status', 'Votre adresse email est validée. Vous pouvez maintenant vous connecter.');
+
+        $this->assertGuest();
+        $this->assertTrue($user->refresh()->hasVerifiedEmail());
+        $this->assertNull(app(VerificationLinkToken::class)->current($user));
+
+        $log = ActivityLog::where('action', ActivityAction::EmailVerified)->sole();
+        $this->assertSame($user->id, $log->user_id);
+    }
+
+    public function test_after_a_guest_verification_the_login_page_says_so_and_the_user_can_log_in(): void
+    {
+        $user = User::factory()->unverified()->create(['password' => self::STRONG_PASSWORD]);
+
+        $this->followingRedirects()
+            ->get($this->verificationUrl($user))
+            ->assertOk()
+            ->assertSee('Votre adresse email est validée. Vous pouvez maintenant vous connecter.');
+        $this->assertGuest();
+
+        Livewire::test(Login::class)
+            ->set('email', $user->email)
+            ->set('password', self::STRONG_PASSWORD)
+            ->call('login')
+            ->assertRedirect(route('dashboard'));
+        $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_a_guest_opening_the_link_of_an_already_verified_account_gets_a_calm_message(): void
+    {
+        $user = User::factory()->unverified()->create();
+        $link = $this->extractLinkFromNotification($user);
+        $user->markEmailAsVerified();
+
+        $this->get($link)
+            ->assertRedirect(route('login'))
+            ->assertSessionHas('status', 'Votre adresse est déjà validée.');
+
+        $this->assertSame(0, ActivityLog::where('action', ActivityAction::EmailVerified)->count());
+    }
+
+    public function test_a_logged_in_user_opening_the_link_again_gets_the_already_verified_message(): void
+    {
+        $user = User::factory()->unverified()->create();
+        $link = $this->extractLinkFromNotification($user);
+
+        $this->actingAs($user)->get($link)->assertRedirect(route('dashboard'));
+        $this->actingAs($user->refresh())
+            ->get($link)
+            ->assertRedirect(route('dashboard'))
+            ->assertSessionHas('status', 'Votre adresse est déjà validée.');
+
+        $this->assertSame(1, ActivityLog::where('action', ActivityAction::EmailVerified)->count());
+    }
+
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public static function refusedLinksForGuests(): array
+    {
+        return [
+            'expiré' => ['expired'],
+            'signature falsifiée' => ['tampered'],
+            'remplacé par un nouvel envoi' => ['replaced'],
+            'ancienne adresse après un changement d’email' => ['old-email'],
+            'sans jeton d’envoi' => ['no-token'],
+        ];
+    }
+
+    #[DataProvider('refusedLinksForGuests')]
+    public function test_a_refused_link_opened_by_a_guest_validates_nothing_and_asks_to_log_in_for_a_new_one(string $case): void
+    {
+        $user = User::factory()->unverified()->create(['email' => 'ancien@example.com']);
+        $link = match ($case) {
+            'expired' => $this->verificationUrl($user, expiresAt: now()->subMinute()),
+            'tampered' => $this->verificationUrl($user).'0',
+            'replaced' => $this->replacedLink($user),
+            'old-email' => $this->linkForAnOldEmail($user),
+            'no-token' => $this->verificationUrl($user, withToken: false),
+        };
+
+        $this->get($link)
+            ->assertRedirect(route('login'))
+            ->assertSessionHas('error', __('auth.verification_link_refused_guest'));
+
+        $this->assertGuest();
+        $this->assertFalse($user->refresh()->hasVerifiedEmail());
+        $this->assertSame(0, ActivityLog::where('action', ActivityAction::EmailVerified)->count());
+    }
+
+    public function test_after_a_refused_link_the_guest_logs_in_and_lands_on_the_page_offering_a_new_email(): void
+    {
+        $user = User::factory()->unverified()->create(['password' => self::STRONG_PASSWORD]);
+
+        $this->get($this->verificationUrl($user, expiresAt: now()->subMinute()))->assertRedirect(route('login'));
+
+        Livewire::test(Login::class)
+            ->set('email', $user->email)
+            ->set('password', self::STRONG_PASSWORD)
+            ->call('login')
             ->assertRedirect(route('verification.notice'));
 
-        $this->assertFalse($victim->refresh()->hasVerifiedEmail());
-        $this->assertFalse($attacker->refresh()->hasVerifiedEmail());
+        $this->get(route('verification.notice'))
+            ->assertOk()
+            ->assertSee('Ce lien de validation n’est plus valable')
+            ->assertSee('Renvoyer l’email de validation');
+    }
+
+    public function test_the_link_opened_by_a_guest_is_rate_limited_by_address(): void
+    {
+        $user = User::factory()->unverified()->create();
+        $badLink = $this->verificationUrl($user, hash: 'invalide');
+
+        for ($attempt = 1; $attempt <= 6; $attempt++) {
+            $this->get($badLink)->assertRedirect(route('login'));
+        }
+
+        $this->get($badLink)->assertTooManyRequests();
+    }
+
+    public function test_links_with_a_forged_signature_count_toward_the_rate_limit(): void
+    {
+        $user = User::factory()->unverified()->create();
+        $forgedLink = $this->verificationUrl($user).'0';
+
+        for ($attempt = 1; $attempt <= 6; $attempt++) {
+            $this->get($forgedLink)->assertRedirect(route('login'));
+        }
+
+        $this->get($forgedLink)->assertTooManyRequests();
+        $this->assertFalse($user->refresh()->hasVerifiedEmail());
+    }
+
+    public function test_a_link_for_an_account_that_no_longer_exists_is_refused(): void
+    {
+        $user = User::factory()->unverified()->create();
+        $link = $this->verificationUrl($user);
+        $user->delete();
+
+        $this->get($link)
+            ->assertRedirect(route('login'))
+            ->assertSessionHas('error', __('auth.verification_link_refused_guest'));
     }
 
     public function test_a_refused_link_shows_why_and_offers_a_new_email(): void
@@ -247,15 +425,6 @@ class EmailVerificationTest extends TestCase
             ->call('resend')
             ->assertDontSee('Ce lien de validation n’est plus valable')
             ->assertSee('Un nouvel email de validation vient de vous être envoyé.');
-    }
-
-    public function test_a_guest_opening_the_link_is_asked_to_log_in(): void
-    {
-        $user = User::factory()->unverified()->create();
-
-        $this->get($this->verificationUrl($user))->assertRedirect(route('login'));
-
-        $this->assertFalse($user->refresh()->hasVerifiedEmail());
     }
 
     public function test_a_link_sent_to_the_old_email_stops_working_after_an_email_change(): void
@@ -344,6 +513,29 @@ class EmailVerificationTest extends TestCase
             $expiresAt ?? now()->addMinutes(60),
             $parameters,
         );
+    }
+
+    /**
+     * Lien d'un premier email, remplacé ensuite par un nouvel envoi.
+     */
+    private function replacedLink(User $user): string
+    {
+        $first = $this->extractLinkFromNotification($user);
+        $this->extractLinkFromNotification($user);
+
+        return $first;
+    }
+
+    /**
+     * Lien envoyé à l'ancienne adresse ; le jeton d'envoi reste valable : seule l'empreinte
+     * de l'adresse le fait refuser.
+     */
+    private function linkForAnOldEmail(User $user): string
+    {
+        $link = $this->verificationUrl($user);
+        $user->forceFill(['email' => 'nouveau@example.com'])->save();
+
+        return $link;
     }
 
     /**

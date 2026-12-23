@@ -37,11 +37,15 @@ Route::middleware(['throttle:60,1', 'guest'])->group(function (): void {
         ->name('password.reset');
 });
 
+// Lien de validation de l'email : ouvert aussi sans session (téléphone, navigation privée).
+// Protégé par la signature et l'expiration (`signed`), une limite de débit (par compte ou par IP),
+// l'empreinte de l'adresse actuelle et le jeton du dernier email envoyé (VerifyEmailRequest).
+Route::get('/verification-email/{id}/{hash}', VerifyEmailController::class)
+    ->middleware(['throttle:verification', 'signed'])
+    ->name('verification.verify');
+
 Route::middleware(['throttle:60,1', 'auth', 'auth.session', 'active'])->group(function (): void {
     Route::get('/verification-email', VerifyEmail::class)->name('verification.notice');
-    Route::get('/verification-email/{id}/{hash}', VerifyEmailController::class)
-        ->middleware(['signed', 'throttle:verification'])
-        ->name('verification.verify');
     Route::view('/profil', 'profile')->name('profile');
     Route::post('/deconnexion', LogoutController::class)->name('logout');
 
