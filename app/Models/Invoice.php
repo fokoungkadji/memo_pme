@@ -26,6 +26,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $pdf_path
  * @property string|null $xml_path
  * @property Carbon|null $emailed_at
+ * @property int $email_attempts
  */
 class Invoice extends Model
 {
@@ -33,12 +34,12 @@ class Invoice extends Model
     use HasFactory;
 
     /**
-     * Colonnes qui peuvent changer après l'émission (les fichiers produits ensuite et la date
-     * d'envoi de l'email), avec la date de dernière mise à jour.
+     * Colonnes qui peuvent changer après l'émission (les fichiers produits ensuite, la date
+     * d'envoi de l'email et le nombre d'essais d'envoi), avec la date de dernière mise à jour.
      *
      * @var list<string>
      */
-    private const array MUTABLE_COLUMNS = ['pdf_path', 'xml_path', 'emailed_at', 'updated_at'];
+    private const array MUTABLE_COLUMNS = ['pdf_path', 'xml_path', 'emailed_at', 'email_attempts', 'updated_at'];
 
     protected static function booted(): void
     {

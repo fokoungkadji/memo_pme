@@ -103,6 +103,7 @@ erDiagram
         string pdf_path "nullable, disque privé invoices"
         string xml_path "nullable, tâche 23"
         timestamp emailed_at "nullable"
+        tinyint email_attempts "essais d'envoi ratés, abandon au maximum"
     }
     invoice_sequences {
         smallint year PK

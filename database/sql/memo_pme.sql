@@ -183,6 +183,7 @@ CREATE TABLE `invoices` (
   `pdf_path` varchar(255) DEFAULT NULL,
   `xml_path` varchar(255) DEFAULT NULL,
   `emailed_at` timestamp NULL DEFAULT NULL,
+  `email_attempts` tinyint(3) unsigned NOT NULL DEFAULT 0,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),

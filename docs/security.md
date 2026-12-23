@@ -134,7 +134,7 @@ Quatre niveaux :
    autre compte, administrateur compris) puis contrôle la `PurchasePolicy`. L'administrateur passe
    par `admin.purchases.invoice` (`can:access-admin`, Gate redemandé), et chaque téléchargement abouti
    est journalisé (`admin.invoice_downloaded`, cible = la facture). Une facture est immuable
-   (`Invoice::booted()` refuse toute modification hors `pdf_path`, `xml_path`, `emailed_at`) et
+   (`Invoice::booted()` refuse toute modification hors `pdf_path`, `xml_path`, `emailed_at`, `email_attempts`) et
    garde une copie des données : un changement de nom, d'email ou de prix ne la modifie pas. Elle
    survit à la suppression du compte (conservation légale : `purchases.user_id` passe à `NULL`).
    Le texte du PDF et de l'email n'affiche les saisies de l'utilisateur (son nom) que par `{{ }}`.

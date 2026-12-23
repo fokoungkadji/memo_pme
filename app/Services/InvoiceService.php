@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\ActivityAction;
 use App\Enums\PaymentStatus;
 use App\Models\Invoice;
 use App\Models\Purchase;
@@ -10,6 +11,7 @@ use App\Support\InvoiceData;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -128,17 +130,23 @@ class InvoiceService
     /**
      * Envoie la facture par email, une seule fois. L'envoi est « réservé » d'abord (`emailed_at`, dans une
      * courte transaction sous verrou), puis fait hors transaction : le serveur SMTP ne tient pas le verrou,
-     * et une panne après l'envoi ne provoque pas de second email. Si l'envoi échoue, la réservation est
-     * retirée : le job (nouvel essai) ou la commande de rattrapage recommence.
+     * et une panne après l'envoi ne provoque pas de second email.
+     *
+     * Si l'envoi échoue, la réservation est retirée et l'essai est compté (`email_attempts`) : le job
+     * (nouvel essai) ou la commande de rattrapage recommence. Au nombre maximal d'essais
+     * (`billing.invoices.email_max_attempts`), l'envoi est abandonné : erreur dans les logs et dans le
+     * journal de l'administration, sans nouvelle exception ; la facture reste téléchargeable.
      *
      * Rien n'est envoyé tant que le PDF n'existe pas, ni si le compte a été supprimé.
      */
     public function sendEmail(Invoice $invoice): void
     {
-        $locked = DB::transaction(function () use ($invoice): ?Invoice {
+        $maxAttempts = (int) config('billing.invoices.email_max_attempts');
+
+        $locked = DB::transaction(function () use ($invoice, $maxAttempts): ?Invoice {
             $locked = Invoice::query()->whereKey($invoice->getKey())->lockForUpdate()->first();
 
-            if ($locked === null || $locked->emailed_at !== null || $locked->pdf_path === null) {
+            if ($locked === null || $locked->emailed_at !== null || $locked->pdf_path === null || $locked->email_attempts >= $maxAttempts) {
                 return null;
             }
 
@@ -158,10 +166,38 @@ class InvoiceService
         try {
             $locked->purchase?->user?->notify(new InvoiceIssuedNotification($locked));
         } catch (Throwable $exception) {
-            $locked->forceFill(['emailed_at' => null])->save();
+            $this->recordFailedEmail($locked, $exception, $maxAttempts);
 
-            throw $exception;
+            if ($locked->email_attempts < $maxAttempts) {
+                throw $exception;
+            }
         }
+    }
+
+    /**
+     * Retire la réservation et compte l'essai ; au dernier essai, journalise l'abandon.
+     */
+    private function recordFailedEmail(Invoice $invoice, Throwable $exception, int $maxAttempts): void
+    {
+        Invoice::query()->whereKey($invoice->getKey())->update([
+            'emailed_at' => null,
+            'email_attempts' => DB::raw('email_attempts + 1'),
+        ]);
+
+        $invoice->refresh();
+
+        if ($invoice->email_attempts < $maxAttempts) {
+            return;
+        }
+
+        Log::error('Email de facture abandonné.', [
+            'invoice_id' => $invoice->id,
+            'purchase_id' => $invoice->purchase_id,
+            'attempts' => $invoice->email_attempts,
+            'error' => $exception->getMessage(),
+        ]);
+
+        app(ActivityLogger::class)->record(ActivityAction::InvoiceEmailAbandoned, $invoice->purchase?->user, $invoice);
     }
 
     /**

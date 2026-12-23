@@ -70,7 +70,11 @@ class GenerateMissingInvoices extends Command
             ->where('paid_at', '<=', now()->subMinutes($grace))
             ->where(fn (Builder $query) => $query
                 ->whereDoesntHave('invoice')
-                ->orWhereHas('invoice', fn (Builder $invoice) => $invoice->whereNull('pdf_path')->orWhereNull('emailed_at')));
+                ->orWhereHas('invoice', fn (Builder $invoice) => $invoice
+                    ->whereNull('pdf_path')
+                    ->orWhere(fn (Builder $email) => $email
+                        ->whereNull('emailed_at')
+                        ->where('email_attempts', '<', (int) config('billing.invoices.email_max_attempts')))));
     }
 
     /**

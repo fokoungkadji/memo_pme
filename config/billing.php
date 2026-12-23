@@ -78,6 +78,10 @@ return [
         // La commande de rattrapage ne reprend un achat que cinq minutes après son paiement : le
         // job normal (trois essais espacés de 10 et 60 s) a eu le temps de finir.
         'retry_grace_minutes' => 5,
+
+        // Après ce nombre d'envois ratés (jobs et rattrapage compris), l'email est abandonné : erreur
+        // dans les logs et dans le journal de l'administration, la facture reste téléchargeable.
+        'email_max_attempts' => 5,
     ],
 
     /*

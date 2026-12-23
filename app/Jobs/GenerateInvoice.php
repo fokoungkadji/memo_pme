@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Models\Purchase;
 use App\Services\InvoiceService;
+use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
@@ -16,8 +17,11 @@ use Throwable;
  * deux fois, essai répété, commande de rattrapage) sans second numéro, second PDF ni second email.
  * Trois essais espacés ; au dernier échec, l'erreur est journalisée et l'utilisateur voit
  * « Facture en cours de préparation » jusqu'au passage de `billing:generate-missing-invoices`.
+ *
+ * Le job est unique par achat : tant qu'un job du même achat attend ou tourne, un second n'est pas
+ * mis en file (le rattrapage ne peut pas empiler le même travail pendant qu'un worker est arrêté).
  */
-class GenerateInvoice implements ShouldQueue
+class GenerateInvoice implements ShouldBeUnique, ShouldQueue
 {
     use Queueable;
 
@@ -35,7 +39,17 @@ class GenerateInvoice implements ShouldQueue
      */
     public bool $deleteWhenMissingModels = true;
 
+    /**
+     * Durée maximale du verrou d'unicité (secondes) : s'il n'est pas libéré (worker tué), il expire.
+     */
+    public int $uniqueFor = 900;
+
     public function __construct(public Purchase $purchase) {}
+
+    public function uniqueId(): string
+    {
+        return (string) $this->purchase->getKey();
+    }
 
     public function handle(InvoiceService $invoices): void
     {
