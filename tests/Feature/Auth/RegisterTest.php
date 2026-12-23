@@ -6,6 +6,7 @@ use App\Enums\ActivityAction;
 use App\Livewire\Auth\Register;
 use App\Models\ActivityLog;
 use App\Models\User;
+use App\Rules\FitsBcryptLimit;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Contracts\Notifications\Dispatcher as NotificationDispatcher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -19,6 +20,7 @@ use Tests\TestCase;
 
 class RegisterTest extends TestCase
 {
+    use PasswordLengthCases;
     use RefreshDatabase;
 
     private const STRONG_PASSWORD = 'Mot-de-passe-solide42';
@@ -35,9 +37,10 @@ class RegisterTest extends TestCase
         $this->get(route('register'))
             ->assertOk()
             ->assertSee('Force du mot de passe')
-            ->assertSee(Register::MIN_LENGTH.' caractères minimum, avec au moins une majuscule, une minuscule et un chiffre.')
+            ->assertSee('id="password-too-long"', false)
+            ->assertSee('Entre '.Register::MIN_LENGTH.' et '.Register::MAX_LENGTH.' caractères, avec au moins une majuscule, une minuscule et un chiffre.')
             // Les critères et le message de confirmation sont rendus par Alpine.data('passwordFields') (resources/js/app.js).
-            ->assertSee('x-data="passwordFields($wire.$entangle(\'password\'), $wire.$entangle(\'password_confirmation\'), '.Register::MIN_LENGTH.')"', false);
+            ->assertSee('x-data="passwordFields($wire.$entangle(\'password\'), $wire.$entangle(\'password_confirmation\'), '.Register::MIN_LENGTH.', '.Register::MAX_LENGTH.', '.FitsBcryptLimit::MAX_BYTES.')"', false);
     }
 
     public function test_the_password_error_marks_the_field_only_through_the_alpine_sync(): void
@@ -50,7 +53,7 @@ class RegisterTest extends TestCase
             ->assertSeeHtml('x-ref="password"')
             ->assertSeeHtml('x-effect="syncAria"')
             ->assertSeeHtml('aria-invalid="true"')
-            ->assertSeeHtml('aria-describedby="password-help password-strength password-error"');
+            ->assertSeeHtml('aria-describedby="password-help password-too-long password-strength password-error"');
     }
 
     public function test_a_weak_password_and_a_wrong_confirmation_are_both_displayed(): void
@@ -156,6 +159,19 @@ class RegisterTest extends TestCase
 
         $this->assertSame(0, User::count());
         $this->assertGuest();
+    }
+
+    #[DataProvider('passwordLengths')]
+    public function test_the_password_never_exceeds_what_bcrypt_reads(string $password, ?string $expectedError): void
+    {
+        $component = $this->registerWith(['password' => $password, 'password_confirmation' => $password]);
+
+        $this->assertPasswordLengthOutcome($expectedError, $component->errors()->get('password'));
+        $this->assertSame($expectedError === null ? 1 : 0, User::count());
+
+        if ($expectedError === null) {
+            $this->assertTrue(Hash::check($password, (string) User::sole()->password));
+        }
     }
 
     public function test_the_password_fields_are_cleared_after_a_validation_failure(): void

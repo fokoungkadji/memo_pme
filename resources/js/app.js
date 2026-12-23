@@ -13,10 +13,12 @@
  * Le mot de passe reste dans le navigateur pendant la frappe : il n'est envoyé au
  * serveur, seule autorité, qu'à l'envoi du formulaire.
  */
-const passwordFields = (password, confirmation, minLength) => ({
+const passwordFields = (password, confirmation, minLength, maxLength, maxBytes) => ({
     password,
     confirmation,
     minLength,
+    maxLength,
+    maxBytes,
     levels: ['Très faible', 'Faible', 'Moyen', 'Fort', 'Très fort'],
     colors: ['bg-danger', 'bg-warning', 'bg-warning', 'bg-success', 'bg-success'],
     edited: false,
@@ -54,8 +56,23 @@ const passwordFields = (password, confirmation, minLength) => ({
         return this.value === '';
     },
 
+    // Même calcul que le serveur : caractères (points de code), puis octets UTF-8 (bcrypt en lit 72).
+    get tooLongMessage() {
+        const value = this.value;
+
+        if ([...value].length > this.maxLength) {
+            return `Le mot de passe ne doit pas dépasser ${this.maxLength} caractères.`;
+        }
+
+        if (new TextEncoder().encode(value).length > this.maxBytes) {
+            return 'Le mot de passe est trop long : les lettres accentuées et les emojis comptent pour plusieurs caractères. Raccourcissez-le.';
+        }
+
+        return '';
+    },
+
     get isValid() {
-        return this.checks.every((check) => check.ok);
+        return this.tooLongMessage === '' && this.checks.every((check) => check.ok);
     },
 
     get level() {
@@ -128,7 +145,7 @@ const passwordFields = (password, confirmation, minLength) => ({
             return;
         }
 
-        const describedBy = ['password-help', 'password-strength'];
+        const describedBy = ['password-help', 'password-too-long', 'password-strength'];
 
         if (errorIsVisible) {
             input.setAttribute('aria-invalid', 'true');

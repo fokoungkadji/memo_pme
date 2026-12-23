@@ -1,14 +1,16 @@
 {{-- Logique de l'indicateur : Alpine.data('passwordFields') dans resources/js/app.js (la CSP interdit le JavaScript dans les attributs). --}}
-<div x-data="passwordFields($wire.$entangle('password'), $wire.$entangle('password_confirmation'), {{ \App\Livewire\Auth\Register::MIN_LENGTH }})"
+<div x-data="passwordFields($wire.$entangle('password'), $wire.$entangle('password_confirmation'), {{ \App\Livewire\Auth\Register::MIN_LENGTH }}, {{ \App\Livewire\Auth\Register::MAX_LENGTH }}, {{ \App\Rules\FitsBcryptLimit::MAX_BYTES }})"
      class="space-y-5">
     <div>
         <label for="password" class="block text-sm font-medium text-ink">Mot de passe</label>
         {{-- aria-invalid et la référence à l'erreur suivent la visibilité de l'erreur : syncAria() dans resources/js/app.js. --}}
         <input id="password" type="password" x-model="password" x-on:input="markEdited()" autocomplete="new-password" required
                x-ref="password" x-effect="syncAria"
-               @error('password') aria-describedby="password-help password-strength password-error" aria-invalid="true" @else aria-describedby="password-help password-strength" @enderror
+               @error('password') aria-describedby="password-help password-too-long password-strength password-error" aria-invalid="true" @else aria-describedby="password-help password-too-long password-strength" @enderror
                class="form-control mt-1">
-        <p id="password-help" class="mt-1 text-xs text-muted">{{ \App\Livewire\Auth\Register::MIN_LENGTH }} caractères minimum, avec au moins une majuscule, une minuscule et un chiffre.</p>
+        <p id="password-help" class="mt-1 text-xs text-muted">Entre {{ \App\Livewire\Auth\Register::MIN_LENGTH }} et {{ \App\Livewire\Auth\Register::MAX_LENGTH }} caractères, avec au moins une majuscule, une minuscule et un chiffre.</p>
+        {{-- Avertit avant l'envoi (bcrypt tronquerait un mot de passe plus long) ; le serveur reste l'autorité. --}}
+        <p id="password-too-long" class="mt-1 text-xs text-danger" aria-live="polite" x-text="tooLongMessage"></p>
         @error('password')
             {{-- Erreur du dernier envoi : visible tant que l'utilisateur n'a pas retapé le mot de passe depuis la dernière réponse du serveur, puis masquée dès qu'il est valide (sauf confirmation qui ne correspond pas). --}}
             <p id="password-error" role="alert" class="mt-1 flex items-start gap-1.5 text-sm text-danger" x-cloak
