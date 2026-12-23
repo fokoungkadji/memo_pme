@@ -25,6 +25,26 @@ class PdfExtractorTest extends TestCase
         $this->assertStringContainsString('2024', $text);
     }
 
+    public function test_the_cells_of_a_table_stay_separated(): void
+    {
+        $text = app(PdfExtractor::class)->extract(self::FIXTURES.'tableau.pdf');
+
+        $this->assertStringContainsString("Région | Chiffre\n", $text);
+        $this->assertStringContainsString("Île-de-France | 1250\n", $text);
+        $this->assertStringContainsString('Bretagne | 830', $text);
+        $this->assertStringNotContainsString('RégionChiffre', $text);
+        $this->assertStringNotContainsString('Île-de-France1250', $text);
+        $this->assertStringContainsString("Ventes par région\nLes ventes ont progressé de 12 % grâce à l’équipe.", $text);
+    }
+
+    public function test_a_justified_paragraph_with_bold_and_italic_runs_is_not_split(): void
+    {
+        $text = app(PdfExtractor::class)->extract(self::FIXTURES.'prose-justifiee.pdf');
+
+        $this->assertStringContainsString('Article 2. Le prix est ferme et définitif ; aucun escompte n’est accordé (sauf accord écrit).', $text);
+        $this->assertStringNotContainsString(' | ', $text);
+    }
+
     public function test_a_scanned_pdf_without_text_is_reported_as_such(): void
     {
         $this->assertExtractionFails('scan.pdf', ExtractionFailure::ScannedPdf);
