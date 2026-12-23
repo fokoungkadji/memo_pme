@@ -1,10 +1,10 @@
 @props(['current'])
 
 {{--
-    Onglets de l'espace d'administration. `current` : dashboard, users, documents ou
-    activity. L'onglet actif est passé par la page, pas lu dans la route : les requêtes
+    Onglets de l'espace d'administration. `current` : dashboard, users, documents,
+    purchases ou activity. L'onglet actif est passé par la page, pas lu dans la route : les requêtes
     Livewire (route livewire.update) recalculent aussi cette vue.
-    Sur petit écran, les quatre onglets passent sur deux lignes (grille 2 × 2) plutôt
+    Sur petit écran, les cinq onglets passent sur deux lignes (grille à deux colonnes) plutôt
     que de défiler : l'onglet actif reste toujours visible.
 --}}
 @php
@@ -12,6 +12,7 @@
         'dashboard' => ['route' => 'admin.index', 'label' => 'Tableau de bord', 'icon' => 'shield-check'],
         'users' => ['route' => 'admin.users.index', 'label' => 'Utilisateurs', 'icon' => 'user-circle'],
         'documents' => ['route' => 'admin.documents.index', 'label' => 'Documents', 'icon' => 'document-text'],
+        'purchases' => ['route' => 'admin.purchases.index', 'label' => 'Achats', 'icon' => 'credit-card'],
         'activity' => ['route' => 'admin.activity.index', 'label' => 'Journal', 'icon' => 'clock'],
     ];
 @endphp

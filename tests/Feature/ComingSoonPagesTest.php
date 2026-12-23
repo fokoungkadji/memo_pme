@@ -26,16 +26,6 @@ class ComingSoonPagesTest extends TestCase
             ->assertSee('href="'.route('assistant').'" aria-current="page"', false);
     }
 
-    public function test_the_credits_page_is_coming_soon(): void
-    {
-        $this->actingAs(User::factory()->create())
-            ->get(route('credits.index'))
-            ->assertOk()
-            ->assertSee('<title>Crédits et achats — ', false)
-            ->assertSee('Bientôt disponible')
-            ->assertSee('href="'.route('credits.index').'" aria-current="page"', false);
-    }
-
     public function test_the_administration_page_is_refused_to_a_regular_user(): void
     {
         $this->actingAs(User::factory()->create())
@@ -47,14 +37,14 @@ class ComingSoonPagesTest extends TestCase
     {
         $user = User::factory()->unverified()->create();
 
-        foreach (['assistant', 'credits.index'] as $routeName) {
+        foreach (['assistant'] as $routeName) {
             $this->actingAs($user)->get(route($routeName))->assertRedirect(route('verification.notice'));
         }
     }
 
     public function test_coming_soon_pages_require_a_logged_in_user(): void
     {
-        foreach (['assistant', 'credits.index', 'admin.index'] as $routeName) {
+        foreach (['assistant', 'admin.index'] as $routeName) {
             $this->get(route($routeName))->assertRedirect(route('login'));
         }
     }

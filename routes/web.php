@@ -10,6 +10,7 @@ use App\Livewire\Auth\Login;
 use App\Livewire\Auth\Register;
 use App\Livewire\Auth\ResetPassword;
 use App\Livewire\Auth\VerifyEmail;
+use App\Livewire\Credits;
 use App\Livewire\Documents\DocumentIndex;
 use App\Livewire\Documents\ShowDocument;
 use Illuminate\Support\Facades\Route;
@@ -58,9 +59,14 @@ Route::middleware(['throttle:60,1', 'auth', 'auth.session', 'active'])->group(fu
             ->where('document', $documentId)
             ->name('documents.download');
 
+        // Crédits et paiement simulé (tâche 15).
+        Route::get('/credits', Credits\CreditsPage::class)->name('credits.index');
+        Route::get('/credits/paiement/{purchase}', Credits\Checkout::class)
+            ->where('purchase', $documentId)
+            ->name('credits.checkout');
+
         // Pages de la barre latérale pas encore construites : « Bientôt disponible ».
         Route::view('/assistant', 'coming-soon', ['title' => 'Assistant'])->name('assistant');
-        Route::view('/credits', 'coming-soon', ['title' => 'Crédits et achats'])->name('credits.index');
 
         // Espace d'administration (tâche 13) : administrateurs actifs seulement. Livewire
         // rejoue `can:` sur ses requêtes, et chaque composant redemande le Gate (AuthorizesAdmin).
@@ -74,6 +80,7 @@ Route::middleware(['throttle:60,1', 'auth', 'auth.session', 'active'])->group(fu
             Route::get('/documents/{document}', Admin\ShowDocument::class)
                 ->where('document', $documentId)
                 ->name('documents.show');
+            Route::get('/achats', Admin\PurchaseIndex::class)->name('purchases.index');
             Route::get('/journal', Admin\ActivityLogIndex::class)->name('activity.index');
         });
     });

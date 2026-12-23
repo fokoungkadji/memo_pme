@@ -326,7 +326,24 @@ contiennent que l'hôte, l'utilisateur, la clé de déploiement et l'empreinte d
   `documents:extract-pending` reprend les extractions oubliées (file vidée, worker mort).
 - **Réponses de l'IA** : affichées avec `{{ }}` ou un rendu Markdown assaini, jamais
   avec `{!! !!}` ; le contenu des documents est traité comme non fiable dans le prompt.
-- **Paiements** : montant et crédits calculés par le serveur ; webhook signé et
-  idempotent ; champs de paiement écrits avec `forceFill`.
+- **Paiements** (fait à la tâche 15, paiement SIMULÉ) : montant et crédits calculés par le
+  serveur d'après `config/billing.php` (le navigateur n'envoie qu'un identifiant d'offre,
+  retrouvé dans le catalogue ; montants en centimes entiers) ; champs de paiement écrits
+  avec `forceFill` ; aucun champ de carte, ni réel ni factice. L'achat est chargé par
+  `$user->purchases()->findOrFail()` (404 pour celui d'un autre, administrateur compris),
+  l'identifiant est `#[Locked]` et chaque action redemande la `PurchasePolicy`. Confirmer
+  ou faire échouer un paiement est idempotent : `PurchaseService` verrouille la ligne
+  (`lockForUpdate`) et ne change que ce qui est encore « en attente », donc un double clic,
+  un rechargement ou une copie périmée du modèle ne créditent qu'une fois. La consommation
+  d'une requête (`CreditService`) relit les soldes sous verrou sur la ligne de l'utilisateur ;
+  ordre des verrous toujours utilisateur puis abonnement. Actions limitées (10 par minute et
+  par utilisateur). Le journal ne contient que l'action et l'utilisateur (`purchase.completed`,
+  `purchase.failed`, `subscription.started|cancelled|renewed`), jamais montant ni référence.
+  **Choix assumé** : la passerelle simulée est active partout, production comprise (c'est la
+  démonstration demandée) : tout compte validé peut donc s'accorder des requêtes gratuitement,
+  dans la limite de 10 actions par minute. À supprimer avant un vrai paiement (réglage
+  `BILLING_GATEWAY`, `simulated` par défaut).
+  Pour un paiement réel : un webhook signé et idempotent appellera `PurchaseService::complete()`
+  (la passerelle se branche dans `AppServiceProvider`, interface `PaymentGateway`).
 - **Alpine** : pas de JavaScript complexe dans les attributs (la CSP le bloque) ; la
   logique va dans `resources/js/app.js`.

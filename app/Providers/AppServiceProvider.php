@@ -2,8 +2,10 @@
 
 namespace App\Providers;
 
+use App\Contracts\PaymentGateway;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Models\User;
+use App\Services\Payment\SimulatedGateway;
 use App\Support\EnsureSafeProductionConfig;
 use App\Support\ThemePreference;
 use Illuminate\Auth\Middleware\Authenticate;
@@ -15,6 +17,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
+use InvalidArgumentException;
 use Livewire\Livewire;
 
 class AppServiceProvider extends ServiceProvider
@@ -30,7 +33,19 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->bind(PaymentGateway::class, fn (): PaymentGateway => $this->paymentGateway((string) config('billing.gateway')));
+    }
+
+    /**
+     * Passerelle choisie par `BILLING_GATEWAY`. Une passerelle réelle (Stripe en mode test)
+     * s'ajoute ici : une ligne dans le `match`, sans toucher au reste du code.
+     */
+    private function paymentGateway(string $name): PaymentGateway
+    {
+        return match ($name) {
+            'simulated' => $this->app->make(SimulatedGateway::class),
+            default => throw new InvalidArgumentException("Passerelle de paiement inconnue : « {$name} » (BILLING_GATEWAY)."),
+        };
     }
 
     /**

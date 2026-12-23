@@ -10,8 +10,16 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Carbon;
 
 /**
+ * @property PurchaseType $type
+ * @property PaymentStatus $status
+ * @property int $credits
+ * @property int $amount_cents
+ * @property Carbon|null $paid_at
+ * @property Carbon|null $expires_at
+ *
  * Le montant, les crédits, le statut et la date de paiement ne sont pas assignables
  * en masse : seul le code serveur les écrit (`forceFill`), d'après le pack choisi
  * et la confirmation de paiement, jamais d'après des données venues du navigateur.
