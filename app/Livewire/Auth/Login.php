@@ -4,6 +4,7 @@ namespace App\Livewire\Auth;
 
 use App\Events\InactiveAccountLoginAttempted;
 use App\Models\User;
+use App\Support\Duration;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Contracts\View\View;
@@ -123,7 +124,7 @@ class Login extends Component
 
         throw ValidationException::withMessages([
             'email' => __('auth.throttle', [
-                'seconds' => RateLimiter::availableIn($blockedKey),
+                'delay' => Duration::format(RateLimiter::availableIn($blockedKey)),
             ]),
         ]);
     }

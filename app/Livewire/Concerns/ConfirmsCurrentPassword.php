@@ -3,6 +3,7 @@
 namespace App\Livewire\Concerns;
 
 use App\Models\User;
+use App\Support\Duration;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
@@ -28,7 +29,7 @@ trait ConfirmsCurrentPassword
 
         if (RateLimiter::tooManyAttempts($key, self::PASSWORD_MAX_ATTEMPTS)) {
             throw ValidationException::withMessages([
-                $field => __('auth.password_throttle', ['seconds' => RateLimiter::availableIn($key)]),
+                $field => __('auth.password_throttle', ['delay' => Duration::format(RateLimiter::availableIn($key))]),
             ]);
         }
 

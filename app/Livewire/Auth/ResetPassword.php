@@ -5,6 +5,7 @@ namespace App\Livewire\Auth;
 use App\Livewire\Concerns\LimitsAttempts;
 use App\Models\User;
 use App\Services\ApiTokenService;
+use App\Support\Duration;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Contracts\Auth\CanResetPassword;
 use Illuminate\Contracts\View\View;
@@ -117,7 +118,7 @@ class ResetPassword extends Component
         $blocked = $this->blockedLimit($limits);
 
         if ($blocked !== null) {
-            return __('auth.too_many_requests', ['seconds' => RateLimiter::availableIn($blocked['key'])]);
+            return __('auth.too_many_requests', ['delay' => Duration::format(RateLimiter::availableIn($blocked['key']))]);
         }
 
         if ($this->email === '') {

@@ -3,6 +3,7 @@
 namespace App\Exceptions;
 
 use App\Support\ApiErrorResponse;
+use App\Support\Duration;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
@@ -61,7 +62,7 @@ class ApiExceptionRenderer
                 'max' => (string) round((int) config('documents.max_size_kb') / 1024, 1),
             ]),
             Response::HTTP_TOO_MANY_REQUESTS => ApiErrorResponse::make($status, 'too_many_requests', $headers, replace: [
-                'seconds' => (string) ($headers['Retry-After'] ?? 60),
+                'delay' => Duration::format((int) ($headers['Retry-After'] ?? 60)),
             ]),
             Response::HTTP_SERVICE_UNAVAILABLE => ApiErrorResponse::make($status, 'service_unavailable', $headers),
             default => ApiErrorResponse::make($status >= 500 ? Response::HTTP_INTERNAL_SERVER_ERROR : $status, $status >= 500 ? 'server_error' : 'http_error'),
