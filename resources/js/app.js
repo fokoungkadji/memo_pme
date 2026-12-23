@@ -506,8 +506,8 @@ const CONNECTION_MESSAGES = {
     server: 'Une erreur est survenue. Réessayez dans un instant.',
 };
 
-/** Au-delà, une requête Livewire est abandonnée (le serveur coupe lui-même à 60 s ou moins). */
-const REQUEST_TIMEOUT_MS = 60000;
+/** Au-delà, une requête Livewire est abandonnée : large, car une réponse du modèle local peut durer 45 à 90 s. */
+const REQUEST_TIMEOUT_MS = 180000;
 
 /**
  * `wire:loading.attr="disabled"` restaure l'attribut tel qu'il était à l'envoi : sur un succès, le

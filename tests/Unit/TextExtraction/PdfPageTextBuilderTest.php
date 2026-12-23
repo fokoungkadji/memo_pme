@@ -21,6 +21,18 @@ class PdfPageTextBuilderTest extends TestCase
         $this->assertSame("Région | Chiffre\nBretagne | 830", (new PdfPageTextBuilder)->build($page));
     }
 
+    public function test_a_cell_ending_or_starting_with_punctuation_is_not_glued_to_its_neighbour(): void
+    {
+        $page = $this->page('Nord/ Sud 12 % 3', [
+            [[1, 0, 0, 1, 50.0, 700.0], 'Nord/'],
+            [[1, 0, 0, 1, 150.0, 700.0], 'Sud'],
+            [[1, 0, 0, 1, 50.0, 680.0], '12'],
+            [[1, 0, 0, 1, 150.0, 680.0], '% 3'],
+        ]);
+
+        $this->assertSame("Nord/ | Sud\n12 | % 3", (new PdfPageTextBuilder)->build($page));
+    }
+
     public function test_runs_of_one_sentence_are_not_separated(): void
     {
         $page = $this->page('Un mot en gras, fini', [

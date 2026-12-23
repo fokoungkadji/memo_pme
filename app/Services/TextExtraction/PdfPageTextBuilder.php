@@ -110,10 +110,6 @@ class PdfPageTextBuilder
             return '';
         }
 
-        if (preg_match('/^[.,;:!?)\]}»%’\'…]/u', $after) === 1 || preg_match('/[(\[{«‘’\'\/-]$/u', $before) === 1) {
-            return '';
-        }
-
         // Puce ou numéro de liste suivi de son texte : « • Premier point », pas « • | Premier point ».
         if (preg_match('/^(?:[•◦▪‣∙·*–—-]|\d{1,3}[.)])$/u', $before) === 1) {
             return ' ';
@@ -121,8 +117,17 @@ class PdfPageTextBuilder
 
         $gap = ($current['x'] - $previous['x']) - mb_strlen($before) * $charWidth;
 
+        if ($gap >= self::CELL_GAP_RATIO * $charWidth) {
+            return ' | ';
+        }
+
+        // Typographie : pas d'espace avant une ponctuation fermante ni après une ouvrante, seulement
+        // quand l'écart est celui d'un mot, jamais celui d'une cellule (« - » puis « Nord »).
+        if (preg_match('/^[.,;:!?)\]}»%’\'…]/u', $after) === 1 || preg_match('/[(\[{«‘’\'\/-]$/u', $before) === 1) {
+            return '';
+        }
+
         return match (true) {
-            $gap >= self::CELL_GAP_RATIO * $charWidth => ' | ',
             $gap >= self::WORD_GAP_RATIO * $charWidth => ' ',
             default => '',
         };
