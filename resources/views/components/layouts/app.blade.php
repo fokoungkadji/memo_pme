@@ -175,6 +175,8 @@
         </main>
     </div>
 
+    <x-connection-alert />
+
     @livewireScripts
 </body>
 </html>
