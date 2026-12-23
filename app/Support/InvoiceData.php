@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\PaymentStatus;
 use App\Enums\PurchaseType;
 use App\Models\Purchase;
 use Carbon\CarbonImmutable;
@@ -98,8 +99,10 @@ final readonly class InvoiceData
 
     /**
      * Période facturée d'un abonnement : elle finit à `expires_at` (fin de la période
-     * payée) et commence une période plus tôt, mais jamais avant le paiement (premier
-     * mois, ou reprise après une interruption des renouvellements).
+     * payée). Un renouvellement commence là où finissait la période précédente du compte,
+     * et non à l'heure où la tâche planifiée l'a payé (souvent après cette fin). Sans
+     * période précédente dans le mois qui précède le paiement (premier abonnement, ou
+     * reprise après une interruption), la période commence au paiement.
      *
      * @return array{CarbonImmutable, CarbonImmutable}|null
      */
@@ -109,11 +112,19 @@ final readonly class InvoiceData
             return null;
         }
 
-        $end = CarbonImmutable::instance($purchase->expires_at);
-        $onePeriodEarlier = $end->subMonthsNoOverflow((int) config('billing.subscription.period_months'));
         $paidAt = CarbonImmutable::instance($purchase->paid_at);
+        $previousEnd = $purchase->user_id === null ? null : Purchase::query()
+            ->where('user_id', $purchase->user_id)
+            ->where('type', PurchaseType::Subscription)
+            ->where('status', PaymentStatus::Paid)
+            ->whereKeyNot($purchase->getKey())
+            ->where('expires_at', '<=', $paidAt)
+            ->where('expires_at', '>', $paidAt->subMonthsNoOverflow((int) config('billing.subscription.period_months')))
+            ->max('expires_at');
 
-        return [$paidAt->greaterThan($onePeriodEarlier) ? $paidAt : $onePeriodEarlier, $end];
+        $start = is_string($previousEnd) ? CarbonImmutable::parse($previousEnd, 'UTC') : $paidAt;
+
+        return [$start, CarbonImmutable::instance($purchase->expires_at)];
     }
 
     /**

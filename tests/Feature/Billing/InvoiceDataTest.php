@@ -2,15 +2,19 @@
 
 namespace Tests\Feature\Billing;
 
+use App\Enums\PaymentStatus;
 use App\Enums\PurchaseType;
 use App\Models\Purchase;
 use App\Models\User;
 use App\Support\InvoiceData;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
 
 class InvoiceDataTest extends TestCase
 {
+    use RefreshDatabase;
+
     private function purchase(int $amountCents = 1490): Purchase
     {
         $user = User::factory()->make(['name' => 'Alice Martin', 'email' => 'alice@example.test']);
@@ -66,7 +70,7 @@ class InvoiceDataTest extends TestCase
         $this->assertEquals($data, InvoiceData::fromArray($data->toArray()));
     }
 
-    public function test_the_period_starts_at_the_later_of_the_payment_and_one_period_before_its_end(): void
+    public function test_a_first_subscription_period_starts_at_the_payment(): void
     {
         $purchase = $this->purchase(1990);
         $purchase->type = PurchaseType::Subscription;
@@ -118,5 +122,39 @@ class InvoiceDataTest extends TestCase
 
         $this->assertSame('Mémo_PME', $copy->sellerName);
         $this->assertSame(2000, $copy->amounts->vatRateBasisPoints);
+    }
+
+    public function test_a_renewal_period_starts_where_the_previous_period_ended_not_when_the_renewal_ran(): void
+    {
+        $user = User::factory()->create();
+        $this->paidSubscription($user, paidAt: '2026-12-23 23:30:00', expiresAt: '2027-01-23 23:30:00');
+        // Le renouvellement passe toutes les heures : payé à 0 h 05, après la fin de la période.
+        $renewal = $this->paidSubscription($user, paidAt: '2027-01-24 00:05:00', expiresAt: '2027-02-23 23:30:00');
+
+        $data = InvoiceData::fromPurchase($renewal, 'MEMO-2027-000002', now());
+
+        $this->assertSame('2027-01-23T23:30:00+00:00', $data->periodStartsAt?->toIso8601String());
+        $this->assertSame('2027-02-23T23:30:00+00:00', $data->periodEndsAt?->toIso8601String());
+    }
+
+    public function test_a_renewal_after_a_long_interruption_starts_at_its_payment(): void
+    {
+        $user = User::factory()->create();
+        $this->paidSubscription($user, paidAt: '2026-09-23 10:00:00', expiresAt: '2026-10-23 10:00:00');
+        $renewal = $this->paidSubscription($user, paidAt: '2026-12-23 10:00:00', expiresAt: '2027-01-23 10:00:00');
+
+        $data = InvoiceData::fromPurchase($renewal, 'MEMO-2026-000002', now());
+
+        $this->assertSame('2026-12-23T10:00:00+00:00', $data->periodStartsAt?->toIso8601String());
+    }
+
+    private function paidSubscription(User $user, string $paidAt, string $expiresAt): Purchase
+    {
+        return Purchase::factory()->for($user)->create([
+            'type' => PurchaseType::Subscription,
+            'status' => PaymentStatus::Paid,
+            'paid_at' => Carbon::parse($paidAt, 'UTC'),
+            'expires_at' => Carbon::parse($expiresAt, 'UTC'),
+        ]);
     }
 }
