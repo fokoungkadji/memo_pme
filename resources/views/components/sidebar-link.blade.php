@@ -15,7 +15,7 @@
 
 <li>
     <a {{ $linkAttributes->class([
-        'group/link relative z-10 flex h-10 items-center gap-3 rounded-md px-3 text-sm transition-colors',
+        'group/link relative z-10 flex h-11 items-center lg:h-10 gap-3 rounded-md px-3 text-sm transition-colors',
         'mr-3 bg-surface font-semibold text-accent lg:-mr-px lg:rounded-r-none' => $active,
         'mr-3 font-medium text-ink-soft hover:bg-hover hover:text-ink' => ! $active,
     ]) }}>

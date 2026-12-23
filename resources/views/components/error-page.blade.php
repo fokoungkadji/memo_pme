@@ -1,0 +1,12 @@
+@props(['title', 'message', 'link' => null, 'linkText' => 'Retour à l’accueil'])
+
+{{--
+    Page d'erreur HTTP (resources/views/errors/*) : même mise en page que les pages invités, texte
+    français sans détail technique. url('/') et non route('home') : certaines erreurs (404, 500, 503)
+    sont rendues avant que les routes existent.
+--}}
+<x-layouts.guest :title="$title">
+    <h1 class="text-xl font-semibold tracking-tight">{{ $title }}</h1>
+    <p class="mt-2 text-sm leading-relaxed text-muted">{{ $message }}</p>
+    <a href="{{ $link ?? url('/') }}" class="link mt-6 inline-block text-sm">{{ $linkText }}</a>
+</x-layouts.guest>

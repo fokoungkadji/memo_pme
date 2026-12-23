@@ -10,6 +10,8 @@ use Throwable;
 /**
  * PDF contenant du texte (smalot/pdfparser, PHP pur).
  *
+ * Le texte de chaque page garde les cellules de tableau séparées (PdfPageTextBuilder).
+ *
  * Un PDF sans aucune lettre ni aucun chiffre est le plus souvent une image
  * scannée : il est signalé comme tel (l'OCR, en bonus, pourra prendre le relais ici).
  *
@@ -32,7 +34,10 @@ class PdfExtractor implements TextExtractor
         $config->setDecodeMemoryLimit((int) config('documents.extraction.pdf_decode_memory_bytes'));
 
         try {
-            $text = (new Parser([], $config))->parseFile($path)->getText();
+            $document = (new Parser([], $config))->parseFile($path);
+            $builder = new PdfPageTextBuilder;
+            // Comme Document::getText() : une page après l'autre, séparées par une ligne vide.
+            $text = implode("\n\n", array_map($builder->build(...), $document->getPages()));
         } catch (Throwable $exception) {
             $failure = str_contains($exception->getMessage(), self::ENCRYPTED_MESSAGE)
                 ? ExtractionFailure::ProtectedPdf

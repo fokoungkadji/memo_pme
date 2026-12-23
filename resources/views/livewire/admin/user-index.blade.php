@@ -89,7 +89,7 @@
                     <li wire:key="user-card-{{ $user->id }}">
                         <a href="{{ route('admin.users.show', $user) }}" class="group block rounded-card border border-line bg-surface p-4 transition-colors hover:border-accent">
                             <p class="break-words font-medium text-ink group-hover:text-accent">{{ $user->name }}</p>
-                            <p class="mt-0.5 break-all text-sm text-ink-soft">{{ $user->email }}</p>
+                            <p class="mt-0.5 break-words text-sm text-ink-soft">{{ $user->email }}</p>
                             <x-admin.user-status :user="$user" class="mt-2" />
                             <p class="mt-2 text-xs tabular-nums text-muted">
                                 {{ $user->documents_count }} {{ $user->documents_count > 1 ? 'documents' : 'document' }} ·

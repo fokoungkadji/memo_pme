@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Concerns;
 
+use App\Support\Duration;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 
@@ -23,7 +24,7 @@ trait LimitsAttempts
         if ($blocked !== null) {
             throw ValidationException::withMessages([
                 $field => __('auth.too_many_requests', [
-                    'seconds' => RateLimiter::availableIn($blocked['key']),
+                    'delay' => Duration::format(RateLimiter::availableIn($blocked['key'])),
                 ]),
             ]);
         }

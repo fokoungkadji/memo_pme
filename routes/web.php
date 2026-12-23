@@ -44,7 +44,8 @@ Route::get('/verification-email/{id}/{hash}', VerifyEmailController::class)
     ->middleware(['throttle:verification', 'signed'])
     ->name('verification.verify');
 
-Route::middleware(['throttle:60,1', 'auth', 'auth.session', 'active'])->group(function (): void {
+// `no-store` : aucune page connectée (ni d'administration) ne réapparaît avec le bouton Retour après la déconnexion.
+Route::middleware(['throttle:60,1', 'auth', 'auth.session', 'active', 'no-store'])->group(function (): void {
     Route::get('/verification-email', VerifyEmail::class)->name('verification.notice');
     Route::view('/profil', 'profile')->name('profile');
     Route::post('/deconnexion', LogoutController::class)->name('logout');

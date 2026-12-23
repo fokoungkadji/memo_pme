@@ -69,6 +69,12 @@ final class DocumentUploadRules
             return;
         }
 
+        if ($value->getSize() === 0) {
+            $fail(__('documents.empty_file'));
+
+            return;
+        }
+
         $extension = strtolower($value->getClientOriginalExtension());
         $allowedExtensions = array_map(fn (DocumentType $type): string => $type->value, DocumentType::cases());
 

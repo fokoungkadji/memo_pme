@@ -5,6 +5,7 @@ use App\Http\Controllers\HealthController;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Http\Middleware\EnsureApiAccountIsUsable;
 use App\Http\Middleware\LimitApiRequestsByIp;
+use App\Http\Middleware\PreventPrivatePageCaching;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetNoReferrerPolicy;
 use App\Livewire\Auth\VerifyEmail;
@@ -56,6 +57,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'abilities' => CheckAbilities::class,
             'auth.session' => AuthenticateSession::class,
             'no-referrer' => SetNoReferrerPolicy::class,
+            'no-store' => PreventPrivatePageCaching::class,
         ]);
 
         // Limite par IP de l'API : avant l'authentification, sinon un jeton faux n'est jamais compté.

@@ -53,6 +53,18 @@ class RegisterTest extends TestCase
             ->assertSeeHtml('aria-describedby="password-help password-strength password-error"');
     }
 
+    public function test_a_weak_password_and_a_wrong_confirmation_are_both_displayed(): void
+    {
+        Livewire::test(Register::class)
+            ->set('name', 'Alice')
+            ->set('email', 'alice@example.com')
+            ->set('password', 'court')
+            ->set('password_confirmation', 'autre')
+            ->call('register')
+            ->assertSee('Les deux mots de passe ne sont pas identiques.')
+            ->assertSee('au moins 12 caractères');
+    }
+
     public function test_authenticated_users_are_redirected_away_from_registration(): void
     {
         $this->actingAs(User::factory()->create())

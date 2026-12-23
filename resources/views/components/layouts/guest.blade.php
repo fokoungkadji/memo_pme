@@ -25,5 +25,7 @@
             <x-theme-picker :theme="$theme" variant="compact" class="mt-6" />
         @endif
     </main>
+
+    <x-connection-alert />
 </body>
 </html>

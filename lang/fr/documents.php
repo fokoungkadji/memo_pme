@@ -4,6 +4,7 @@ return [
     'uploaded' => 'Votre document a été ajouté.',
     'saved' => 'Les informations du document ont été enregistrées.',
     'deleted' => 'Le document a été supprimé.',
+    'empty_file' => 'Ce fichier est vide.',
     'invalid_type' => 'Ce fichier n’est pas accepté : déposez un document TXT, PDF ou DOCX.',
     'format_not_allowed' => 'Ce format n’est pas autorisé : seuls les fichiers TXT, PDF et DOCX sont acceptés.',
     'extension_mismatch' => 'Le contenu de ce fichier ne correspond pas à son extension (c’est un fichier :type). Renommez-le avec la bonne extension ou choisissez un autre fichier.',

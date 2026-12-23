@@ -42,7 +42,7 @@ final class ApiErrorResponse
         $seconds = RateLimiter::availableIn($limiterKey);
 
         return self::make(Response::HTTP_TOO_MANY_REQUESTS, 'upload_limit', ['Retry-After' => $seconds], replace: [
-            'seconds' => (string) $seconds,
+            'delay' => Duration::format($seconds),
         ]);
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Livewire\Auth;
 
 use App\Models\User;
+use App\Support\Duration;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\QueryException;
@@ -123,7 +124,7 @@ class Register extends Component
 
         throw ValidationException::withMessages([
             'email' => __('auth.register_throttle', [
-                'seconds' => RateLimiter::availableIn($this->throttleKey()),
+                'delay' => Duration::format(RateLimiter::availableIn($this->throttleKey())),
             ]),
         ]);
     }

@@ -477,6 +477,109 @@ window.addEventListener('page-title-updated', (event) => {
     document.title = appName === '' ? title : `${title} — ${appName}`;
 });
 
+/**
+ * Message de problème de connexion (composant `x-connection-alert`, présent dans les deux
+ * layouts). Il est affiché par l'événement `connection-problem` et retiré dès qu'une requête
+ * Livewire réussit (`connection-recovered`). Le texte est fixé ici : jamais de détail technique.
+ */
+const connectionAlert = () => ({
+    message: '',
+
+    show(event) {
+        this.message = String(event.detail?.message ?? '');
+    },
+
+    hide() {
+        this.message = '';
+    },
+
+    get visible() {
+        return this.message !== '';
+    },
+});
+
+const CONNECTION_MESSAGES = {
+    offline: 'Connexion perdue. Vérifiez votre réseau, puis réessayez.',
+    timeout: 'Le serveur met trop de temps à répondre. Réessayez dans un instant.',
+    expired: 'Votre session a expiré. Rechargez la page, puis réessayez.',
+    tooMany: 'Trop de demandes en peu de temps. Patientez un instant, puis réessayez.',
+    server: 'Une erreur est survenue. Réessayez dans un instant.',
+};
+
+/** Au-delà, une requête Livewire est abandonnée : large, car une réponse du modèle local peut durer 45 à 90 s. */
+const REQUEST_TIMEOUT_MS = 180000;
+
+/**
+ * `wire:loading.attr="disabled"` restaure l'attribut tel qu'il était à l'envoi : sur un succès, le
+ * rendu du serveur remplace le bouton et masque le défaut, mais après un échec il n'y a aucun rendu
+ * et le bouton resterait désactivé. On remet donc à zéro, une fois Livewire passé, ce que
+ * `wire:loading` a pu laisser derrière lui (attribut `disabled`, classe d'atténuation).
+ */
+const releaseLoadingState = () => {
+    document.querySelectorAll('[wire\\:loading\\.attr="disabled"]').forEach((element) => {
+        element.removeAttribute('disabled');
+    });
+
+    document.querySelectorAll('[wire\\:loading\\.class]').forEach((element) => {
+        element.classList.remove(...element.getAttribute('wire:loading.class').split(' ').filter(Boolean));
+    });
+};
+
+const announceConnectionProblem = (key) => {
+    setTimeout(releaseLoadingState, 0);
+    window.dispatchEvent(new CustomEvent('connection-problem', { detail: { message: CONNECTION_MESSAGES[key] } }));
+};
+
+/**
+ * Gestionnaire global des échecs de requêtes Livewire : réseau coupé, délai dépassé, erreur
+ * du serveur. Il remplace les boîtes de dialogue en anglais de Livewire (`confirm()` de
+ * session expirée, fenêtre HTML d'erreur) par un message français, et garantit que les boutons
+ * désactivés pendant l'envoi (`wire:loading`) redeviennent actifs.
+ */
+document.addEventListener('livewire:init', () => {
+    Livewire.interceptRequest(({ request, onSuccess, onFailure, onError, onCancel, onFinish }) => {
+        let timedOut = false;
+        const timer = setTimeout(() => {
+            timedOut = true;
+            request.cancel();
+        }, REQUEST_TIMEOUT_MS);
+        const stopTimer = () => clearTimeout(timer);
+
+        onSuccess(() => {
+            stopTimer();
+            window.dispatchEvent(new CustomEvent('connection-recovered'));
+        });
+
+        onFailure(() => {
+            stopTimer();
+            announceConnectionProblem('offline');
+        });
+
+        onCancel(() => {
+            stopTimer();
+
+            if (timedOut) {
+                announceConnectionProblem('timeout');
+            }
+        });
+
+        onError(({ response, preventDefault }) => {
+            stopTimer();
+            preventDefault();
+
+            if (response.status === 419) {
+                announceConnectionProblem('expired');
+            } else if (response.status === 429) {
+                announceConnectionProblem('tooMany');
+            } else {
+                announceConnectionProblem('server');
+            }
+        });
+
+        onFinish(stopTimer);
+    });
+});
+
 document.addEventListener('alpine:init', () => {
     Alpine.data('sidebar', sidebar);
     Alpine.data('themePicker', themePicker);
@@ -489,4 +592,5 @@ document.addEventListener('alpine:init', () => {
     Alpine.data('uploadProgress', uploadProgress);
     Alpine.data('confirmDialog', confirmDialog);
     Alpine.data('copyToken', copyToken);
+    Alpine.data('connectionAlert', connectionAlert);
 });

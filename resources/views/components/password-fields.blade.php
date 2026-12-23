@@ -14,7 +14,12 @@
             <p id="password-error" role="alert" class="mt-1 flex items-start gap-1.5 text-sm text-danger" x-cloak
                x-show="showServerError">
                 <x-icon name="exclamation-circle" size="size-4 mt-0.5" />
-                <span>{{ $message }}</span>
+                {{-- Toutes les erreurs du champ à la fois (complexité ET confirmation), pas seulement la première. --}}
+                <span class="space-y-1">
+                    @foreach ($errors->get('password') as $passwordError)
+                        <span class="block">{{ $passwordError }}</span>
+                    @endforeach
+                </span>
             </p>
         @enderror
 

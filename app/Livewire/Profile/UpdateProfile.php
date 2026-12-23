@@ -76,6 +76,8 @@ class UpdateProfile extends Component
         $validated = $this->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
+        ], [
+            'email.unique' => __('profile.email_taken'),
         ]);
 
         $emailChanged = $validated['email'] !== Str::lower($user->email);
@@ -140,7 +142,7 @@ class UpdateProfile extends Component
         try {
             $user->save();
         } catch (UniqueConstraintViolationException) {
-            $this->addError('email', __('validation.custom.email.unique'));
+            $this->addError('email', __('profile.email_taken'));
 
             return false;
         } catch (QueryException $exception) {

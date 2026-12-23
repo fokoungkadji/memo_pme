@@ -5,6 +5,7 @@ namespace Tests\Feature\Documents;
 use App\Livewire\Documents\ShowDocument;
 use App\Models\Document;
 use App\Models\User;
+use App\Support\ByteSize;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
@@ -30,6 +31,17 @@ class ShowDocumentTest extends TestCase
             ->assertSee('Signé en janvier')
             ->assertSee('contrat-2026.pdf')
             ->assertSee(route('documents.download', $document));
+    }
+
+    public function test_the_detail_page_shows_the_file_size(): void
+    {
+        $user = User::factory()->create();
+        $document = Document::factory()->for($user)->create(['size_bytes' => 2_621_440]);
+
+        $this->actingAs($user)
+            ->get(route('documents.show', $document))
+            ->assertOk()
+            ->assertSeeInOrder(['Taille', ByteSize::format(2_621_440)]);
     }
 
     public function test_another_user_gets_a_not_found_page_for_the_document(): void

@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'email_taken' => 'Cette adresse est déjà utilisée par un autre compte.',
     'saved' => 'Vos informations ont été enregistrées.',
     'password_changed' => 'Votre mot de passe a été modifié.',
     'verification_pending' => 'Votre adresse email n’est pas encore validée.',
