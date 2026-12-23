@@ -65,7 +65,7 @@ const passwordFields = (password, confirmation, minLength, maxLength, maxBytes) 
         }
 
         if (new TextEncoder().encode(value).length > this.maxBytes) {
-            return 'Le mot de passe est trop long : les lettres accentuées et les emojis comptent pour plusieurs caractères. Raccourcissez-le.';
+            return 'Le mot de passe est trop long : les lettres accentuées et les emojis comptent pour plusieurs caractères. Raccourcissez-le.';
         }
 
         return '';
@@ -232,6 +232,28 @@ const headerName = () => ({
 });
 
 /**
+ * Pastille de la barre repliée : initiale du nom (lien vers le profil) et infobulle avec le
+ * nom. Même principe que headerName : le nom de départ est lu dans le texte échappé par Blade.
+ */
+const userBadge = () => ({
+    name: '',
+
+    init() {
+        this.name = this.$refs.name.textContent.trim();
+    },
+
+    rename(event) {
+        this.name = event.detail.name;
+    },
+
+    get initial() {
+        const [first = ''] = Array.from(this.name.trim());
+
+        return first.toLocaleUpperCase('fr');
+    },
+});
+
+/**
  * Copie du jeton d'API tout juste créé (page Profil). Le jeton est lu dans le champ
  * (x-ref="token"), jamais écrit dans un attribut JavaScript. Si le presse-papiers est
  * refusé (page non sécurisée, permission), le texte est sélectionné pour une copie manuelle.
@@ -253,7 +275,7 @@ const copyToken = () => ({
             this.status = 'Jeton copié dans le presse-papiers.';
         } catch {
             this.selectToken();
-            this.status = 'Copie automatique impossible : le jeton est sélectionné, copiez-le avec Ctrl+C.';
+            this.status = 'Copie automatique impossible : le jeton est sélectionné, copiez-le avec Ctrl+C.';
         }
 
         setTimeout(() => {
@@ -475,6 +497,43 @@ const applyTheme = (preference) => {
 window.matchMedia(DARK_SCHEME_QUERY).addEventListener('change', () => {
     if (document.documentElement.dataset.themePreference === 'system') {
         applyTheme('system');
+    }
+});
+
+/** Même durée que App\Support\ThemePreference::COOKIE_MINUTES (un an). */
+const THEME_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
+
+/**
+ * Sélecteur autonome des pages d'erreur (<x-theme-picker standalone>) : Alpine n'y est pas
+ * chargé, et une page 500 ou 503 peut n'avoir ni base ni session. Le choix est appliqué et
+ * gardé dans le cookie `theme` (lu par le serveur au prochain affichage) ; si la page a une
+ * session (jeton CSRF), il est aussi enregistré dans le compte, sans attendre la réponse.
+ */
+document.addEventListener('submit', (event) => {
+    const form = event.target;
+    const value = event.submitter?.value;
+
+    if (!(form instanceof HTMLFormElement) || !form.hasAttribute('data-standalone-theme-picker') || !Object.hasOwn(THEME_LABELS, value)) {
+        return;
+    }
+
+    event.preventDefault();
+    applyTheme(value);
+
+    const secure = window.location.protocol === 'https:' ? '; Secure' : '';
+    document.cookie = `theme=${value}; path=/; max-age=${THEME_COOKIE_MAX_AGE}; SameSite=Lax${secure}`;
+
+    form.querySelectorAll('button[name="theme"]').forEach((button) => {
+        button.setAttribute('aria-pressed', button.value === value ? 'true' : 'false');
+    });
+
+    if (form.querySelector('input[name="_token"]')?.value) {
+        fetch(form.action, {
+            method: 'POST',
+            body: new FormData(form, event.submitter),
+            headers: { Accept: 'application/json' },
+            credentials: 'same-origin',
+        }).catch(() => {});
     }
 });
 
@@ -704,6 +763,7 @@ document.addEventListener('alpine:init', () => {
     Alpine.data('adminDeleteAccount', adminDeleteAccount);
     Alpine.data('focusOnShow', focusOnShow);
     Alpine.data('headerName', headerName);
+    Alpine.data('userBadge', userBadge);
     Alpine.data('uploadProgress', uploadProgress);
     Alpine.data('fileInput', fileInput);
     Alpine.data('confirmDialog', confirmDialog);

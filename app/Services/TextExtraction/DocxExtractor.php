@@ -46,7 +46,7 @@ class DocxExtractor implements TextExtractor
             $this->assertArchiveIsSafe($zip);
             $xml = $this->readDocumentXml($zip);
         } catch (ErrorException $exception) {
-            throw new ExtractionException(ExtractionFailure::Corrupted, 'Lecture de l’archive impossible : '.$exception->getMessage(), $exception);
+            throw new ExtractionException(ExtractionFailure::Corrupted, 'Lecture de l’archive impossible : '.$exception->getMessage(), $exception);
         } finally {
             $zip->close();
         }
@@ -137,14 +137,14 @@ class DocxExtractor implements TextExtractor
             $reader->close();
 
             if (libxml_get_errors() !== []) {
-                throw new ExtractionException(ExtractionFailure::Corrupted, 'XML du document Word invalide : '.trim(libxml_get_errors()[0]->message));
+                throw new ExtractionException(ExtractionFailure::Corrupted, 'XML du document Word invalide : '.trim(libxml_get_errors()[0]->message));
             }
 
             return $text;
         } catch (ExtractionException $exception) {
             throw $exception;
         } catch (Throwable $exception) {
-            throw new ExtractionException(ExtractionFailure::Corrupted, 'XML du document Word illisible : '.$exception->getMessage(), $exception);
+            throw new ExtractionException(ExtractionFailure::Corrupted, 'XML du document Word illisible : '.$exception->getMessage(), $exception);
         } finally {
             libxml_clear_errors();
             libxml_use_internal_errors($previousErrorMode);

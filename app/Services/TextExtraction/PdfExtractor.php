@@ -43,11 +43,11 @@ class PdfExtractor implements TextExtractor
                 ? ExtractionFailure::ProtectedPdf
                 : ExtractionFailure::Corrupted;
 
-            throw new ExtractionException($failure, 'Lecture du PDF impossible : '.$exception->getMessage(), $exception);
+            throw new ExtractionException($failure, 'Lecture du PDF impossible : '.$exception->getMessage(), $exception);
         }
 
         if (preg_match('/[\p{L}\p{N}]/u', mb_scrub($text, 'UTF-8')) !== 1) {
-            throw new ExtractionException(ExtractionFailure::ScannedPdf, 'Le PDF ne contient ni lettre ni chiffre (image scannée ?).');
+            throw new ExtractionException(ExtractionFailure::ScannedPdf, 'Le PDF ne contient ni lettre ni chiffre (image scannée ?).');
         }
 
         return $text;

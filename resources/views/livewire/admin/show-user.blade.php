@@ -16,9 +16,9 @@
         <div class="space-y-6 lg:col-span-2">
             @if ($notice !== null)
                 {{-- Le bouton cliqué disparaît avec l'action : le focus passe au message (focusOnShow). --}}
-                <div wire:key="status-notice-{{ $noticeCount }}" x-data="focusOnShow" tabindex="-1" class="rounded-card">
+                <x-focus-notice wire:key="status-notice-{{ $noticeCount }}">
                     <x-alert type="success">{{ $notice }}</x-alert>
-                </div>
+                </x-focus-notice>
             @endif
 
             @error('action')
@@ -44,9 +44,9 @@
                         @endif
                     </dd>
 
-                    <dt class="font-medium text-muted">Inscrit le</dt>
+                    <dt class="font-medium text-muted">Inscription</dt>
                     <dd class="tabular-nums sm:col-span-2">
-                        <time datetime="{{ $account->created_at?->toIso8601String() }}">{{ $account->created_at?->timezone($timezone)->format('d/m/Y à H:i') }}</time>
+                        le <time datetime="{{ $account->created_at?->toIso8601String() }}">{{ $account->created_at?->timezone($timezone)->format('d/m/Y à H:i') }}</time>
                     </dd>
 
                     <dt class="font-medium text-muted">Documents</dt>
@@ -57,10 +57,10 @@
                         @endif
                     </dd>
 
-                    <dt class="font-medium text-muted">Crédits</dt>
+                    <dt class="font-medium text-muted">Requêtes achetées</dt>
                     <dd class="tabular-nums sm:col-span-2">{{ \App\Support\NumberFormat::integer($account->credits_balance) }}</dd>
 
-                    <dt class="font-medium text-muted">Requêtes gratuites restantes</dt>
+                    <dt class="font-medium text-muted">Requêtes offertes</dt>
                     <dd class="tabular-nums sm:col-span-2">{{ \App\Support\NumberFormat::integer($account->free_requests_left) }}</dd>
 
                     <dt class="font-medium text-muted">Abonnement</dt>
@@ -113,7 +113,7 @@
         <div class="space-y-6 lg:self-start">
             @if ($isOwnAccount)
                 <x-alert type="info">
-                    C’est votre propre compte : pour ne pas vous bloquer vous-même, l’administration ne permet ni de le désactiver ni de le supprimer.
+                    C’est votre propre compte : pour ne pas vous bloquer vous-même, l’administration ne permet ni de le désactiver ni de le supprimer.
                     Pour modifier vos informations ou supprimer ce compte, passez par votre <a href="{{ route('profile') }}" class="link">page Profil</a>.
                 </x-alert>
             @endif
@@ -122,7 +122,7 @@
                 <x-card title="Désactiver le compte" heading-id="deactivate-title">
                     <p class="mt-2 text-sm text-muted">Le titulaire est déconnecté de toutes ses sessions et ne peut plus se connecter. Ses documents sont gardés.</p>
 
-                    <x-confirm-modal id="deactivate-confirmation" title="Désactiver ce compte ?">
+                    <x-confirm-modal id="deactivate-confirmation" title="Désactiver ce compte ?">
                         <x-slot:trigger>
                             <x-button variant="secondary" x-on:click="show()" aria-haspopup="dialog" aria-controls="deactivate-confirmation" class="mt-4 w-full">
                                 Désactiver ce compte
@@ -150,7 +150,7 @@
                 <x-card title="Supprimer le compte" heading-id="delete-account-title" tone="danger">
                     <p class="mt-2 text-sm text-muted">Le compte, ses documents et leurs fichiers sont supprimés définitivement. Le journal d’activité est gardé, sans lien vers le compte.</p>
 
-                    <x-confirm-modal id="delete-account-confirmation" title="Supprimer définitivement ce compte ?"
+                    <x-confirm-modal id="delete-account-confirmation" title="Supprimer définitivement ce compte ?"
                                      :controller="'adminDeleteAccount('.($errors->has('confirmationEmail') ? 'true' : 'false').')'"
                                      x-on:admin-delete-refused.window="focusField()">
                         <x-slot:trigger>
@@ -161,7 +161,7 @@
                         </x-slot:trigger>
 
                         <form wire:submit="deleteAccount" class="space-y-5" novalidate>
-                            <p class="text-sm text-muted">Pour confirmer, recopiez l’adresse email du compte : <strong class="text-ink"><x-email-address :address="$account->email" /></strong></p>
+                            <p class="text-sm text-muted">Pour confirmer, recopiez l’adresse email du compte : <strong class="text-ink"><x-email-address :address="$account->email" /></strong></p>
 
                             <x-field for="confirmation_email" label="Adresse email du compte" error="confirmationEmail">
                                 <x-input type="email" wire:model="confirmationEmail" autocomplete="off" required x-ref="confirmationField" />

@@ -52,6 +52,19 @@ class ThemeControllerTest extends TestCase
     }
 
     /**
+     * Le sélecteur autonome des pages d'erreur (sans session) réécrit ce cookie en JavaScript :
+     * un cookie HttpOnly ne pourrait pas être remplacé par le navigateur.
+     */
+    public function test_the_theme_cookie_can_be_rewritten_by_the_error_page_picker(): void
+    {
+        $cookie = $this->postJson(route('theme.update'), ['theme' => 'dark'])->getCookie(ThemePreference::COOKIE, decrypt: false);
+
+        $this->assertNotNull($cookie);
+        $this->assertFalse($cookie->isHttpOnly());
+        $this->assertSame('lax', $cookie->getSameSite());
+    }
+
+    /**
      * @return array<string, array{0: mixed}>
      */
     public static function invalidThemes(): array

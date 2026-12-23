@@ -12,7 +12,7 @@
                 <x-input type="email" wire:model="email" autocomplete="username" required maxlength="{{ \App\Models\User::EMAIL_MAX_LENGTH }}" />
             </x-field>
 
-            <x-password-fields />
+            <x-password-fields label="Nouveau mot de passe" confirmation-label="Confirmer le nouveau mot de passe" />
 
             <x-button type="submit" wire:loading.attr="disabled" class="w-full">
                 <span wire:loading.remove wire:target="resetPassword">Réinitialiser le mot de passe</span>

@@ -16,6 +16,6 @@ class ImmutableInvoiceException extends LogicException
      */
     public static function forColumns(array $columns): self
     {
-        return new self('Une facture émise est immuable, colonnes refusées : '.implode(', ', $columns).'.');
+        return new self('Une facture émise est immuable, colonnes refusées : '.implode(', ', $columns).'.');
     }
 }

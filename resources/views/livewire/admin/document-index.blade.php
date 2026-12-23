@@ -1,15 +1,15 @@
 <div>
-    @if (session('status'))
-        <x-alert type="success" class="mb-4">{{ session('status') }}</x-alert>
-    @endif
-
     <x-page-header title="Tous les documents" description="Les documents de tous les comptes. L’ouverture du détail d’un document est inscrite au journal." />
+
+    @if (session('status'))
+        <x-focus-notice class="mt-4"><x-alert type="success">{{ session('status') }}</x-alert></x-focus-notice>
+    @endif
 
     <x-admin-nav current="documents" class="mt-6" />
 
     <div class="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <x-field for="document_search" label="Rechercher (titre, propriétaire)" class="sm:col-span-2">
-            <x-input type="search" wire:model.live.debounce.300ms="search" maxlength="255" placeholder="Ex. : contrat ou martin" />
+            <x-input type="search" wire:model.live.debounce.300ms="search" maxlength="255" placeholder="Ex. : contrat ou martin" />
         </x-field>
         <x-field for="document_type" label="Format">
             <x-input as="select" wire:model.live="type">

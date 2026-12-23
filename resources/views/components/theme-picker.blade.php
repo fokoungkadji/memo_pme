@@ -1,4 +1,4 @@
-@props(['theme', 'variant' => 'compact'])
+@props(['theme', 'variant' => 'compact', 'standalone' => false])
 
 {{--
     Sélecteur du thème : Clair, Sombre, Système. Un vrai formulaire (POST /theme), qui
@@ -13,6 +13,10 @@
 
     url() et non route() : les pages 500 et 503 utilisent ce composant et sont parfois
     rendues avant le chargement des routes.
+
+    Autonome (`standalone`, pages d'erreur) : Alpine n'y est pas chargé et une page 500 ou 503
+    peut n'avoir ni base ni session. Un script de resources/js/app.js applique le thème et l'écrit
+    dans le cookie `theme` ; il l'envoie aussi au serveur si la page a un jeton CSRF (session active).
 --}}
 @php
     $variants = [
@@ -33,20 +37,27 @@
         ],
     ];
 
-    $classes = $variants[$variant] ?? throw new InvalidArgumentException("Variante de sélecteur de thème inconnue : {$variant}");
+    $classes = $variants[$variant] ?? throw new InvalidArgumentException("Variante de sélecteur de thème inconnue : {$variant}");
 @endphp
 
+@if ($standalone)
+<form method="POST" action="{{ url('/theme') }}" data-standalone-theme-picker {{ $attributes }}>
+    @if (request()->hasSession() && request()->session()->isStarted())
+        @csrf
+    @endif
+@else
 <form method="POST" action="{{ url('/theme') }}"
       x-data="themePicker('{{ $theme->value }}')"
       x-on:submit.prevent="choose($event)"
       x-on:theme-changed.window="sync($event)"
       {{ $attributes }}>
     @csrf
+@endif
 
     <div role="group" aria-label="Thème de l’interface" class="{{ $classes['group'] }}">
         @foreach (\App\Enums\Theme::cases() as $option)
             <button type="submit" name="theme" value="{{ $option->value }}" aria-pressed="{{ $option === $theme ? 'true' : 'false' }}"
-                    x-bind:aria-pressed="pressed('{{ $option->value }}')"
+                    @unless ($standalone) x-bind:aria-pressed="pressed('{{ $option->value }}')" @endunless
                     @if ($variant === 'compact') title="{{ $option->label() }}" @endif
                     class="{{ $classes['button'] }}">
                 <x-icon :name="$option->icon()" :size="$classes['icon']" />
@@ -55,5 +66,7 @@
         @endforeach
     </div>
 
-    <p role="status" class="mt-2 text-xs text-danger empty:hidden" x-text="statusMessage"></p>
+    @unless ($standalone)
+        <p role="status" class="mt-2 text-xs text-danger empty:hidden" x-text="statusMessage"></p>
+    @endunless
 </form>

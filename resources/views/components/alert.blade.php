@@ -14,7 +14,7 @@
         'error' => ['bg-danger-soft text-danger', 'x-circle', 'alert'],
     ];
 
-    [$colours, $icon, $role] = $styles[$type] ?? throw new InvalidArgumentException("Type de message inconnu : {$type}");
+    [$colours, $icon, $role] = $styles[$type] ?? throw new InvalidArgumentException("Type de message inconnu : {$type}");
 @endphp
 
 <div {{ $attributes->merge(['role' => $role])->class(['flex items-start gap-2.5 rounded-lg px-3.5 py-3 text-sm', $colours]) }}>

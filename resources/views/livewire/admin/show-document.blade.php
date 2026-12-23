@@ -71,7 +71,7 @@
             <x-card title="Supprimer le document" heading-id="admin-document-delete-title" tone="danger">
                 <p class="mt-2 text-sm text-muted">Le fichier et tout ce qui a été tiré de son contenu seront supprimés définitivement. La suppression est inscrite au journal.</p>
 
-                <x-confirm-modal id="admin-document-delete-confirmation" title="Supprimer ce document ?">
+                <x-confirm-modal id="admin-document-delete-confirmation" title="Supprimer ce document ?">
                     <x-slot:trigger>
                         <x-button variant="danger" x-on:click="show()" aria-haspopup="dialog" aria-controls="admin-document-delete-confirmation" class="mt-4 w-full sm:w-auto">
                             <x-icon name="trash" />
@@ -79,7 +79,7 @@
                         </x-button>
                     </x-slot:trigger>
 
-                    <p class="text-sm text-muted">Voulez-vous vraiment supprimer « {{ $document->title }} »@if ($document->user !== null), qui appartient à {{ $document->user->name }}@endif ? Cette action est définitive.</p>
+                    <p class="text-sm text-muted">Voulez-vous vraiment supprimer « {{ $document->title }} »@if ($document->user !== null), qui appartient à {{ $document->user->name }}@endif ? Cette action est définitive.</p>
 
                     <x-slot:actions>
                         <x-button variant="secondary" x-on:click="cancel()">Annuler</x-button>

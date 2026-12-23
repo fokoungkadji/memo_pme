@@ -3,7 +3,9 @@
 namespace App\Services;
 
 use App\Enums\ActivityAction;
+use App\Enums\ActivitySubject;
 use App\Exceptions\LastAdminException;
+use App\Models\ActivityLog;
 use App\Models\User;
 use App\Support\AccountSessions;
 use Illuminate\Support\Facades\DB;
@@ -13,7 +15,8 @@ use Illuminate\Support\Facades\DB;
  *
  * Les documents, morceaux, conversations et messages disparaissent par cascade en
  * base ; les fichiers stockés, les sessions et les jetons de l'API sont supprimés ici.
- * Le journal est gardé : ses lignes passent à `user_id` null (clé étrangère).
+ * Le journal est gardé : ses lignes passent à `user_id` null (clé étrangère), et le titre
+ * de ses documents y est remplacé par un texte neutre (docs/security.md, § 10).
  * Les droits sont contrôlés avant l'appel (mot de passe ou UserPolicy).
  */
 class AccountDeletionService
@@ -67,9 +70,35 @@ class AccountDeletionService
         return DB::transaction(function () use ($account): array {
             /** @var list<string> $filePaths */
             $filePaths = $account->documents()->pluck('file_path')->all();
+            $this->anonymizeDocumentTitles($account);
             $account->delete();
 
             return $filePaths;
         }, self::TRANSACTION_ATTEMPTS);
+    }
+
+    /**
+     * Le titre d'un document peut être personnel (« Bilan médical… ») : il disparaît de toutes
+     * les lignes qui visent un document du compte, les siennes comme celles des administrateurs
+     * qui l'ont consulté. Documents du compte : ceux qu'il a encore et ceux que ses propres lignes
+     * de dépôt nomment (supprimés par lui avant son compte). Les documents d'autres comptes qu'il
+     * a consultés comme administrateur gardent leur titre.
+     */
+    private function anonymizeDocumentTitles(User $account): void
+    {
+        $uploadedDocumentIds = ActivityLog::query()
+            ->where('user_id', $account->id)
+            ->where('action', ActivityAction::DocumentUpload)
+            ->where('subject_type', ActivitySubject::Document)
+            ->whereNotNull('subject_id')
+            ->select('subject_id');
+
+        ActivityLog::query()
+            ->whereNotNull('subject_label')
+            ->where('subject_type', ActivitySubject::Document)
+            ->where(fn ($query) => $query
+                ->whereIn('subject_id', $account->documents()->select('id'))
+                ->orWhereIn('subject_id', $uploadedDocumentIds))
+            ->update(['subject_label' => ActivityLog::ANONYMIZED_DOCUMENT_LABEL]);
     }
 }

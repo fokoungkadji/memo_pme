@@ -1,8 +1,11 @@
+@props(['label' => 'Mot de passe', 'confirmationLabel' => 'Confirmer le mot de passe'])
+
+{{-- Libellés : « Nouveau mot de passe » quand l'utilisateur remplace le sien (profil, réinitialisation). --}}
 {{-- Logique de l'indicateur : Alpine.data('passwordFields') dans resources/js/app.js (la CSP interdit le JavaScript dans les attributs). --}}
 <div x-data="passwordFields($wire.$entangle('password'), $wire.$entangle('password_confirmation'), {{ \App\Livewire\Auth\Register::MIN_LENGTH }}, {{ \App\Livewire\Auth\Register::MAX_LENGTH }}, {{ \App\Rules\FitsBcryptLimit::MAX_BYTES }})"
      class="space-y-5">
     <div>
-        <label for="password" class="block text-sm font-medium text-ink">Mot de passe</label>
+        <label for="password" class="block text-sm font-medium text-ink">{{ $label }}</label>
         {{-- aria-invalid et la référence à l'erreur suivent la visibilité de l'erreur : syncAria() dans resources/js/app.js. --}}
         <input id="password" type="password" x-model="password" x-on:input="markEdited()" autocomplete="new-password" required
                x-ref="password" x-effect="syncAria"
@@ -49,7 +52,7 @@
     </div>
 
     <div>
-        <label for="password_confirmation" class="block text-sm font-medium text-ink">Confirmer le mot de passe</label>
+        <label for="password_confirmation" class="block text-sm font-medium text-ink">{{ $confirmationLabel }}</label>
         <input id="password_confirmation" type="password" x-model="confirmation" x-on:input="markEdited()" autocomplete="new-password" required
                aria-describedby="confirmation-status"
                class="form-control mt-1">

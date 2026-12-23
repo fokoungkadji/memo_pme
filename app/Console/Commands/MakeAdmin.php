@@ -32,13 +32,13 @@ class MakeAdmin extends Command
         }
 
         if (! $user->is_active) {
-            $this->error('Ce compte est désactivé : réactivez-le avant de lui donner le rôle administrateur.');
+            $this->error('Ce compte est désactivé : réactivez-le avant de lui donner le rôle administrateur.');
 
             return self::FAILURE;
         }
 
         if (! $user->hasVerifiedEmail()) {
-            $this->error('Ce compte n’a pas encore validé son adresse email : il ne pourrait pas ouvrir l’administration.');
+            $this->error('Ce compte n’a pas encore validé son adresse email : il ne pourrait pas ouvrir l’administration.');
 
             return self::FAILURE;
         }

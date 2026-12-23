@@ -5,6 +5,7 @@ namespace App\Livewire\Credits;
 use App\Exceptions\InvalidOfferException;
 use App\Exceptions\SubscriptionAlreadyActiveException;
 use App\Livewire\Concerns\LimitsAttempts;
+use App\Livewire\Concerns\StaysWithinLastPage;
 use App\Models\Purchase;
 use App\Models\Subscription;
 use App\Models\User;
@@ -31,6 +32,7 @@ use Livewire\WithPagination;
 class CreditsPage extends Component
 {
     use LimitsAttempts;
+    use StaysWithinLastPage;
     use WithPagination;
 
     private const ACTION_DECAY_SECONDS = 60;
@@ -101,11 +103,7 @@ class CreditsPage extends Component
         $user = $this->user();
         $purchases = $this->purchasesOf($user);
 
-        // Page au-delà de la dernière (?page=999, achat supprimé) : on montre la dernière.
-        if ($purchases->isEmpty() && $purchases->currentPage() > 1) {
-            $this->setPage(max(1, $purchases->lastPage()));
-            $purchases = $this->purchasesOf($user);
-        }
+        $purchases = $this->withinLastPage($purchases, fn () => $this->purchasesOf($user));
 
         return view('livewire.credits.credits-page', [
             'balance' => $credits->balance($user),

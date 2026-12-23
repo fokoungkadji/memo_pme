@@ -15,11 +15,11 @@ class InvoiceAmountsTest extends TestCase
     public static function knownAmounts(): array
     {
         return [
-            'pack 4,90 € à 20 %' => [490, 2000, 408, 82],
-            'pack 14,90 € à 20 %' => [1490, 2000, 1242, 248],
-            'pack 29,90 € à 20 %' => [2990, 2000, 2492, 498],
-            'abonnement 9,90 € à 20 %' => [990, 2000, 825, 165],
-            'taux réduit 5,5 %' => [1055, 550, 1000, 55],
+            'pack 4,90 € à 20 %' => [490, 2000, 408, 82],
+            'pack 14,90 € à 20 %' => [1490, 2000, 1242, 248],
+            'pack 29,90 € à 20 %' => [2990, 2000, 2492, 498],
+            'abonnement 9,90 € à 20 %' => [990, 2000, 825, 165],
+            'taux réduit 5,5 %' => [1055, 550, 1000, 55],
             'taux zéro' => [1234, 0, 1234, 0],
             'montant nul' => [0, 2000, 0, 0],
         ];
@@ -50,9 +50,9 @@ class InvoiceAmountsTest extends TestCase
 
     public function test_it_formats_the_vat_rate_in_french(): void
     {
-        $this->assertSame('20 %', InvoiceAmounts::fromGross(100, 2000)->vatRateLabel());
-        $this->assertSame('5,5 %', InvoiceAmounts::fromGross(100, 550)->vatRateLabel());
-        $this->assertSame('0 %', InvoiceAmounts::fromGross(100, 0)->vatRateLabel());
+        $this->assertSame('20 %', InvoiceAmounts::fromGross(100, 2000)->vatRateLabel());
+        $this->assertSame('5,5 %', InvoiceAmounts::fromGross(100, 550)->vatRateLabel());
+        $this->assertSame('0 %', InvoiceAmounts::fromGross(100, 0)->vatRateLabel());
     }
 
     public function test_it_refuses_a_negative_amount_or_rate(): void

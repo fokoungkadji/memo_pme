@@ -203,7 +203,7 @@ class UploadDocumentTest extends TestCase
                 ->test(UploadDocument::class)
                 ->set('file', UploadedFile::fake()->createWithContent($name, 'Du texte ordinaire'))
                 ->assertHasErrors('file')
-                ->assertSee('Ce format n’est pas autorisé : seuls les fichiers TXT, PDF et DOCX sont acceptés');
+                ->assertSee('Ce format n’est pas autorisé : seuls les fichiers TXT, PDF et DOCX sont acceptés');
         }
     }
 
@@ -229,7 +229,7 @@ class UploadDocumentTest extends TestCase
     public static function refusedFiles(): array
     {
         return [
-            'format interdit' => ['archive.zip', 'Du texte ordinaire', 'Ce format n’est pas autorisé : seuls les fichiers TXT, PDF et DOCX sont acceptés.'],
+            'format interdit' => ['archive.zip', 'Du texte ordinaire', 'Ce format n’est pas autorisé : seuls les fichiers TXT, PDF et DOCX sont acceptés.'],
             'fichier vide' => ['vide.txt', '', 'Ce fichier est vide.'],
         ];
     }

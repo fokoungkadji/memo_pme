@@ -12,14 +12,14 @@
         Nous avons envoyé un lien de validation à <strong class="break-words font-semibold text-ink">{{ $email }}</strong>.
         Cliquez dessus pour activer votre compte. Le lien est valable {{ config('auth.verification.expire', 60) }} minutes.
     </p>
-    <p class="mt-2 text-sm leading-relaxed text-muted">Vous ne le trouvez pas ? Regardez dans vos courriers indésirables, ou demandez un nouvel email.</p>
+    <p class="mt-2 text-sm leading-relaxed text-muted">Vous ne le trouvez pas ? Regardez dans vos courriers indésirables, ou demandez un nouvel email.</p>
 
     @if ($resent)
-        <x-alert type="success" class="mt-4">{{ __('auth.verification_resent') }}</x-alert>
+        <x-focus-notice class="mt-4"><x-alert type="success">{{ __('auth.verification_resent') }}</x-alert></x-focus-notice>
     @endif
 
     @error('resend')
-        <x-alert type="error" class="mt-4">{{ $message }}</x-alert>
+        <x-focus-notice class="mt-4"><x-alert type="error">{{ $message }}</x-alert></x-focus-notice>
     @enderror
 
     <x-button wire:click="resend" wire:loading.attr="disabled" class="mt-6 w-full">
@@ -28,7 +28,7 @@
     </x-button>
 
     <p class="mt-4 text-sm text-muted">
-        Mauvaise adresse ? <a href="{{ route('profile') }}" class="link">Modifier mon profil</a>
+        Mauvaise adresse ? <a href="{{ route('profile') }}" class="link">Modifier mon profil</a>
     </p>
 
     <form method="POST" action="{{ route('logout') }}" class="mt-4">

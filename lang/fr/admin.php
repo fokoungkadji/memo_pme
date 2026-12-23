@@ -1,18 +1,18 @@
 <?php
 
 return [
-    'user_deactivated' => 'Le compte a été désactivé : toutes ses sessions ont été fermées.',
+    'user_deactivated' => 'Le compte a été désactivé : toutes ses sessions ont été fermées.',
     'user_reactivated' => 'Le compte a été réactivé.',
-    'user_already_in_state' => 'Le compte était déjà dans cet état : rien n’a été changé.',
+    'user_already_in_state' => 'Le compte était déjà dans cet état : rien n’a été changé.',
     'user_deleted' => 'Le compte « :name » et ses documents ont été supprimés.',
     'document_deleted' => 'Le document a été supprimé.',
     'email_mismatch' => 'L’adresse saisie ne correspond pas à celle du compte.',
     // Filtres du journal refusés : signalés au lieu d'être ignorés en silence.
     'filters' => [
-        'invalid_ip' => 'Adresse IP non valide : ce filtre est ignoré.',
-        'invalid_from' => 'Date de début non valide : ce filtre est ignoré.',
-        'invalid_to' => 'Date de fin non valide : ce filtre est ignoré.',
-        'inverted_dates' => 'La date de début (:from) est après la date de fin (:to) : aucune action ne peut correspondre. Inversez les deux dates.',
+        'invalid_ip' => 'Adresse IP non valide : ce filtre est ignoré.',
+        'invalid_from' => 'Date de début non valide : ce filtre est ignoré.',
+        'invalid_to' => 'Date de fin non valide : ce filtre est ignoré.',
+        'inverted_dates' => 'La date de début (:from) est après la date de fin (:to) : aucune action ne peut correspondre. Inversez les deux dates.',
     ],
 
     // Libellés des actions du journal (clé : nom du cas de App\Enums\ActivityAction).
@@ -40,13 +40,13 @@ return [
         'SubscriptionStarted' => 'Abonnement souscrit',
         'SubscriptionCancelled' => 'Abonnement résilié',
         'SubscriptionRenewed' => 'Abonnement renouvelé',
-        'AdminUserDeactivated' => 'Admin : compte désactivé',
-        'AdminUserReactivated' => 'Admin : compte réactivé',
-        'AdminUserDeleted' => 'Admin : compte supprimé',
-        'AdminDocumentViewed' => 'Admin : document consulté',
-        'AdminDocumentDeleted' => 'Admin : document supprimé',
-        'AdminInvoiceDownloaded' => 'Admin : facture téléchargée',
-        'InvoiceEmailAbandoned' => 'Facture : email abandonné',
+        'AdminUserDeactivated' => 'Admin : compte désactivé',
+        'AdminUserReactivated' => 'Admin : compte réactivé',
+        'AdminUserDeleted' => 'Admin : compte supprimé',
+        'AdminDocumentViewed' => 'Admin : document consulté',
+        'AdminDocumentDeleted' => 'Admin : document supprimé',
+        'AdminInvoiceDownloaded' => 'Admin : facture téléchargée',
+        'InvoiceEmailAbandoned' => 'Facture : email abandonné',
         'AdminUserPromoted' => 'Rôle administrateur donné',
     ],
 ];

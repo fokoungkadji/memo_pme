@@ -1,15 +1,15 @@
 <div>
-    @if (session('status'))
-        <x-alert type="success" class="mb-4">{{ session('status') }}</x-alert>
-    @endif
+    <x-page-header title="Utilisateurs" description="Tous les comptes de la plateforme : consultez une fiche pour désactiver ou supprimer un compte." />
 
-    <x-page-header title="Utilisateurs" description="Tous les comptes de la plateforme : consultez une fiche pour désactiver ou supprimer un compte." />
+    @if (session('status'))
+        <x-focus-notice class="mt-4"><x-alert type="success">{{ session('status') }}</x-alert></x-focus-notice>
+    @endif
 
     <x-admin-nav current="users" class="mt-6" />
 
     <div class="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <x-field for="user_search" label="Rechercher (nom, email)" class="sm:col-span-2 lg:col-span-1">
-            <x-input type="search" wire:model.live.debounce.300ms="search" maxlength="255" placeholder="Ex. : martin" />
+            <x-input type="search" wire:model.live.debounce.300ms="search" maxlength="255" placeholder="Ex. : martin" />
         </x-field>
         <x-field for="user_role" label="Rôle">
             <x-input as="select" wire:model.live="role">

@@ -6,6 +6,7 @@ use App\Enums\PaymentStatus;
 use App\Enums\PurchaseType;
 use App\Livewire\Concerns\AuthorizesAdmin;
 use App\Livewire\Concerns\KeepsTextQueryParameters;
+use App\Livewire\Concerns\StaysWithinLastPage;
 use App\Models\Purchase;
 use App\Models\User;
 use App\Support\LikePattern;
@@ -28,6 +29,7 @@ class PurchaseIndex extends Component
 {
     use AuthorizesAdmin;
     use KeepsTextQueryParameters;
+    use StaysWithinLastPage;
     use WithPagination;
 
     public const PER_PAGE = 20;
@@ -70,10 +72,7 @@ class PurchaseIndex extends Component
     {
         $purchases = $this->filteredPurchases()->paginate(self::PER_PAGE);
 
-        if ($purchases->isEmpty() && $purchases->currentPage() > 1) {
-            $this->setPage(max(1, $purchases->lastPage()));
-            $purchases = $this->filteredPurchases()->paginate(self::PER_PAGE);
-        }
+        $purchases = $this->withinLastPage($purchases, fn () => $this->filteredPurchases()->paginate(self::PER_PAGE));
 
         return view('livewire.admin.purchase-index', [
             'purchases' => $purchases,

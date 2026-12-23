@@ -54,7 +54,7 @@ class TextCleaner
         $result = preg_replace($pattern, $replacement, $text);
 
         if ($result === null) {
-            throw new RuntimeException('Nettoyage du texte impossible : '.preg_last_error_msg());
+            throw new RuntimeException('Nettoyage du texte impossible : '.preg_last_error_msg());
         }
 
         return $result;

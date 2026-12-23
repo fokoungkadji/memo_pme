@@ -6,7 +6,7 @@
 
     <h1 class="text-xl font-semibold tracking-tight">Posez vos questions à vos propres documents</h1>
     <p class="mt-2 text-sm leading-relaxed text-muted">
-        {{ config('app.name') }} est l’assistant documentaire des PME : déposez vos procédures, contrats et devis, puis interrogez-les en langage naturel. Les réponses viennent uniquement de vos documents.
+        {{ config('app.name') }} est l’assistant documentaire des PME : déposez vos procédures, contrats et devis, puis interrogez-les en langage naturel. Les réponses viennent uniquement de vos documents.
     </p>
 
     <div class="mt-6 flex flex-col gap-3 sm:flex-row">

@@ -49,7 +49,7 @@
             <td class="right">
                 <h1>FACTURE</h1>
                 <div><strong>N° {{ $invoice->number }}</strong></div>
-                <div class="muted">Date d’émission : {{ $issuedOn }}</div>
+                <div class="muted">Date d’émission : {{ $issuedOn }}</div>
             </td>
         </tr>
     </table>
@@ -62,8 +62,8 @@
                 @foreach ($invoice->sellerAddressLines as $line)
                     {{ $text($line) }}<br>
                 @endforeach
-                SIREN : {{ $invoice->sellerSiren }}<br>
-                TVA : {{ $invoice->sellerVatNumber }}
+                SIREN : {{ $invoice->sellerSiren }}<br>
+                TVA : {{ $invoice->sellerVatNumber }}
             </td>
             <td>
                 <h2>Client</h2>
@@ -88,7 +88,7 @@
                 <td>
                     {{ $text($invoice->designation) }}
                     @if ($invoice->periodStartsAt !== null && $invoice->periodEndsAt !== null)
-                        <div class="muted">Période : du {{ $invoice->periodStartsAt->timezone($timezone)->format('d/m/Y') }} au {{ $invoice->periodEndsAt->timezone($timezone)->format('d/m/Y') }}</div>
+                        <div class="muted">Période : du {{ $invoice->periodStartsAt->timezone($timezone)->format('d/m/Y') }} au {{ $invoice->periodEndsAt->timezone($timezone)->format('d/m/Y') }}</div>
                     @endif
                 </td>
                 <td class="right">{{ $invoice->quantity }}</td>
@@ -115,9 +115,9 @@
     </table>
 
     <div class="payment">
-        <strong>Mode de paiement :</strong> {{ $invoice->paymentMethod }}<br>
-        <strong>Date de la vente :</strong> {{ $soldOn }}<br>
-        <strong>Statut :</strong> payée
+        <strong>Mode de paiement :</strong> {{ $invoice->paymentMethod }}<br>
+        <strong>Date de la vente :</strong> {{ $soldOn }}<br>
+        <strong>Statut :</strong> payée
     </div>
 
     <div class="footer">

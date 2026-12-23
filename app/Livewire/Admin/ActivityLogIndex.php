@@ -6,6 +6,7 @@ use App\Enums\ActivityAction;
 use App\Enums\ActivitySubject;
 use App\Livewire\Concerns\AuthorizesAdmin;
 use App\Livewire\Concerns\KeepsTextQueryParameters;
+use App\Livewire\Concerns\StaysWithinLastPage;
 use App\Models\ActivityLog;
 use App\Models\Document;
 use App\Models\Invoice;
@@ -35,6 +36,7 @@ class ActivityLogIndex extends Component
 {
     use AuthorizesAdmin;
     use KeepsTextQueryParameters;
+    use StaysWithinLastPage;
     use WithPagination;
 
     public const PER_PAGE = 30;
@@ -97,10 +99,7 @@ class ActivityLogIndex extends Component
     {
         $logs = $this->filteredLogs()->paginate(self::PER_PAGE);
 
-        if ($logs->isEmpty() && $logs->currentPage() > 1) {
-            $this->setPage(max(1, $logs->lastPage()));
-            $logs = $this->filteredLogs()->paginate(self::PER_PAGE);
-        }
+        $logs = $this->withinLastPage($logs, fn () => $this->filteredLogs()->paginate(self::PER_PAGE));
 
         return view('livewire.admin.activity-log-index', [
             'logs' => $logs,

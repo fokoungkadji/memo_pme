@@ -110,7 +110,7 @@ class ExtractionStatusPageTest extends TestCase
         $this->actingAs($user)
             ->get(route('documents.show', $document))
             ->assertSee('Échec')
-            ->assertSee('Ce PDF semble être une image scannée : le texte n’a pas pu être lu.')
+            ->assertSee('Ce PDF semble être une image scannée : le texte n’a pas pu être lu.')
             ->assertSee('Réessayer')
             ->assertDontSee('wire:poll', false);
     }

@@ -3,7 +3,7 @@
         $count = \App\Support\NumberFormat::integer(...);
     @endphp
 
-    <x-page-header title="Administration" description="Vue d’ensemble de la plateforme : comptes, documents, achats et sécurité." />
+    <x-page-header title="Administration" description="Vue d’ensemble de la plateforme : comptes, documents, achats et sécurité." />
 
     <x-admin-nav current="dashboard" class="mt-6" />
 
@@ -23,7 +23,7 @@
             <div class="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
                 <x-stat label="Documents" :value="$count($documents['total'])" :href="route('admin.documents.index')">
                     @foreach ($documents['byType'] as $type => $total)
-                        {{ __('documents.types.'.$type) }} : {{ $count($total) }}@if (! $loop->last) · @endif
+                        {{ __('documents.types.'.$type) }} : {{ $count($total) }}@if (! $loop->last) · @endif
                     @endforeach
                 </x-stat>
                 <x-stat label="Espace disque utilisé" :value="\App\Support\ByteSize::format($documents['bytes'])">
@@ -54,10 +54,10 @@
                         :href="route('admin.activity.index', ['action' => \App\Enums\ActivityAction::LoginFailed->value])" />
                 <x-stat label="Connexions échouées (7 jours)" :value="$count($security['failedLogins']['last7Days'])"
                         :href="route('admin.activity.index', ['action' => \App\Enums\ActivityAction::LoginFailed->value])" />
-                <x-stat label="Verrouillages (24 h)" :value="$count($security['lockouts']['last24Hours'])"
+                <x-stat label="Connexions bloquées (24 h)" :value="$count($security['lockouts']['last24Hours'])"
                         :tone="$security['lockouts']['last24Hours'] > 0 ? 'danger' : 'default'"
                         :href="route('admin.activity.index', ['action' => \App\Enums\ActivityAction::LoginLocked->value])" />
-                <x-stat label="Verrouillages (7 jours)" :value="$count($security['lockouts']['last7Days'])"
+                <x-stat label="Connexions bloquées (7 jours)" :value="$count($security['lockouts']['last7Days'])"
                         :href="route('admin.activity.index', ['action' => \App\Enums\ActivityAction::LoginLocked->value])" />
             </div>
         </section>

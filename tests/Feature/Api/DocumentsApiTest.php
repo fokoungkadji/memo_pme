@@ -72,11 +72,11 @@ class DocumentsApiTest extends TestCase
     public function test_the_search_filters_by_title_and_treats_wildcards_literally(): void
     {
         $user = User::factory()->create();
-        $match = Document::factory()->for($user)->create(['title' => 'Remise 10% fournisseurs']);
+        $match = Document::factory()->for($user)->create(['title' => 'Remise 10 % fournisseurs']);
         Document::factory()->for($user)->create(['title' => 'Remise 100 clients']);
 
         $this->withToken($this->tokenFor($user))
-            ->getJson('/api/v1/documents?search='.urlencode('10%'))
+            ->getJson('/api/v1/documents?search='.urlencode('10 %'))
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.id', $match->id);
@@ -215,9 +215,9 @@ class DocumentsApiTest extends TestCase
     public static function refusedFiles(): array
     {
         return [
-            'format non autorisé' => ['image.png', 'image.png', 'Ce format n’est pas autorisé : seuls les fichiers TXT, PDF et DOCX sont acceptés.'],
+            'format non autorisé' => ['image.png', 'image.png', 'Ce format n’est pas autorisé : seuls les fichiers TXT, PDF et DOCX sont acceptés.'],
             'faux PDF (texte renommé)' => ['procedure.txt', 'faux.pdf', 'Le contenu de ce fichier ne correspond pas à son extension (c’est un fichier TXT). Renommez-le avec la bonne extension ou choisissez un autre fichier.'],
-            'image renommée en PDF' => ['image.png', 'photo.pdf', 'Ce fichier n’est pas accepté : déposez un document TXT, PDF ou DOCX.'],
+            'image renommée en PDF' => ['image.png', 'photo.pdf', 'Ce fichier n’est pas accepté : déposez un document TXT, PDF ou DOCX.'],
         ];
     }
 

@@ -1,7 +1,7 @@
 <div>
     <h1 class="text-xl font-semibold tracking-tight">Se connecter</h1>
     <p class="mt-1 text-sm text-muted">
-        Pas encore de compte ?
+        Pas encore de compte ?
         <a href="{{ route('register') }}" class="link" wire:navigate>Créer un compte</a>
     </p>
 
@@ -19,7 +19,7 @@
 
     <form wire:submit="login" class="mt-6 space-y-5" novalidate>
         <x-field for="email" label="Adresse email" error="email">
-            <x-input type="email" wire:model="email" autocomplete="username" autofocus required maxlength="{{ \App\Models\User::EMAIL_MAX_LENGTH }}" />
+            <x-input type="email" wire:model="email" autocomplete="username" required maxlength="{{ \App\Models\User::EMAIL_MAX_LENGTH }}" />
         </x-field>
 
         <x-field for="password" label="Mot de passe" error="password">
@@ -31,7 +31,7 @@
                 <input type="checkbox" wire:model="remember" class="size-4 shrink-0 rounded border-line-strong accent-accent">
                 Rester connecté
             </label>
-            <a href="{{ route('password.request') }}" class="link text-sm" wire:navigate>Mot de passe oublié ?</a>
+            <a href="{{ route('password.request') }}" class="link text-sm" wire:navigate>Mot de passe oublié ?</a>
         </div>
 
         <x-button type="submit" wire:loading.attr="disabled" class="w-full">

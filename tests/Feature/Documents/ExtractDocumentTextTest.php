@@ -112,7 +112,7 @@ class ExtractDocumentTextTest extends TestCase
         $this->assertSame(ExtractionStatus::Failed, $document->extraction_status);
         $this->assertSame(ExtractionFailure::ScannedPdf, $document->extraction_failure);
         $this->assertNull($document->extracted_text);
-        $this->assertSame('Ce PDF semble être une image scannée : le texte n’a pas pu être lu.', $document->extraction_failure->message());
+        $this->assertSame('Ce PDF semble être une image scannée : le texte n’a pas pu être lu.', $document->extraction_failure->message());
         Event::assertNotDispatched(DocumentTextExtracted::class);
 
         $this->assertCount(1, $logged);

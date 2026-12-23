@@ -23,7 +23,7 @@ class ThemePickerTest extends TestCase
             ->assertSee('x-data="themeMenu(\'dark\')"', false)
             ->assertSee('aria-controls="theme-menu" aria-expanded="false"', false)
             ->assertSee('id="theme-menu"', false)
-            ->assertSeeInOrder(['Thème : ', 'Sombre'])
+            ->assertSeeInOrder(['Thème : ', 'Sombre'])
             ->assertSee('value="dark" aria-pressed="true"', false)
             ->assertSee('value="light" aria-pressed="false"', false);
     }

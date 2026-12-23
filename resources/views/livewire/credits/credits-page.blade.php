@@ -4,14 +4,15 @@
 @endphp
 
 <div>
+    <x-page-header title="Crédits et achats" description="Chaque question posée à l’assistant consomme une requête : d’abord vos requêtes offertes, puis votre abonnement, puis vos requêtes achetées." />
+
+    {{-- Message d'une action (paiement, résiliation), sous le titre ; il reçoit le focus après la redirection. --}}
     @foreach ($flashMessages as $flash)
-        <x-alert :type="$flash['type']" class="mb-4">{{ $flash['text'] }}</x-alert>
+        <x-focus-notice class="mt-4"><x-alert :type="$flash['type']">{{ $flash['text'] }}</x-alert></x-focus-notice>
     @endforeach
 
-    <x-page-header title="Crédits et achats" description="Chaque question posée à l’assistant consomme une requête : d’abord vos requêtes offertes, puis votre abonnement, puis vos crédits." />
-
     <x-alert type="info" class="mt-4">
-        Paiement de démonstration : aucun argent n’est prélevé et aucune carte bancaire n’est demandée.
+        Paiement de démonstration : aucun argent n’est prélevé et aucune carte bancaire n’est demandée.
     </x-alert>
 
     <section class="mt-6" aria-labelledby="balance-title">
@@ -26,19 +27,19 @@
                     aucun abonnement en cours
                 @endif
             </x-stat>
-            <x-stat label="Crédits achetés" :value="\App\Support\NumberFormat::integer($balance->credits)">consommés en dernier</x-stat>
+            <x-stat label="Requêtes achetées" :value="\App\Support\NumberFormat::integer($balance->credits)">consommées en dernier</x-stat>
         </div>
     </section>
 
     @error('offer')
-        <x-alert type="error" class="mt-4">{{ $message }}</x-alert>
+        <x-focus-notice class="mt-4"><x-alert type="error">{{ $message }}</x-alert></x-focus-notice>
     @enderror
 
     <section class="mt-8" aria-labelledby="packs-title">
-        <h2 id="packs-title" class="text-lg font-semibold text-ink">Packs de crédits</h2>
-        <p class="mt-1 text-sm text-muted">Un crédit = une requête. Les crédits n’expirent pas.</p>
+        <h2 id="packs-title" class="text-lg font-semibold text-ink">Packs de requêtes</h2>
+        <p class="mt-1 text-sm text-muted">Les requêtes achetées n’expirent pas.</p>
 
-        <ul class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <ul class="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
             @foreach ($packs as $pack)
                 <li wire:key="pack-{{ $pack->id }}" class="flex flex-col rounded-card border border-line bg-surface p-5">
                     <p class="font-medium text-ink">{{ $pack->label }}</p>
@@ -80,9 +81,9 @@
             </dl>
 
             @if ($subscription->status === \App\Enums\SubscriptionStatus::Cancelled)
-                <x-badge tone="warning" class="mt-4">Résilié : utilisable jusqu’à la fin de la période</x-badge>
+                <x-badge tone="warning" class="mt-4">Résilié : utilisable jusqu’à la fin de la période</x-badge>
             @else
-                <x-confirm-modal id="cancel-subscription-confirmation" title="Résilier l’abonnement ?">
+                <x-confirm-modal id="cancel-subscription-confirmation" title="Résilier l’abonnement ?">
                     <x-slot:trigger>
                         <x-button variant="secondary" x-on:click="show()" aria-haspopup="dialog" aria-controls="cancel-subscription-confirmation" class="mt-4 w-full sm:w-auto">
                             Résilier l’abonnement
@@ -118,7 +119,7 @@
                             <p class="mt-1 text-xs tabular-nums text-muted">
                                 @php($purchaseDate = $purchase->paid_at ?? $purchase->created_at)
                                 <time datetime="{{ $purchaseDate?->toIso8601String() }}">{{ $purchaseDate?->timezone($displayTimezone)->format('d/m/Y à H:i') }}</time>
-                                · {{ \App\Support\NumberFormat::integer($purchase->credits) }} {{ $purchase->credits > 1 ? 'requêtes' : 'requête' }}
+                                · {{ \App\Support\NumberFormat::integer($purchase->credits) }} {{ $purchase->credits > 1 ? 'requêtes' : 'requête' }}{{ $purchase->type === \App\Enums\PurchaseType::Subscription ? ' par mois' : '' }}
                             </p>
                         </div>
                         <div class="flex items-center gap-3">

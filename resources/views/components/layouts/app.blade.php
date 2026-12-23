@@ -20,6 +20,11 @@
     $user = auth()->user();
     // Soldes déjà dans le modèle de l'utilisateur ; seul le quota d'abonnement demande une requête.
     $subscriptionRequests = $user === null ? 0 : (int) \App\Models\Subscription::query()->usable()->where('user_id', $user->id)->value('requests_left');
+    $balanceLines = array_values(array_filter([
+        trans_choice(':count requête achetée|:count requêtes achetées', $user?->credits_balance ?? 0, ['count' => \App\Support\NumberFormat::integer($user?->credits_balance ?? 0)]),
+        trans_choice(':count requête offerte|:count requêtes offertes', $user?->free_requests_left ?? 0, ['count' => \App\Support\NumberFormat::integer($user?->free_requests_left ?? 0)]),
+        $subscriptionRequests > 0 ? trans_choice(':count requête d’abonnement|:count requêtes d’abonnement', $subscriptionRequests, ['count' => \App\Support\NumberFormat::integer($subscriptionRequests)]) : null,
+    ]));
     // Barre repliée sur ordinateur : cookie `sidebar` écrit par le navigateur (non chiffré,
     // bootstrap/app.php). Seule la valeur '1' la replie ; le cookie n'est jamais affiché.
     $sidebarCollapsed = request()->cookie('sidebar') === '1';
@@ -108,18 +113,28 @@
                               x-on:profile-name-updated.window="name = $event.detail.name"
                               x-text="name">{{ $user?->name }}</span>
                     </a>
-                    <p class="mt-0.5 text-xs text-muted tabular-nums">
-                        {{ trans_choice(':count crédit|:count crédits', $user?->credits_balance ?? 0, ['count' => \App\Support\NumberFormat::integer($user?->credits_balance ?? 0)]) }}
-                    </p>
-                    <p class="text-xs text-muted tabular-nums">
-                        {{ trans_choice(':count requête offerte|:count requêtes offertes', $user?->free_requests_left ?? 0, ['count' => \App\Support\NumberFormat::integer($user?->free_requests_left ?? 0)]) }}
-                    </p>
-                    @if ($subscriptionRequests > 0)
-                        <p class="text-xs text-muted tabular-nums">
-                            {{ trans_choice(':count requête d’abonnement|:count requêtes d’abonnement', $subscriptionRequests, ['count' => \App\Support\NumberFormat::integer($subscriptionRequests)]) }}
-                        </p>
-                    @endif
+                    @foreach ($balanceLines as $line)
+                        <p @class(['text-xs text-muted tabular-nums', 'mt-0.5' => $loop->first])>{{ $line }}</p>
+                    @endforeach
                 </div>
+
+                {{--
+                    Barre repliée : l'initiale du nom, lien vers le profil ; le nom et les soldes sont
+                    lus par les lecteurs d'écran et montrés dans une infobulle au survol ou au focus.
+                --}}
+                <a href="{{ route('profile') }}" x-data="userBadge"
+                   x-on:profile-name-updated.window="rename($event)"
+                   class="group/user relative hidden size-9 items-center justify-center rounded-full bg-accent-soft text-sm font-semibold text-accent transition-colors hover:bg-hover collapsed:flex">
+                    <span aria-hidden="true" x-text="initial">{{ mb_strtoupper(mb_substr(trim($user?->name ?? ''), 0, 1)) }}</span>
+                    <span class="sr-only"><span x-ref="name" x-text="name">{{ $user?->name }}</span>, {{ implode(', ', $balanceLines) }}</span>
+                    <span aria-hidden="true"
+                          class="pointer-events-none absolute top-1/2 left-full z-50 ml-3 hidden -translate-y-1/2 whitespace-nowrap rounded-md bg-ink px-2.5 py-1.5 text-left text-xs font-normal text-surface shadow-md group-hover/user:block group-focus-visible/user:block">
+                        <span class="block font-medium" x-text="name">{{ $user?->name }}</span>
+                        @foreach ($balanceLines as $line)
+                            <span class="block tabular-nums">{{ $line }}</span>
+                        @endforeach
+                    </span>
+                </a>
 
                 {{--
                     Thème : un bouton compact (icône du choix en cours) qui ouvre un petit menu au-dessus
@@ -139,7 +154,7 @@
                             <x-icon :name="$option->icon()" size="size-4"
                                     x-show="is('{{ $option->value }}')" :x-cloak="$option !== $theme" />
                         @endforeach
-                        <span class="collapsed:sr-only">Thème : <span x-text="currentLabel">{{ $theme->label() }}</span></span>
+                        <span class="collapsed:sr-only">Thème : <span x-text="currentLabel">{{ $theme->label() }}</span></span>
                         <span aria-hidden="true"
                               class="pointer-events-none absolute top-1/2 left-full z-50 ml-3 hidden -translate-y-1/2 whitespace-nowrap rounded-md bg-ink px-2.5 py-1 text-xs font-medium text-surface shadow-md collapsed:group-hover/theme:block collapsed:group-focus-visible/theme:block">
                             Thème
