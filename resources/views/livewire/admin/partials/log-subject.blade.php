@@ -1,6 +1,6 @@
 {{--
     Cible d'une action du journal (compte ou document visé par un administrateur) :
-    lien si elle existe encore, sinon son numéro et « supprimé ».
+    lien si elle existe encore, sinon son numéro et « supprimé ».
 --}}
 @if ($log->subject_type === \App\Enums\ActivitySubject::User)
     @if (isset($subjects['user'][$log->subject_id]))

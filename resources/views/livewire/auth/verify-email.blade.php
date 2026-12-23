@@ -33,6 +33,6 @@
 
     <form method="POST" action="{{ route('logout') }}" class="mt-4">
         @csrf
-        <button type="submit" class="rounded-md text-sm font-medium text-ink-soft underline underline-offset-2 hover:text-accent">Se déconnecter</button>
+        <button type="submit" class="rounded-md text-sm font-medium text-ink-soft underline underline-offset-2 hover:text-accent hover:decoration-2">Se déconnecter</button>
     </form>
 </div>

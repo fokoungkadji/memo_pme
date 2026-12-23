@@ -9,13 +9,13 @@ use Throwable;
  * Texte d'une page PDF en gardant les cellules de tableau séparées.
  *
  * `Page::getText()` de smalot/pdfparser colle les fragments de texte d'une même ligne
- * (« Région » et « Chiffre » donnent « RégionChiffre »). Ici on lit les fragments avec leur position
+ * (« Région » et « Chiffre » donnent « RégionChiffre »). Ici on lit les fragments avec leur position
  * (`getDataTm()`), dans l'ordre du flux du PDF (l'ordre de lecture de la page, colonnes comprises),
  * et on décide entre deux fragments voisins d'une même ligne :
  *  - rien quand l'un finit ou l'autre commence par une espace, ou à une frontière de ponctuation
- *    (un mot en gras suivi d'une virgule reste « gras, ») ;
+ *    (un mot en gras suivi d'une virgule reste « gras, ») ;
  *  - une espace quand l'écart est celui d'un mot ;
- *  - « | » quand l'écart est large : c'est le séparateur de cellules que le DOCX produit aussi.
+ *  - « | » quand l'écart est large : c'est le séparateur de cellules que le DOCX produit aussi.
  *
  * La largeur d'un caractère est estimée sur la page elle-même (smalot ne donne pas la police). Si
  * la lecture par position perd du texte par rapport à `getText()` ou échoue, on revient à `getText()`.
@@ -110,7 +110,7 @@ class PdfPageTextBuilder
             return '';
         }
 
-        // Puce ou numéro de liste suivi de son texte : « • Premier point », pas « • | Premier point ».
+        // Puce ou numéro de liste suivi de son texte : « • Premier point », pas « • | Premier point ».
         if (preg_match('/^(?:[•◦▪‣∙·*–—-]|\d{1,3}[.)])$/u', $before) === 1) {
             return ' ';
         }
@@ -122,7 +122,7 @@ class PdfPageTextBuilder
         }
 
         // Typographie : pas d'espace avant une ponctuation fermante ni après une ouvrante, seulement
-        // quand l'écart est celui d'un mot, jamais celui d'une cellule (« - » puis « Nord »).
+        // quand l'écart est celui d'un mot, jamais celui d'une cellule (« - » puis « Nord »).
         if (preg_match('/^[.,;:!?)\]}»%’\'…]/u', $after) === 1 || preg_match('/[(\[{«‘’\'\/-]$/u', $before) === 1) {
             return '';
         }

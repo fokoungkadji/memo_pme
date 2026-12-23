@@ -20,10 +20,10 @@ use Throwable;
 /**
  * Extrait le texte d'un document déposé, en arrière-plan (file `database`).
  *
- * Le job « réserve » d'abord le document (en attente → en cours) par une mise à
+ * Le job « réserve » d'abord le document (en attente → en cours) par une mise à
  * jour conditionnelle : un job en double (commande de relance, double clic) ne
  * trouve plus le document en attente et s'arrête. Un seul essai : une extraction
- * qui échoue échouera encore, l'utilisateur relance lui-même avec « Réessayer ».
+ * qui échoue échouera encore, l'utilisateur relance lui-même avec « Réessayer ».
  *
  * Échec prévu (PDF scanné, fichier corrompu…) : la cause est enregistrée et le
  * détail technique part dans le journal. Erreur imprévue ou délai dépassé : la file
@@ -104,7 +104,7 @@ class ExtractDocumentText implements ShouldQueue
     }
 
     /**
-     * Passe le document « en cours » s'il est encore « en attente ».
+     * Passe le document « en cours » s'il est encore « en attente ».
      */
     private function claim(): bool
     {

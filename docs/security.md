@@ -31,8 +31,10 @@ achats et API REST (§ 10, « API REST »). Le chat viendra ensuite.
   un hash : le temps de réponse ne révèle pas si un compte existe.
 - Le mot de passe et le jeton « se souvenir de moi » sont cachés de toute sérialisation
   (`#[Hidden(['password', 'remember_token'])]`).
-- Règles de choix : 12 caractères minimum, une majuscule, une minuscule, un chiffre
-  (`Register::passwordRules()`). L'indicateur de force dans le navigateur n'est qu'une
+- Règles de choix : entre 12 et 64 caractères, une majuscule, une minuscule, un chiffre
+  (`Register::newPasswordRules()`, pour l'inscription, la réinitialisation et le profil).
+  bcrypt ne lit que 72 octets : `App\Rules\FitsBcryptLimit` refuse un mot de passe plus long en
+  octets (une lettre accentuée en occupe 2, un emoji 4), qui serait sinon tronqué en silence. L'indicateur de force dans le navigateur n'est qu'une
   aide : le serveur reste seul juge.
 
 ## 2. Protection CSRF

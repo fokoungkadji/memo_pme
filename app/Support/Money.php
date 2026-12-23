@@ -13,7 +13,7 @@ final class Money
     private const NO_BREAK_SPACE = "\u{00A0}";
 
     /**
-     * Format français : « 1 234,56 € » (espaces insécables, virgule décimale).
+     * Format français : « 1 234,56 € » (espaces insécables, virgule décimale).
      */
     public static function format(int $cents, string $currency = 'EUR'): string
     {

@@ -4,7 +4,7 @@
     </x-field>
 
     <x-field for="profile_email" label="Adresse email" error="email">
-        <x-input type="email" wire:model="email" autocomplete="email" required maxlength="255" />
+        <x-input type="email" wire:model="email" autocomplete="email" required maxlength="{{ \App\Models\User::EMAIL_MAX_LENGTH }}" />
     </x-field>
 
     <x-field for="profile_current_password" label="Mot de passe actuel" error="current_password"
@@ -24,7 +24,7 @@
                 {{ __('profile.verification_pending') }}
             @endif
             Tant qu’elle ne l’est pas, l’application reste fermée.
-            <a href="{{ route('verification.notice') }}" class="font-medium underline underline-offset-2">Renvoyer l’email</a>
+            <a href="{{ route('verification.notice') }}" class="font-medium underline underline-offset-2 hover:decoration-2">Renvoyer l’email</a>
         </x-alert>
     @endunless
 

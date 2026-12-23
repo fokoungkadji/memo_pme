@@ -1,7 +1,7 @@
 @props(['purchase', 'admin' => false])
 
 {{--
-    Facture d'un achat : rien tant que l'achat n'est pas payé ; « Facture en cours de préparation »
+    Facture d'un achat : rien tant que l'achat n'est pas payé ; « Facture en cours de préparation »
     tant que le PDF n'est pas prêt (job en file, ou génération en échec : la commande
     `billing:generate-missing-invoices` la reprend) ; sinon le numéro et le bouton de téléchargement.
     L'achat doit arriver avec sa relation `invoice` chargée (pas de requête par ligne).

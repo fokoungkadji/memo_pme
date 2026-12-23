@@ -86,7 +86,7 @@ class VerifyEmail extends Component
 
     /**
      * Limite commune à tous les envois d'email de validation d'un compte
-     * (bouton « Renvoyer » et changement d'email du profil).
+     * (bouton « Renvoyer » et changement d'email du profil).
      *
      * @return list<array{key: string, max: int, decay: int}>
      */

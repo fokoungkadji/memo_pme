@@ -26,7 +26,7 @@
         @php($abilitiesError = $errors->first('abilities') ?: $errors->first('abilities.*'))
 
         <form wire:submit="create" class="space-y-5" novalidate>
-            <x-field for="api_token_name" label="Nom du jeton" error="tokenName" help="Pour le reconnaître plus tard, par exemple « Script de sauvegarde ».">
+            <x-field for="api_token_name" label="Nom du jeton" error="tokenName" help="Pour le reconnaître plus tard, par exemple « Script de sauvegarde ».">
                 <x-input type="text" wire:model="tokenName" maxlength="{{ config('api.token_name_max_length') }}" required />
             </x-field>
 
@@ -35,7 +35,7 @@
                 <div class="mt-2 space-y-2">
                     @foreach ($abilityOptions as $ability)
                         <label wire:key="ability-{{ $ability->value }}" class="flex min-h-11 items-center gap-2 text-sm text-ink lg:min-h-0 lg:items-start">
-                            <input type="checkbox" wire:model="abilities" value="{{ $ability->value }}" class="mt-0.5 size-4 rounded border-line-strong accent-accent">
+                            <input type="checkbox" wire:model="abilities" value="{{ $ability->value }}" class="size-4 shrink-0 rounded border-line-strong accent-accent lg:mt-0.5">
                             <span>{{ $ability->label() }} <code class="text-xs text-muted">{{ $ability->value }}</code></span>
                         </label>
                     @endforeach
@@ -110,7 +110,7 @@
                                 </x-button>
                             </x-slot:trigger>
 
-                            <p class="text-sm text-muted">Le jeton « {{ $token->name }} » cessera de fonctionner immédiatement : les scripts qui l’utilisent recevront une erreur 401.</p>
+                            <p class="text-sm text-muted">Le jeton « {{ $token->name }} » cessera de fonctionner immédiatement : les scripts qui l’utilisent recevront une erreur 401.</p>
 
                             <x-slot:actions>
                                 <x-button variant="secondary" x-on:click="cancel()">Annuler</x-button>

@@ -11,7 +11,7 @@ use ZipArchive;
 /**
  * Document Word (DOCX) : paragraphes, titres et cellules de tableau, dans l'ordre
  * du document. Les titres sont des paragraphes comme les autres (leur style ne
- * change pas leur texte) ; une ligne de tableau devient « cellule | cellule ».
+ * change pas leur texte) ; une ligne de tableau devient « cellule | cellule ».
  *
  * Lecture directe de `word/document.xml`, sans bibliothèque de traitement de texte,
  * pour contrôler ce qui est décompressé :

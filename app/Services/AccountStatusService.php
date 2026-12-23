@@ -29,7 +29,7 @@ class AccountStatusService
 
     /**
      * Désactive le compte et le déconnecte partout : sessions en base, jetons de l'API
-     * et jeton « se souvenir de moi » (changé, donc le cookie ne reconnecte plus).
+     * et jeton « se souvenir de moi » (changé, donc le cookie ne reconnecte plus).
      *
      * @return bool false si le compte était déjà désactivé
      *
@@ -65,7 +65,7 @@ class AccountStatusService
 
     /**
      * Le compte est relu verrouillé dans la transaction : la garde du dernier
-     * administrateur (User::booted) et l'état « déjà fait » portent sur l'état réel.
+     * administrateur (User::booted) et l'état « déjà fait » portent sur l'état réel.
      *
      * @param  array<string, mixed>  $extraAttributes
      */

@@ -16,7 +16,7 @@ use Throwable;
  * Chaque étape saute ce qui est déjà fait : le job peut donc tourner deux fois (événement reçu
  * deux fois, essai répété, commande de rattrapage) sans second numéro, second PDF ni second email.
  * Trois essais espacés ; au dernier échec, l'erreur est journalisée et l'utilisateur voit
- * « Facture en cours de préparation » jusqu'au passage de `billing:generate-missing-invoices`.
+ * « Facture en cours de préparation » jusqu'au passage de `billing:generate-missing-invoices`.
  *
  * Le job est unique par achat : tant qu'un job du même achat attend ou tourne, un second n'est pas
  * mis en file (le rattrapage ne peut pas empiler le même travail pendant qu'un worker est arrêté).

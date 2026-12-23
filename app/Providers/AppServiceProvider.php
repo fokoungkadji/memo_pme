@@ -45,7 +45,7 @@ class AppServiceProvider extends ServiceProvider
     {
         return match ($name) {
             'simulated' => $this->app->make(SimulatedGateway::class),
-            default => throw new InvalidArgumentException("Passerelle de paiement inconnue : « {$name} » (BILLING_GATEWAY)."),
+            default => throw new InvalidArgumentException("Passerelle de paiement inconnue : « {$name} » (BILLING_GATEWAY)."),
         };
     }
 

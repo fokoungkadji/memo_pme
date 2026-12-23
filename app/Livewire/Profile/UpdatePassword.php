@@ -38,7 +38,7 @@ class UpdatePassword extends Component
         try {
             $validated = $this->validate([
                 'current_password' => ['required', 'string', 'max:255'],
-                'password' => ['required', 'string', 'max:255', 'confirmed', 'different:current_password', Register::passwordRules()],
+                'password' => [...Register::newPasswordRules(), 'confirmed', 'different:current_password'],
             ]);
 
             $isConfirmed = $this->currentPasswordIsConfirmed('current_password', $validated['current_password'], 'password-change');

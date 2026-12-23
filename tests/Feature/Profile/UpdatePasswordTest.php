@@ -10,10 +10,12 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Feature\Auth\PasswordLengthCases;
 use Tests\TestCase;
 
 class UpdatePasswordTest extends TestCase
 {
+    use PasswordLengthCases;
     use RefreshDatabase;
 
     private const CURRENT_PASSWORD = 'Ancien-mot-de-passe42';
@@ -102,6 +104,22 @@ class UpdatePasswordTest extends TestCase
             ->assertHasErrors(['password']);
 
         $this->assertTrue(Hash::check(self::CURRENT_PASSWORD, $user->refresh()->password));
+    }
+
+    #[DataProvider('passwordLengths')]
+    public function test_the_new_password_never_exceeds_what_bcrypt_reads(string $password, ?string $expectedError): void
+    {
+        $user = $this->userWithKnownPassword();
+
+        $component = Livewire::actingAs($user)
+            ->test(UpdatePassword::class)
+            ->set('current_password', self::CURRENT_PASSWORD)
+            ->set('password', $password)
+            ->set('password_confirmation', $password)
+            ->call('save');
+
+        $this->assertPasswordLengthOutcome($expectedError, $component->errors()->get('password'));
+        $this->assertTrue(Hash::check($expectedError === null ? $password : self::CURRENT_PASSWORD, $user->refresh()->password));
     }
 
     public function test_the_confirmation_must_match(): void

@@ -3,7 +3,7 @@
 namespace App\Support;
 
 /**
- * Motif LIKE « contient » où `%` et `_` saisis par l'utilisateur sont cherchés tels
+ * Motif LIKE « contient » où `%` et `_` saisis par l'utilisateur sont cherchés tels
  * quels, pas comme jokers SQL. La valeur est ensuite passée en paramètre lié.
  */
 final class LikePattern

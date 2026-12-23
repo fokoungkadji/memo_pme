@@ -76,7 +76,7 @@ class DocumentIndex extends Component
             'hasExtractionInProgress' => $documents->contains(fn (Document $document): bool => $document->extraction_status->isInProgress()),
             'isSearching' => $search !== '',
             // Sans recherche, le total suffit ; avec une recherche vide de résultat, il faut savoir
-            // s'il existe d'autres documents (« aucun résultat » plutôt que « aucun document »).
+            // s'il existe d'autres documents (« aucun résultat » plutôt que « aucun document »).
             'hasAnyDocument' => $search === '' ? $documents->total() > 0 : $user->documents()->exists(),
         ]);
     }

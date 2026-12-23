@@ -3,7 +3,7 @@
 namespace App\Enums;
 
 /**
- * Icônes de l'interface : Heroicons 2.2.0, jeu « outline » 24 px (licence MIT,
+ * Icônes de l'interface : Heroicons 2.2.0, jeu « outline » 24 px (licence MIT,
  * Tailwind Labs), rendues en SVG intégré par le composant <x-icon>.
  *
  * Seuls les tracés (attribut `d`) sont gardés : la vue les écrit avec `{{ }}`,

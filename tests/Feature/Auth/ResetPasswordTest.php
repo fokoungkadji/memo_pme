@@ -12,10 +12,12 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class ResetPasswordTest extends TestCase
 {
+    use PasswordLengthCases;
     use RefreshDatabase;
 
     private const OLD_PASSWORD = 'Ancien-mot-de-passe42';
@@ -188,6 +190,17 @@ class ResetPasswordTest extends TestCase
         $this->submit($token, $user->email, self::NEW_PASSWORD, 'Different-mdp-77')
             ->assertHasErrors(['password' => 'confirmed']);
         $this->assertTrue(Hash::check(self::OLD_PASSWORD, $user->refresh()->password));
+    }
+
+    #[DataProvider('passwordLengths')]
+    public function test_the_new_password_never_exceeds_what_bcrypt_reads(string $password, ?string $expectedError): void
+    {
+        $user = $this->userWithOldPassword();
+
+        $component = $this->submit(Password::createToken($user), $user->email, $password);
+
+        $this->assertPasswordLengthOutcome($expectedError, $component->errors()->get('password'));
+        $this->assertTrue(Hash::check($expectedError === null ? $password : self::OLD_PASSWORD, $user->refresh()->password));
     }
 
     public function test_other_sessions_are_logged_out_after_the_reset(): void

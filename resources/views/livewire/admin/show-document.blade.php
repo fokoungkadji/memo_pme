@@ -79,7 +79,7 @@
                         </x-button>
                     </x-slot:trigger>
 
-                    <p class="text-sm text-muted">Voulez-vous vraiment supprimer « {{ $document->title }} »@if ($document->user !== null), qui appartient à {{ $document->user->name }}@endif ? Cette action est définitive.</p>
+                    <p class="text-sm text-muted">Voulez-vous vraiment supprimer « {{ $document->title }} »@if ($document->user !== null), qui appartient à {{ $document->user->name }}@endif ? Cette action est définitive.</p>
 
                     <x-slot:actions>
                         <x-button variant="secondary" x-on:click="cancel()">Annuler</x-button>

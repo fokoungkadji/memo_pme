@@ -25,11 +25,7 @@
     $sidebarCollapsed = request()->cookie('sidebar') === '1';
 @endphp
 <body class="min-h-screen bg-canvas font-sans text-ink antialiased">
-    {{-- Lien d'évitement : hors de l'écran, il descend quand il reçoit le focus (premier Tab). --}}
-    <a href="#contenu"
-       class="fixed top-3 left-3 z-[60] -translate-y-[200%] rounded-md border border-line bg-surface px-4 py-2 text-sm font-medium text-accent shadow-md focus:translate-y-0 motion-safe:transition-[translate]">
-        Aller au contenu
-    </a>
+    <x-skip-link />
 
     <div x-data="sidebar({{ $sidebarCollapsed ? 'true' : 'false' }})"
          x-on:keydown.escape.window="closeMobile()"
@@ -54,7 +50,7 @@
 
         {{--
             Petit écran : panneau fermé par défaut (invisible, donc hors de l'ordre de tabulation),
-            focus piégé une fois ouvert, fermé par Échap, le fond ou le bouton « Fermer le menu ».
+            focus piégé une fois ouvert, fermé par Échap, le fond ou le bouton « Fermer le menu ».
             Ordinateur (lg) : colonne fixe à gauche, repliable en rail d'icônes (variante `collapsed`).
             Défilement interne pour les écrans peu hauts (téléphone à l'horizontale), sauf en rail :
             il est court, et un défilement couperait les infobulles qui débordent à droite.

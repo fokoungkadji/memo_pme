@@ -11,7 +11,7 @@
         </x-field>
 
         <x-field for="email" label="Adresse email" error="email">
-            <x-input type="email" wire:model="email" autocomplete="email" required maxlength="255" />
+            <x-input type="email" wire:model="email" autocomplete="email" required maxlength="{{ \App\Models\User::EMAIL_MAX_LENGTH }}" />
         </x-field>
 
         <x-password-fields />

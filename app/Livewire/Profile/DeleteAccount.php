@@ -77,8 +77,8 @@ class DeleteAccount extends Component
     }
 
     /**
-     * Ferme la session de l'utilisateur supprimé. Le jeton « se souvenir de
-     * moi » est vidé d'abord : sinon la déconnexion sauvegarderait l'utilisateur
+     * Ferme la session de l'utilisateur supprimé. Le jeton « se souvenir de
+     * moi » est vidé d'abord : sinon la déconnexion sauvegarderait l'utilisateur
      * et recréerait la ligne qui vient d'être supprimée.
      */
     private function endSession(User $user): void

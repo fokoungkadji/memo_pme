@@ -120,7 +120,7 @@ class SubscriptionService
     }
 
     /**
-     * Passe à « expiré » les abonnements dont la période est terminée et qui ne seront
+     * Passe à « expiré » les abonnements dont la période est terminée et qui ne seront
      * pas renouvelés : résiliés, ou actifs mais d'un compte désactivé (on ne débite pas
      * un compte désactivé, et un compte réactivé des mois plus tard n'est pas facturé à
      * son insu : il se réabonne s'il le souhaite).

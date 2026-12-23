@@ -29,8 +29,6 @@ class ShowUser extends Component
 
     public const RECENT_LOGS = 20;
 
-    private const EMAIL_MAX_LENGTH = 255;
-
     #[Locked]
     public int $userId;
 
@@ -84,7 +82,7 @@ class ShowUser extends Component
         // Refus affiché dans la fenêtre de confirmation, sous le champ de l'email.
         $this->limitAdminAction('confirmationEmail');
 
-        $typedEmail = mb_strtolower(trim(mb_substr($this->confirmationEmail, 0, self::EMAIL_MAX_LENGTH)));
+        $typedEmail = mb_strtolower(trim(mb_substr($this->confirmationEmail, 0, User::EMAIL_MAX_LENGTH)));
         $this->reset('confirmationEmail');
 
         if ($typedEmail === '' || $typedEmail !== mb_strtolower($account->email)) {

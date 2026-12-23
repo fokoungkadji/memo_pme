@@ -27,7 +27,7 @@ enum ExtractionFailure: string
 
     /**
      * Un document qui a fait tomber le worker (mémoire épuisée) le ferait tomber à
-     * nouveau : pas de bouton « Réessayer », l'utilisateur doit changer le fichier.
+     * nouveau : pas de bouton « Réessayer », l'utilisateur doit changer le fichier.
      */
     public function canBeRetried(): bool
     {

@@ -62,7 +62,7 @@ class ActivityLogIndex extends Component
     public string $ip = '';
 
     /**
-     * Identifiant d'un compte (lien « Tout le journal de ce compte » de la fiche) : filtre
+     * Identifiant d'un compte (lien « Tout le journal de ce compte » de la fiche) : filtre
      * exact, contrairement à l'email qui cherche une partie de l'adresse.
      */
     #[Url(as: 'compte', except: '')]
@@ -155,7 +155,7 @@ class ActivityLogIndex extends Component
             return null;
         }
 
-        // createFromFormat accepte « 2026-13-45 » en débordant sur les mois suivants : on le refuse.
+        // createFromFormat accepte « 2026-13-45 » en débordant sur les mois suivants : on le refuse.
         if ($day === null || $day->format('Y-m-d') !== $date) {
             return null;
         }

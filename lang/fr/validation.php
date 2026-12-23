@@ -159,10 +159,13 @@ return [
 
     'custom' => [
         'email' => [
+            'max' => 'L’adresse email ne doit pas dépasser :max caractères.',
             'unique' => 'Cette adresse email est déjà utilisée. Connectez-vous ou choisissez-en une autre.',
         ],
         'password' => [
             'min' => 'Le mot de passe doit contenir au moins :min caractères.',
+            'max' => 'Le mot de passe ne doit pas dépasser :max caractères.',
+            'bytes' => 'Le mot de passe est trop long : les lettres accentuées et les emojis comptent pour plusieurs caractères. Raccourcissez-le.',
             'confirmed' => 'Les deux mots de passe ne sont pas identiques.',
         ],
     ],

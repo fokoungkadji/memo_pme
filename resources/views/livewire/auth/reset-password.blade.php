@@ -9,7 +9,7 @@
 
         <form wire:submit="resetPassword" class="mt-6 space-y-5" novalidate>
             <x-field for="email" label="Adresse email" error="email">
-                <x-input type="email" wire:model="email" autocomplete="username" required />
+                <x-input type="email" wire:model="email" autocomplete="username" required maxlength="{{ \App\Models\User::EMAIL_MAX_LENGTH }}" />
             </x-field>
 
             <x-password-fields />

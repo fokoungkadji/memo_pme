@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
@@ -34,6 +35,15 @@ class Login extends Component
 
     private const IP_DECAY_SECONDS = 600;
 
+    /**
+     * Valeur du paramètre `session` posé par la redirection d'un invité après une action
+     * (voir `redirectGuestsTo` dans bootstrap/app.php) : la page explique que la session a expiré.
+     */
+    public const SESSION_EXPIRED = 'expiree';
+
+    #[Locked]
+    public bool $sessionExpired = false;
+
     public string $email = '';
 
     public string $password = '';
@@ -49,7 +59,7 @@ class Login extends Component
 
         try {
             $this->validate([
-                'email' => ['required', 'string', 'email', 'max:255'],
+                'email' => ['bail', 'required', 'string', 'max:'.User::EMAIL_MAX_LENGTH, 'email'],
                 'password' => ['required', 'string', 'max:255'],
             ]);
 
@@ -88,6 +98,11 @@ class Login extends Component
         session()->regenerate();
 
         $this->redirectIntended(default: route('dashboard'));
+    }
+
+    public function mount(): void
+    {
+        $this->sessionExpired = request()->query('session') === self::SESSION_EXPIRED;
     }
 
     public function render(): View

@@ -12,7 +12,7 @@ class QueueTextExtraction
      * Met l'extraction du texte en file : le dépôt ne l'attend pas.
      *
      * Si la file refuse le job, le dépôt (déjà enregistré) n'échoue pas pour autant :
-     * l'erreur est rapportée et le document reste « en attente », repris ensuite par
+     * l'erreur est rapportée et le document reste « en attente », repris ensuite par
      * `documents:extract-pending` (planifiée).
      */
     public function handle(DocumentUploaded $event): void

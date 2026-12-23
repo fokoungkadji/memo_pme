@@ -9,6 +9,7 @@ use App\Livewire\Documents\UploadDocument;
 use App\Models\ActivityLog;
 use App\Models\Document;
 use App\Models\User;
+use App\Support\DocumentTypeDetector;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Event;
@@ -219,6 +220,98 @@ class UploadDocumentTest extends TestCase
             ->test(UploadDocument::class)
             ->set('file', UploadedFile::fake()->createWithContent('programme.exe', 'Du texte ordinaire'))
             ->assertDontSee('ne correspond pas à son extension');
+    }
+
+    /**
+     * @return array<string, array{string, string, string}>
+     */
+    public static function refusedFiles(): array
+    {
+        return [
+            'format interdit' => ['archive.zip', 'Du texte ordinaire', 'Ce format n’est pas autorisé : seuls les fichiers TXT, PDF et DOCX sont acceptés.'],
+            'fichier vide' => ['vide.txt', '', 'Ce fichier est vide.'],
+        ];
+    }
+
+    #[DataProvider('refusedFiles')]
+    public function test_submitting_after_a_refused_file_keeps_the_refusal_message(string $name, string $contents, string $message): void
+    {
+        Event::fake([DocumentUploaded::class]);
+
+        $component = Livewire::actingAs(User::factory()->create())
+            ->test(UploadDocument::class)
+            ->set('file', UploadedFile::fake()->createWithContent($name, $contents))
+            ->assertHasErrors('file')
+            ->set('title', 'Mon document')
+            ->call('save');
+
+        $this->assertSame([$message], $component->errors()->get('file'));
+        $component->assertHasNoErrors('title');
+        Event::assertNotDispatched(DocumentUploaded::class);
+    }
+
+    #[DataProvider('refusedFiles')]
+    public function test_a_refused_file_asks_the_picker_to_forget_its_name(string $name, string $contents, string $message): void
+    {
+        $component = Livewire::actingAs(User::factory()->create())
+            ->test(UploadDocument::class)
+            ->set('file', UploadedFile::fake()->createWithContent($name, $contents))
+            ->assertDispatched('file-input-reset', model: 'file');
+
+        $this->assertSame([$message], $component->errors()->get('file'));
+    }
+
+    public function test_a_file_whose_content_is_refused_on_save_asks_the_picker_to_forget_its_name(): void
+    {
+        // Contenu reconnu à la validation (choix puis envoi), illisible au moment du dépôt.
+        $this->mock(DocumentTypeDetector::class)
+            ->shouldReceive('detect')
+            ->andReturn(DocumentType::Txt, DocumentType::Txt, null);
+
+        Livewire::actingAs(User::factory()->create())
+            ->test(UploadDocument::class)
+            ->set('file', UploadedFile::fake()->createWithContent('note.txt', 'Du texte ordinaire'))
+            ->set('title', 'Faux PDF')
+            ->call('save')
+            ->assertHasErrors('file')
+            ->assertDispatched('file-input-reset', model: 'file');
+    }
+
+    public function test_submitting_after_a_failed_temporary_upload_keeps_the_upload_message(): void
+    {
+        $errors = json_encode(['errors' => ['files.0' => ['trop gros']]], JSON_THROW_ON_ERROR);
+
+        $component = Livewire::actingAs(User::factory()->create())
+            ->test(UploadDocument::class)
+            ->call('_uploadErrored', 'file', $errors, false)
+            ->set('title', 'Mon document')
+            ->call('save');
+
+        $this->assertSame(['Le fichier n’a pas pu être envoyé. Vérifiez qu’il ne dépasse pas 10 Mo, puis réessayez dans une minute.'], $component->errors()->get('file'));
+    }
+
+    public function test_without_any_previous_file_the_file_is_simply_required(): void
+    {
+        $component = Livewire::actingAs(User::factory()->create())
+            ->test(UploadDocument::class)
+            ->set('title', 'Mon document')
+            ->call('save');
+
+        $this->assertSame(['Le champ fichier est obligatoire.'], $component->errors()->get('file'));
+    }
+
+    public function test_after_a_refusal_a_valid_file_is_accepted_and_the_refusal_is_forgotten(): void
+    {
+        $component = Livewire::actingAs(User::factory()->create())
+            ->test(UploadDocument::class)
+            ->set('file', UploadedFile::fake()->createWithContent('archive.zip', 'Du texte'))
+            ->set('file', $this->fixtureUpload('procedure.txt'))
+            ->call('save')
+            ->assertHasNoErrors()
+            ->set('title', 'Sans fichier')
+            ->call('save');
+
+        $this->assertSame(['Le champ fichier est obligatoire.'], $component->errors()->get('file'));
     }
 
     public function test_the_error_of_a_previous_attempt_disappears_when_a_new_file_is_chosen(): void

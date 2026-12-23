@@ -7,7 +7,7 @@ use XMLReader;
 /**
  * Parcourt `word/document.xml` en flux et rassemble le texte en blocs séparés par
  * une ligne vide : un bloc par paragraphe (titres compris), un bloc par tableau
- * (une ligne par rangée, cellules séparées par « | »).
+ * (une ligne par rangée, cellules séparées par « | »).
  *
  * Objet à usage unique (il garde l'état du parcours) : DocxExtractor en crée un
  * par document.
@@ -15,7 +15,7 @@ use XMLReader;
 final class DocxTextCollector
 {
     /**
-     * Espaces de noms de Word : format « transitionnel » (le plus courant) et « strict ».
+     * Espaces de noms de Word : format « transitionnel » (le plus courant) et « strict ».
      */
     private const WORD_NAMESPACES = [
         'http://schemas.openxmlformats.org/wordprocessingml/2006/main',

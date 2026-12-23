@@ -66,8 +66,8 @@ class ResetPassword extends Component
 
         try {
             $this->validate([
-                'email' => ['required', 'string', 'email', 'max:255'],
-                'password' => ['required', 'string', 'max:255', 'confirmed', Register::passwordRules()],
+                'email' => ['bail', 'required', 'string', 'max:'.User::EMAIL_MAX_LENGTH, 'email'],
+                'password' => [...Register::newPasswordRules(), 'confirmed'],
             ]);
         } catch (ValidationException $exception) {
             $this->reset('password', 'password_confirmation');

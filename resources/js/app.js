@@ -13,10 +13,12 @@
  * Le mot de passe reste dans le navigateur pendant la frappe : il n'est envoyé au
  * serveur, seule autorité, qu'à l'envoi du formulaire.
  */
-const passwordFields = (password, confirmation, minLength) => ({
+const passwordFields = (password, confirmation, minLength, maxLength, maxBytes) => ({
     password,
     confirmation,
     minLength,
+    maxLength,
+    maxBytes,
     levels: ['Très faible', 'Faible', 'Moyen', 'Fort', 'Très fort'],
     colors: ['bg-danger', 'bg-warning', 'bg-warning', 'bg-success', 'bg-success'],
     edited: false,
@@ -54,8 +56,23 @@ const passwordFields = (password, confirmation, minLength) => ({
         return this.value === '';
     },
 
+    // Même calcul que le serveur : caractères (points de code), puis octets UTF-8 (bcrypt en lit 72).
+    get tooLongMessage() {
+        const value = this.value;
+
+        if ([...value].length > this.maxLength) {
+            return `Le mot de passe ne doit pas dépasser ${this.maxLength} caractères.`;
+        }
+
+        if (new TextEncoder().encode(value).length > this.maxBytes) {
+            return 'Le mot de passe est trop long : les lettres accentuées et les emojis comptent pour plusieurs caractères. Raccourcissez-le.';
+        }
+
+        return '';
+    },
+
     get isValid() {
-        return this.checks.every((check) => check.ok);
+        return this.tooLongMessage === '' && this.checks.every((check) => check.ok);
     },
 
     get level() {
@@ -128,7 +145,7 @@ const passwordFields = (password, confirmation, minLength) => ({
             return;
         }
 
-        const describedBy = ['password-help', 'password-strength'];
+        const describedBy = ['password-help', 'password-too-long', 'password-strength'];
 
         if (errorIsVisible) {
             input.setAttribute('aria-invalid', 'true');
@@ -248,6 +265,48 @@ const uploadProgress = () => ({
 });
 
 /**
+ * Choix d'un fichier (composant <x-file-input>) : affiche le nom du fichier choisi, ou
+ * « Aucun fichier choisi ». Quand le serveur abandonne le fichier (refusé, déposé, envoi en
+ * échec), la propriété Livewire repasse à null : le champ est vidé pour que l'écran ne montre
+ * pas un fichier qui ne partira plus.
+ */
+const fileInput = () => ({
+    name: '',
+
+    init() {
+        const model = this.$el.dataset.model;
+
+        if (model && this.$wire) {
+            this.$wire.$watch(model, (value) => {
+                if (!value) {
+                    this.clear();
+                }
+            });
+        }
+    },
+
+    get label() {
+        return this.name === '' ? 'Aucun fichier choisi' : this.name;
+    },
+
+    sync() {
+        this.name = this.$refs.input.files?.[0]?.name ?? '';
+    },
+
+    clear() {
+        this.$refs.input.value = '';
+        this.name = '';
+    },
+
+    /** Fichier refusé par le serveur (événement Livewire `file-input-reset`, même `model`). */
+    forget(event) {
+        if (event.detail?.model === this.$el.dataset.model) {
+            this.clear();
+        }
+    },
+});
+
+/**
  * Liens de pagination : après un changement de page, ramène en haut de la liste
  * (la section qui contient la pagination), ou en haut de la page à défaut.
  */
@@ -271,7 +330,7 @@ const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
  * Barre latérale (layout des pages connectées).
  * Ordinateur : repliable en rail d'icônes ; le choix est gardé dans le cookie `sidebar`
  * (1 = repliée), lu par le serveur pour rendre la page directement dans le bon état.
- * Téléphone et tablette : panneau ouvert par le bouton « Menu », par-dessus la page.
+ * Téléphone et tablette : panneau ouvert par le bouton « Menu », par-dessus la page.
  */
 const sidebar = (initiallyCollapsed = false) => ({
     collapsed: initiallyCollapsed,
@@ -320,7 +379,7 @@ const sidebar = (initiallyCollapsed = false) => ({
         }
     },
 
-    /** Ferme le panneau et rend le focus au bouton « Menu » (seulement s'il était ouvert). */
+    /** Ferme le panneau et rend le focus au bouton « Menu » (seulement s'il était ouvert). */
     closeMobile() {
         const wasOpen = this.mobileOpen;
 
@@ -467,7 +526,7 @@ const themeMenu = (initial) => ({
 
 /**
  * Titre de l'onglet après une modification (événement Livewire `page-title-updated`) :
- * « <titre> — <nom de l'application> », comme le rend le layout. document.title
+ * « <titre> — <nom de l'application> », comme le rend le layout. document.title
  * n'interprète pas le HTML : aucun risque XSS avec le titre saisi.
  */
 window.addEventListener('page-title-updated', (event) => {
@@ -590,6 +649,7 @@ document.addEventListener('alpine:init', () => {
     Alpine.data('adminDeleteAccount', adminDeleteAccount);
     Alpine.data('headerName', headerName);
     Alpine.data('uploadProgress', uploadProgress);
+    Alpine.data('fileInput', fileInput);
     Alpine.data('confirmDialog', confirmDialog);
     Alpine.data('copyToken', copyToken);
     Alpine.data('connectionAlert', connectionAlert);

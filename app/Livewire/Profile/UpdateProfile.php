@@ -75,7 +75,7 @@ class UpdateProfile extends Component
 
         $validated = $this->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
+            'email' => ['bail', 'required', 'string', 'max:'.User::EMAIL_MAX_LENGTH, 'email', Rule::unique('users', 'email')->ignore($user->id)],
         ], [
             'email.unique' => __('profile.email_taken'),
         ]);
@@ -187,7 +187,7 @@ class UpdateProfile extends Component
 
     /**
      * Envoie l'email de validation à la nouvelle adresse, avec la même limite que le bouton
-     * « Renvoyer » : sans elle, alterner les adresses ferait de l'application un relais de
+     * « Renvoyer » : sans elle, alterner les adresses ferait de l'application un relais de
      * courrier. Une limite atteinte ou une panne d'envoi n'annule pas le changement : la panne
      * est rapportée (journal Laravel), et l'utilisateur peut renvoyer l'email depuis le bandeau,
      * qui dit honnêtement ce qui s'est passé.

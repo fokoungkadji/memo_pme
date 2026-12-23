@@ -13,7 +13,7 @@ use Laravel\Sanctum\PersonalAccessToken;
 use LogicException;
 
 /**
- * Jetons personnels de l'API REST d'un utilisateur (section « Accès API » du profil).
+ * Jetons personnels de l'API REST d'un utilisateur (section « Accès API » du profil).
  *
  * Sanctum ne garde que l'empreinte SHA-256 du jeton : le jeton en clair n'existe qu'une
  * fois, dans le NewAccessToken retourné par create(), et n'est jamais journalisé.

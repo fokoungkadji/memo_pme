@@ -3,8 +3,10 @@
 namespace App\Livewire\Auth;
 
 use App\Models\User;
+use App\Rules\FitsBcryptLimit;
 use App\Support\Duration;
 use Illuminate\Auth\Events\Registered;
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -23,6 +25,11 @@ use Throwable;
 class Register extends Component
 {
     public const MIN_LENGTH = 12;
+
+    /**
+     * Au-delà, bcrypt tronquerait le mot de passe (voir FitsBcryptLimit, qui compte aussi les octets).
+     */
+    public const MAX_LENGTH = 64;
 
     private const MAX_ATTEMPTS = 20;
 
@@ -53,8 +60,8 @@ class Register extends Component
 
             $validated = $this->validate([
                 'name' => ['required', 'string', 'max:255'],
-                'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
-                'password' => ['required', 'string', 'max:255', 'confirmed', self::passwordRules()],
+                'email' => ['bail', 'required', 'string', 'max:'.User::EMAIL_MAX_LENGTH, 'email', 'unique:users,email'],
+                'password' => [...self::newPasswordRules(), 'confirmed'],
             ]);
         } catch (ValidationException $exception) {
             $this->reset('password', 'password_confirmation');
@@ -100,6 +107,17 @@ class Register extends Component
     public static function passwordRules(): Password
     {
         return Password::min(self::MIN_LENGTH)->letters()->mixedCase()->numbers();
+    }
+
+    /**
+     * Règles d'un mot de passe choisi par l'utilisateur (inscription, réinitialisation, profil) :
+     * longueur bornée pour que bcrypt ne le tronque jamais, puis complexité.
+     *
+     * @return list<string|ValidationRule|Password>
+     */
+    public static function newPasswordRules(): array
+    {
+        return ['required', 'string', 'max:'.self::MAX_LENGTH, new FitsBcryptLimit, self::passwordRules()];
     }
 
     /**

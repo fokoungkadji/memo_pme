@@ -6,11 +6,8 @@
       x-on:livewire-upload-cancel="finish()"
       x-on:livewire-upload-progress="update($event)">
     <x-field for="document_file" label="Fichier" error="file" :help="'TXT, PDF ou DOCX, '.$maxSizeMegabytes.' Mo au maximum.'">
-        <input id="document_file" type="file" wire:model="file"
-               accept=".txt,.pdf,.docx,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-               aria-describedby="document_file-help @error('file') document_file-error @enderror"
-               @error('file') aria-invalid="true" @enderror
-               class="mt-1 block w-full rounded-md text-xs text-ink-soft sm:text-sm file:mr-2 file:rounded-md file:border-0 file:bg-accent-soft file:px-2.5 file:py-2 file:text-xs file:font-medium sm:file:mr-3 sm:file:px-3 sm:file:text-sm file:text-accent hover:file:bg-hover">
+        <x-file-input wire:model="file"
+                      accept=".txt,.pdf,.docx,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
 
         <div x-show="uploading" x-cloak class="mt-2" role="status">
             <progress max="100" x-bind:value="progress" class="h-2 w-full overflow-hidden rounded-full accent-accent" aria-label="Envoi du fichier"></progress>

@@ -1,7 +1,7 @@
 @props(['href', 'icon', 'label', 'active' => false])
 
 {{--
-    Lien de la barre latérale. Lien actif : aria-current="page" et « onglet » blanc qui
+    Lien de la barre latérale. Lien actif : aria-current="page" et « onglet » blanc qui
     se prolonge dans la feuille de contenu (sur ordinateur). Barre repliée (variante
     `collapsed`) : icône seule, nom gardé pour les lecteurs d'écran et montré dans une
     infobulle au survol ou au focus.

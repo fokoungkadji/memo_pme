@@ -38,7 +38,8 @@ class LogoutTest extends TestCase
 
     public function test_a_guest_cannot_use_the_logout_route(): void
     {
-        $this->post(route('logout'))->assertRedirect(route('login'));
+        // Un invité qui envoie le formulaire avait une session, expirée depuis : la connexion le dit.
+        $this->post(route('logout'))->assertRedirect(route('login', ['session' => 'expiree']));
     }
 
     public function test_logout_is_not_available_through_a_get_request(): void

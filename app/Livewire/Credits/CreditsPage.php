@@ -33,7 +33,7 @@ class CreditsPage extends Component
     private const ACTION_DECAY_SECONDS = 60;
 
     /**
-     * Choisit une offre : crée un achat « en attente » puis ouvre la page de paiement simulé.
+     * Choisit une offre : crée un achat « en attente » puis ouvre la page de paiement simulé.
      */
     public function choose(string $offerId, PurchaseService $purchases): void
     {
