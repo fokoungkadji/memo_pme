@@ -1,0 +1,89 @@
+<?php
+
+namespace App\Ai;
+
+use App\Ai\Exceptions\AiConfigurationException;
+use App\Enums\AiProvider;
+
+/**
+ * Contrôle des blocs `llm` et `embeddings` de config/ai.php. Chaque bloc est
+ * vérifié seul : une erreur dans les embeddings n'empêche pas la génération.
+ * Appelé au premier usage de l'IA (AiProviderFactory) et, en production, au
+ * démarrage (EnsureSafeProductionConfig). Ne lit jamais la base de données.
+ */
+final class AiConfiguration
+{
+    /** Chemins de l'API compatible OpenAI ou de l'API native : l'adresse doit s'arrêter avant. */
+    private const string API_PATH = '#/(v1|api)(/|$)#';
+
+    public function textGenerationProvider(): AiProvider
+    {
+        return $this->checkBlock('llm', 'LLM');
+    }
+
+    public function embeddingsProvider(): AiProvider
+    {
+        $provider = $this->checkBlock('embeddings', 'EMBED');
+
+        if (! is_int(config('ai.embeddings.dim'))) {
+            throw AiConfigurationException::missingDimension();
+        }
+
+        return $provider;
+    }
+
+    /**
+     * En production, les deux blocs doivent être complets et viser un vrai fournisseur.
+     */
+    public function assertProductionReady(): void
+    {
+        if ($this->textGenerationProvider() === AiProvider::Fake) {
+            throw AiConfigurationException::fakeInProduction('LLM_PROVIDER');
+        }
+
+        if ($this->embeddingsProvider() === AiProvider::Fake) {
+            throw AiConfigurationException::fakeInProduction('EMBED_PROVIDER');
+        }
+    }
+
+    private function checkBlock(string $block, string $prefix): AiProvider
+    {
+        $provider = $this->provider((string) config("ai.{$block}.provider"), "{$prefix}_PROVIDER");
+
+        if ($provider->needsServer()) {
+            $this->checkBaseUrl((string) config("ai.{$block}.url"), "{$prefix}_API_URL");
+
+            if (trim((string) config("ai.{$block}.model")) === '') {
+                throw AiConfigurationException::missingModel("{$prefix}_MODEL");
+            }
+        }
+
+        return $provider;
+    }
+
+    private function provider(string $value, string $variable): AiProvider
+    {
+        if (trim($value) === '') {
+            throw AiConfigurationException::emptyProvider($variable);
+        }
+
+        return AiProvider::tryFrom($value) ?? throw AiConfigurationException::unknownProvider($variable, $value);
+    }
+
+    private function checkBaseUrl(string $url, string $variable): void
+    {
+        if (trim($url) === '') {
+            throw AiConfigurationException::missingUrl($variable);
+        }
+
+        $parts = parse_url($url);
+
+        if ($parts === false || ! in_array($parts['scheme'] ?? null, ['http', 'https'], true) || empty($parts['host'])) {
+            throw AiConfigurationException::urlNotHttp($variable);
+        }
+
+        if (preg_match(self::API_PATH, $parts['path'] ?? '') === 1) {
+            throw AiConfigurationException::urlWithApiPath($variable);
+        }
+    }
+}

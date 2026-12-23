@@ -2,6 +2,10 @@
 
 namespace App\Providers;
 
+use App\Ai\AiProviderFactory;
+use App\Ai\Contracts\EmbeddingGenerator;
+use App\Ai\Contracts\TextGenerator;
+use App\Ai\VectorColumnDimension;
 use App\Contracts\PaymentGateway;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Models\User;
@@ -12,6 +16,7 @@ use App\Support\ThemePreference;
 use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Auth\Middleware\EnsureEmailIsVerified;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Http\Request;
 use Illuminate\Session\Middleware\AuthenticateSession;
 use Illuminate\Support\Facades\Gate;
@@ -37,6 +42,12 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(PaymentGateway::class, fn (): PaymentGateway => $this->paymentGateway((string) config('billing.gateway')));
+
+        // IA : fournisseurs choisis par LLM_PROVIDER et EMBED_PROVIDER (App\Ai\AiProviderFactory).
+        // Liaison scoped : une instance par requête ou par job ; la colonne VECTOR n'est lue qu'une fois par processus.
+        $this->app->singleton(VectorColumnDimension::class);
+        $this->app->scoped(TextGenerator::class, fn (Application $app): TextGenerator => $app->make(AiProviderFactory::class)->textGenerator());
+        $this->app->scoped(EmbeddingGenerator::class, fn (Application $app): EmbeddingGenerator => $app->make(AiProviderFactory::class)->embeddingGenerator());
     }
 
     /**

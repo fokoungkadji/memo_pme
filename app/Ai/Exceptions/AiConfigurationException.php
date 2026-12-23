@@ -1,0 +1,71 @@
+<?php
+
+namespace App\Ai\Exceptions;
+
+use App\Enums\AiProvider;
+use RuntimeException;
+
+/**
+ * Configuration de l'IA absente ou invalide. Le message dit quelle variable
+ * du .env corriger ; il est destiné à l'administrateur (journal, démarrage).
+ */
+class AiConfigurationException extends RuntimeException
+{
+    public static function emptyProvider(string $variable): self
+    {
+        return new self("{$variable} est vide : choisir le fournisseur (valeurs acceptées : ".AiProvider::acceptedValues().').');
+    }
+
+    public static function unknownProvider(string $variable, string $value): self
+    {
+        return new self("{$variable}={$value} n’est pas un fournisseur connu (valeurs acceptées : ".AiProvider::acceptedValues().').');
+    }
+
+    public static function missingUrl(string $variable): self
+    {
+        return new self("{$variable} est vide : indiquer l’adresse du serveur, par exemple http://localhost:11434.");
+    }
+
+    public static function urlNotHttp(string $variable): self
+    {
+        return new self("{$variable} doit être une adresse http:// ou https://, par exemple http://localhost:11434.");
+    }
+
+    public static function urlWithApiPath(string $variable): self
+    {
+        return new self("{$variable} doit être l’adresse de base du serveur, sans /v1 ni /api (par exemple http://localhost:11434).");
+    }
+
+    public static function missingModel(string $variable): self
+    {
+        return new self("{$variable} est vide : indiquer le modèle à utiliser.");
+    }
+
+    public static function missingDimension(): self
+    {
+        return new self('EMBED_DIM est vide : indiquer la taille des vecteurs du modèle d’embeddings (768 pour nomic-embed-text).');
+    }
+
+    public static function adapterNotAvailable(AiProvider $provider, string $variable): self
+    {
+        return new self("L’adaptateur « {$provider->value} » n’est pas encore disponible ({$variable}) : il arrive avec la tâche 18.3.");
+    }
+
+    public static function fakeInProduction(string $variable): self
+    {
+        return new self("{$variable}=fake est interdit en production : le faux fournisseur ne sert qu’aux tests.");
+    }
+
+    public static function missingVectorColumn(): self
+    {
+        return new self('La colonne VECTOR de document_chunks est introuvable : lancer php artisan migrate.');
+    }
+
+    public static function dimensionMismatch(int $configured, int $column): self
+    {
+        return new self(
+            "EMBED_DIM={$configured} mais la colonne VECTOR de document_chunks fait {$column} dimensions : "
+            ."remettre EMBED_DIM={$column}, ou modifier la colonne par une migration et recalculer les embeddings.",
+        );
+    }
+}

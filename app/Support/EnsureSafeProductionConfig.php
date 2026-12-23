@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Ai\AiConfiguration;
 use RuntimeException;
 
 /**
@@ -9,7 +10,8 @@ use RuntimeException;
  *
  * Le mailer `log` écrit les liens de validation et de réinitialisation (valides)
  * dans storage/logs ; `array` n'envoie rien. Les deux ne servent qu'en
- * développement et en test. Le disque des documents doit rester privé.
+ * développement et en test. Le disque des documents doit rester privé, et
+ * l'IA viser un vrai fournisseur, complètement configuré.
  */
 class EnsureSafeProductionConfig
 {
@@ -34,6 +36,9 @@ class EnsureSafeProductionConfig
 
         $this->ensurePrivateDisk('DOCUMENT_DISK', (string) config('documents.disk'), 'documents');
         $this->ensurePrivateDisk('billing.invoices.disk', (string) config('billing.invoices.disk'), 'factures');
+
+        // Configuration de l'IA seulement : la colonne VECTOR est comparée à EMBED_DIM au premier usage.
+        app(AiConfiguration::class)->assertProductionReady();
     }
 
     /**
