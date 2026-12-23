@@ -7,7 +7,7 @@
 
     <x-admin-nav current="activity" class="mt-6" />
 
-    <div class="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+    <div class="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <x-field for="log_action" label="Action">
             <x-input as="select" wire:model.live="action">
                 <option value="">Toutes</option>

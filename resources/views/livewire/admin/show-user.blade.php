@@ -12,7 +12,7 @@
 
     <x-admin-nav current="users" class="mt-6" />
 
-    <div class="mt-6 grid gap-6 lg:grid-cols-3">
+    <div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div class="space-y-6 lg:col-span-2">
             @if ($notice !== null)
                 {{-- Le bouton cliqué disparaît avec l'action : le focus passe au message (focusOnShow). --}}
@@ -28,7 +28,7 @@
             <x-card title="Informations" heading-id="account-details-title">
                 <x-admin.user-status :user="$account" class="mt-3" />
 
-                <dl class="mt-4 grid gap-3 text-sm sm:grid-cols-3">
+                <dl class="mt-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
                     <dt class="font-medium text-muted">Email</dt>
                     <dd class="sm:col-span-2"><x-email-address :address="$account->email" /></dd>
 

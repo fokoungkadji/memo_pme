@@ -310,4 +310,22 @@ class ActivityLogIndexTest extends TestCase
             ->assertSee(route('admin.documents.show', $kept->id), false)
             ->assertSee('« Ancien devis » (supprimé)');
     }
+
+    public function test_a_long_document_title_can_wrap_anywhere_instead_of_widening_the_table(): void
+    {
+        $owner = User::factory()->create();
+        $kept = Document::factory()->for($owner)->create(['title' => str_repeat('Rapport_annuel_', 8)]);
+        $gone = Document::factory()->for($owner)->create(['title' => str_repeat('Ancien_devis_', 8)]);
+        $logger = app(ActivityLogger::class);
+        $logger->record(ActivityAction::DocumentUpload, $owner, $kept);
+        $logger->record(ActivityAction::DocumentDelete, $owner, $gone);
+        $gone->delete();
+
+        $html = Livewire::actingAs($this->admin)->test(ActivityLogIndex::class)->html();
+
+        // Dans un tableau, break-words ne réduit pas la largeur minimale d'une cellule :
+        // un titre sans espace étirait la colonne « Cible » et poussait l'adresse IP hors de l'écran.
+        $this->assertMatchesRegularExpression('/<a [^>]*class="link wrap-anywhere"[^>]*>Rapport_annuel_/', $html);
+        $this->assertMatchesRegularExpression('/<span class="wrap-anywhere text-muted">«\x{00A0}Ancien_devis_/u', $html);
+    }
 }

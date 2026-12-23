@@ -18,7 +18,7 @@
         @enderror
 
         <x-card title="Informations" heading-id="admin-document-details-title">
-            <dl class="mt-4 grid gap-3 text-sm sm:grid-cols-3">
+            <dl class="mt-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
                 <dt class="font-medium text-muted">Propriétaire</dt>
                 <dd class="sm:col-span-2">
                     @if ($document->user !== null)

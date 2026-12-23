@@ -8,7 +8,7 @@
 
     <x-admin-nav current="purchases" class="mt-6" />
 
-    <div class="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <div class="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <x-field for="purchase_search" label="Rechercher (offre, acheteur)" class="sm:col-span-2">
             <x-input type="search" wire:model.live.debounce.300ms="search" maxlength="255" placeholder="Ex. : pack ou martin" />
         </x-field>
