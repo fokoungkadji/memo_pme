@@ -78,19 +78,27 @@ class AccountDeletionService
     }
 
     /**
-     * Le titre d'un document peut être personnel (« Bilan médical… ») : il disparaît des lignes
-     * du compte et de celles qui visent ses documents (consultation par un administrateur).
+     * Le titre d'un document peut être personnel (« Bilan médical… ») : il disparaît de toutes
+     * les lignes qui visent un document du compte, les siennes comme celles des administrateurs
+     * qui l'ont consulté. Documents du compte : ceux qu'il a encore et ceux que ses propres lignes
+     * de dépôt nomment (supprimés par lui avant son compte). Les documents d'autres comptes qu'il
+     * a consultés comme administrateur gardent leur titre.
      */
     private function anonymizeDocumentTitles(User $account): void
     {
+        $uploadedDocumentIds = ActivityLog::query()
+            ->where('user_id', $account->id)
+            ->where('action', ActivityAction::DocumentUpload)
+            ->where('subject_type', ActivitySubject::Document)
+            ->whereNotNull('subject_id')
+            ->select('subject_id');
+
         ActivityLog::query()
             ->whereNotNull('subject_label')
-            ->where(function ($query) use ($account): void {
-                $query->where('user_id', $account->id)
-                    ->orWhere(fn ($query) => $query
-                        ->where('subject_type', ActivitySubject::Document)
-                        ->whereIn('subject_id', $account->documents()->select('id')));
-            })
+            ->where('subject_type', ActivitySubject::Document)
+            ->where(fn ($query) => $query
+                ->whereIn('subject_id', $account->documents()->select('id'))
+                ->orWhereIn('subject_id', $uploadedDocumentIds))
             ->update(['subject_label' => ActivityLog::ANONYMIZED_DOCUMENT_LABEL]);
     }
 }

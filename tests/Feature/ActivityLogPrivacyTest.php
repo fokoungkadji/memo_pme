@@ -48,6 +48,31 @@ class ActivityLogPrivacyTest extends TestCase
         $this->assertSame(1, ActivityLog::query()->where('action', ActivityAction::AdminUserDeleted)->count());
     }
 
+    public function test_a_document_deleted_before_the_account_loses_its_title_too(): void
+    {
+        [$account, $admin, $document] = $this->accountWithJournal('Bilan médical de Claire');
+        app(ActivityLogger::class)->record(ActivityAction::DocumentDelete, $account, $document);
+        $document->delete();
+
+        app(AccountDeletionService::class)->delete($account);
+
+        $this->assertJournalHasNoTitle('Bilan médical de Claire');
+        $this->assertSame(3, ActivityLog::query()->where('subject_label', ActivityLog::ANONYMIZED_DOCUMENT_LABEL)->count());
+    }
+
+    public function test_deleting_an_admin_keeps_the_titles_of_documents_it_looked_at(): void
+    {
+        $admin = User::factory()->admin()->create();
+        User::factory()->admin()->create();
+        $otherLog = $this->otherUsersDocumentLog();
+        $viewed = app(ActivityLogger::class)->record(ActivityAction::AdminDocumentViewed, $admin, Document::query()->findOrFail($otherLog->subject_id));
+
+        app(AccountDeletionService::class)->delete($admin);
+
+        $this->assertSame('Contrat fournisseur', $viewed?->fresh()?->subject_label);
+        $this->assertSame('Contrat fournisseur', $otherLog->fresh()?->subject_label);
+    }
+
     public function test_the_journal_names_an_anonymized_document_without_quotes(): void
     {
         [$account, $admin] = $this->accountWithJournal('Bilan médical de Claire');

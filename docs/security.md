@@ -317,10 +317,13 @@ L'en-tête `X-Powered-By` (version de PHP) est retiré. En développement, quand
   jetons disparaissent. Ses lignes du journal sont gardées (traçabilité de la sécurité) mais
   ne le désignent plus (`user_id` vide) ; le titre de ses documents, qui peut être personnel
   (« Bilan médical… »), y est remplacé par « Document supprimé », dans ses lignes comme dans
-  celles des administrateurs qui les ont consultés. L'adresse IP reste jusqu'à la purge des
-  12 mois. Limite : le titre d'un document qu'un administrateur avait déjà supprimé avant la
-  suppression du compte reste dans la ligne de cet administrateur (le document n'existe plus,
-  rien ne le relie au compte) ; il disparaît avec la purge des 12 mois.
+  celles des administrateurs qui les ont consultés. Les documents du compte sont ceux qu'il a
+  encore et ceux que ses propres lignes de dépôt nomment : un document déjà supprimé (par lui ou
+  par un administrateur) est donc couvert. Les lignes d'un administrateur supprimé gardent le titre
+  des documents d'autres comptes qu'il a consultés : ils ne sont pas à lui. L'adresse IP reste
+  jusqu'à la purge des 12 mois. Limite : si la ligne de dépôt d'un document déjà supprimé
+  n'existe pas (panne du journal au moment du dépôt), rien ne le relie plus au compte ; son
+  titre disparaît avec la purge des 12 mois.
 - **Factures : 10 ans.** Les achats et les factures (base et PDF) sont gardés après la
   suppression du compte, avec le nom et l'email du client figés dans la facture : le Code de
   commerce (article L123-22) impose de conserver les pièces comptables 10 ans. Ils ne sont plus
