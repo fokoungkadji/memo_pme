@@ -27,7 +27,8 @@ secret : les valeurs sont dans le `.env` du serveur et dans les secrets GitHub.
 | Apache (`mpm_event` + `proxy_fcgi`) | Sert `current/public` en HTTPS, certificat Let's Encrypt renouvelé par `certbot.timer`. `ServerTokens Prod`, `ServerSignature Off`. |
 | PHP-FPM, pool `memo_pme` | Socket `/run/php/memo_pme.sock`. `memory_limit` 256M, `upload_max_filesize` 12M, `post_max_size` 13M. `expose_php=Off`. |
 | MariaDB 11.8 | Base `memo_pme`, utilisateur `memo_pme` (droits limités à cette base). Écoute en local seulement. Type `VECTOR` disponible. |
-| Ollama | Écoute sur `127.0.0.1:11434`. Modèles `llama3.2` et `nomic-embed-text`. `OLLAMA_NUM_PARALLEL=1`, un seul modèle chargé. |
+| Ollama | Écoute sur `127.0.0.1:11434`. Modèles `llama3.2` (chat), `nomic-embed-text` (embeddings) et `qwen2.5:1.5b` (secours, voir § 7). `OLLAMA_NUM_PARALLEL=1`, deux modèles chargés en permanence (`OLLAMA_MAX_LOADED_MODELS=2`, `OLLAMA_KEEP_ALIVE=-1`). |
+| `memo-ollama-warmup.service` (systemd) | Après chaque démarrage d'Ollama, charge le modèle du chat et celui des embeddings lus dans le `.env` (copie de `.github/deploy/memo-ollama-warmup.sh` dans `/usr/local/bin/memo-ollama-warmup`). |
 | `memo-queue.service` (systemd) | Worker de la file d'attente (`queue:work`, 60 s, 1 essai), sous `www-data`, relancé s'il s'arrête. |
 | `/etc/cron.d/memo-pme` | `schedule:run` chaque minute (extraction en attente, etc.). |
 | Utilisateur `deploy` | Reçoit les déploiements. Pas de mot de passe. `sudo` limité à `systemctl reload php8.4-fpm` et `systemctl restart memo-queue`. |
@@ -46,9 +47,18 @@ commandes pour pouvoir recommencer sur une autre machine.
 1. **Paquets** : `apt install composer unzip php8.4-fpm php8.4-intl php8.4-bcmath` (PHP, MariaDB ≥ 11.7,
    Apache et Git étaient déjà là). Node n'est pas nécessaire.
 2. **Swap** de 2 Go permanent (`fallocate`, `mkswap`, ligne dans `/etc/fstab`, `vm.swappiness=10`).
-3. **Ollama** : script officiel, puis `ollama pull nomic-embed-text` et `ollama pull llama3.2`. Un fichier
-   `/etc/systemd/system/ollama.service.d/memo-pme.conf` fixe `OLLAMA_HOST=127.0.0.1:11434`,
-   `OLLAMA_NUM_PARALLEL=1`, `OLLAMA_MAX_LOADED_MODELS=1`.
+3. **Ollama** : script officiel, puis `ollama pull nomic-embed-text`, `ollama pull llama3.2` et
+   `ollama pull qwen2.5:1.5b`. Un fichier `/etc/systemd/system/ollama.service.d/memo-pme.conf` fixe
+   `OLLAMA_HOST=127.0.0.1:11434`, `OLLAMA_NUM_PARALLEL=1`, `OLLAMA_MAX_LOADED_MODELS=2` et `OLLAMA_KEEP_ALIVE=-1`
+   (avec un seul modèle chargé, chaque embedding déchargerait le modèle du chat : 4 à 8 s de plus par question).
+   Préchauffage au démarrage (en root, depuis une copie du dépôt) :
+   ```
+   install -o root -g root -m 755 .github/deploy/memo-ollama-warmup.sh /usr/local/bin/memo-ollama-warmup
+   install -o root -g root -m 644 .github/deploy/memo-ollama-warmup.service /etc/systemd/system/
+   systemctl daemon-reload && systemctl enable memo-ollama-warmup && systemctl restart ollama
+   curl -s 127.0.0.1:11434/api/ps   # les deux modèles, "expires_at" en 2319 (jamais déchargés)
+   ```
+   Comme `memo-deploy.sh`, ces fichiers ne sont pas déployés par le pipeline : après une modification, les réinstaller à la main.
 4. **PHP-FPM** : pool `/etc/php/8.4/fpm/pool.d/memo_pme.conf` ; `expose_php = Off` dans `fpm/php.ini` ;
    `UMask=0002` pour `php8.4-fpm` (drop-in systemd) afin que `deploy` et `www-data` écrivent tous deux dans `storage/`.
 5. **Apache** : `a2dismod php8.4 mpm_prefork`, `a2enmod mpm_event proxy proxy_fcgi`, `a2enconf php8.4-fpm`,
@@ -133,6 +143,7 @@ Pour corriger la cause, faire un `git revert` sur `main` : le pipeline redéploi
 | Erreur 500 juste après une bascule | `.env` incomplet : l'application refuse de démarrer en production avec `MAIL_MAILER=log` ou `array`. |
 | Les emails ne partent pas | `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS` vides, ou adresse d'expéditeur non validée dans Brevo. Après modification du `.env`, `sudo -u deploy php artisan config:cache` dans `current`, puis `systemctl reload php8.4-fpm`. |
 | Un document reste « en attente » | `systemctl status memo-queue`, `journalctl -u memo-queue`. |
+| La première question après un redémarrage est lente | Préchauffage en échec : `journalctl -u memo-ollama-warmup` (il lit `LLM_MODEL` et `EMBED_MODEL` dans `shared/.env`) ; `curl -s 127.0.0.1:11434/api/ps` doit lister les deux modèles. Relancer : `systemctl start memo-ollama-warmup`. |
 | Une facture reste sans email | Chercher `Email de facture abandonné` dans `storage/logs/laravel.log` (et « Facture : email abandonné » dans le journal d'administration) : après `billing.invoices.email_max_attempts` essais (5), l'envoi n'est plus retenté ; la facture reste téléchargeable. Corriger le SMTP, puis remettre `email_attempts` à 0 sur la facture (`UPDATE invoices SET email_attempts = 0 WHERE id = …`) : le cron renvoie l'email. |
 | Une facture reste « en cours de préparation » | Même cause (worker arrêté) ou PDF en échec : chercher `Facture non générée` dans `storage/logs/laravel.log`. Le cron relance seul `billing:generate-missing-invoices` toutes les 10 minutes ; pour forcer : `sudo -u www-data php artisan billing:generate-missing-invoices --sync --grace=0`. |
 | `storage` : permission refusée | Fichiers créés avec un `umask` 022 ; corriger avec `chgrp -R www-data` et `chmod -R g+rwX` sur `shared/storage`. |
@@ -157,8 +168,17 @@ Faite le 22/12/2026 sur https://bezout.fokoung-kadji.13h37.io/ après le premier
 
 ## 7. Limites connues
 
-- Ollama sans GPU : la génération est lente (environ 5 à 8 tokens/s avec `llama3.2`). Le choix pour le chat
-  (modèle plus petit, streaming, file d'attente ou API externe) est à faire aux tâches 18 à 21.
+- **Modèle de génération** (mesures de la tâche 18.1, détail dans `scripts/llm-bench/RAPPORT.md`) : `llama3.2`
+  avec `RAG_TOP_K=4` et des extraits d'environ 500 caractères. Sans GPU, le premier mot arrive après
+  environ 18 s (lecture du prompt à 25-30 tokens/s), la réponse complète vers 30 s ; le streaming est donc
+  indispensable. Mémoire : environ 3 Go pour `llama3.2` et `nomic-embed-text` chargés ensemble, il reste
+  plus de 4 Go à Apache, PHP-FPM et MariaDB, sans swap.
+- **Modèle de secours** : `LLM_MODEL=qwen2.5:1.5b` dans `shared/.env` (puis `config:cache` et
+  `systemctl restart ollama` pour que le préchauffage le charge à la place de `llama3.2`). Deux fois plus
+  rapide (premier mot vers 10 s, réponse complète vers 14 s), environ 1,2 Go. Limites mesurées : il ne cite
+  presque jamais ses sources, recopie parfois les extraits au lieu de conclure, a manqué une fois la réponse
+  à une question qui croise deux documents ; il n'a jamais inventé de réponse à une question hors des
+  documents. À réserver à une démo où la vitesse compte plus que la précision.
 - HSTS est à 1 jour (voir `docs/security.md`).
 - La VM est une VM d'école qui sera supprimée : ce document permet de tout refaire.
 

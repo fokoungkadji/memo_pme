@@ -1,0 +1,15 @@
+# Préchauffage d'Ollama pour Mémo_PME (tâche 18.1) : lancé à chaque démarrage d'Ollama (WantedBy), après
+# lui (After). Type oneshot sans RemainAfterExit : redevenu inactif, il se relance au démarrage suivant.
+# Installation : docs/deploy.md, § 2 (étape Ollama).
+[Unit]
+Description=Préchauffage des modèles Ollama de Mémo_PME
+After=ollama.service
+PartOf=ollama.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/memo-ollama-warmup
+TimeoutStartSec=300
+
+[Install]
+WantedBy=ollama.service

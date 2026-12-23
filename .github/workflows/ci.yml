@@ -89,7 +89,7 @@ jobs:
           EMBED_API_KEY=fake-embed-key
           EMBED_MODEL=fake-embed
           EMBED_DIM=768
-          RAG_TOP_K=5
+          RAG_TOP_K=4
           DOCUMENT_DISK=documents
           DOCUMENT_MAX_SIZE_KB=10240
           BILLING_GATEWAY=simulated
