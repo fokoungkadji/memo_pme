@@ -205,6 +205,14 @@ class UploadDocumentTest extends TestCase
         }
     }
 
+    public function test_an_empty_file_is_refused_with_a_dedicated_message(): void
+    {
+        Livewire::actingAs(User::factory()->create())
+            ->test(UploadDocument::class)
+            ->set('file', UploadedFile::fake()->createWithContent('vide.txt', ''))
+            ->assertHasErrors(['file' => 'Ce fichier est vide.']);
+    }
+
     public function test_the_forbidden_format_message_does_not_describe_the_content(): void
     {
         Livewire::actingAs(User::factory()->create())
