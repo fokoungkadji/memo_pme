@@ -1,6 +1,6 @@
 <div>
     @php
-        $count = fn (int $value): string => number_format($value, 0, ',', "\u{00A0}");
+        $count = \App\Support\NumberFormat::integer(...);
     @endphp
 
     <x-page-header title="Administration" description="Vue d’ensemble de la plateforme : comptes, documents, achats et sécurité." />
@@ -75,7 +75,7 @@
             </div>
         </section>
 
-        <div class="grid gap-3 md:grid-cols-2">
+        <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
             <x-card title="Requêtes IA et coûts" heading-id="ai-costs-title">
                 <x-badge class="mt-2" :dot="false">Disponible bientôt</x-badge>
                 <p class="mt-3 text-sm text-muted">Nombre de requêtes, tokens consommés et coût estimé par modèle et par utilisateur, dès que l’assistant sera en service.</p>

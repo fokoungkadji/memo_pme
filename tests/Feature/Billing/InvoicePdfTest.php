@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Billing;
 
+use App\Enums\PurchaseType;
 use App\Models\Invoice;
 use App\Models\Purchase;
 use App\Models\User;
@@ -62,7 +63,8 @@ class InvoicePdfTest extends TestCase
             'MEMO-2026-000001',
             '23/12/2026',
             'Mémo_PME',
-            '12 rue de l\'Exemple',
+            '12 rue de l’Exemple',
+            'Date d’émission',
             'Alice Martin',
             'alice@example.test',
             'Pack de 200 requêtes',
@@ -75,6 +77,57 @@ class InvoicePdfTest extends TestCase
         ] as $expected) {
             $this->assertStringContainsString($expected, $text, "Absent du PDF : {$expected}");
         }
+    }
+
+    public function test_the_pdf_has_no_straight_apostrophe(): void
+    {
+        $invoice = $this->issueInvoice();
+
+        app(InvoiceService::class)->renderPdf($invoice);
+
+        $this->assertStringNotContainsString("'", $this->pdfText($invoice->fresh() ?? $invoice));
+    }
+
+    public function test_an_emoji_the_pdf_font_cannot_draw_becomes_a_neutral_character(): void
+    {
+        $invoice = $this->issueInvoice(name: 'Alice 😀 Martin 👨‍👩‍👧 🇫🇷', label: 'Pack ❤️ de 200 requêtes');
+
+        app(InvoiceService::class)->renderPdf($invoice);
+        $text = $this->pdfText($invoice->fresh() ?? $invoice);
+
+        $this->assertStringContainsString('Alice ? Martin ? ?', $text);
+        $this->assertStringContainsString('Pack ❤ de 200 requêtes', $text);
+        $this->assertDoesNotMatchRegularExpression('/[\x{1F000}-\x{1FAFF}\x{FE0F}\x{200D}]/u', $text);
+        // La copie figée garde le nom tel quel : seul l'affichage du PDF le remplace.
+        $this->assertSame('Alice 😀 Martin 👨‍👩‍👧 🇫🇷', $invoice->invoiceData()->customerName);
+    }
+
+    public function test_a_subscription_invoice_shows_the_billed_period(): void
+    {
+        $this->travelTo('2026-12-23 10:00:00');
+        $user = User::factory()->create();
+        $purchase = Purchase::factory()->for($user)->create([
+            'type' => PurchaseType::Subscription,
+            'label' => 'Abonnement mensuel',
+            'amount_cents' => 1990,
+            'paid_at' => now(),
+            'expires_at' => now()->addMonthNoOverflow(),
+        ]);
+
+        $invoice = app(InvoiceService::class)->issue($purchase);
+        $this->assertNotNull($invoice);
+        app(InvoiceService::class)->renderPdf($invoice);
+
+        $this->assertStringContainsString('Période : du 23/12/2026 au 23/01/2027', $this->pdfText($invoice->fresh() ?? $invoice));
+    }
+
+    public function test_a_credit_pack_invoice_has_no_period(): void
+    {
+        $invoice = $this->issueInvoice();
+
+        app(InvoiceService::class)->renderPdf($invoice);
+
+        $this->assertStringNotContainsString('Période', $this->pdfText($invoice->fresh() ?? $invoice));
     }
 
     public function test_the_pdf_follows_the_stored_copy_not_the_current_account(): void

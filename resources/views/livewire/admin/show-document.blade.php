@@ -3,7 +3,7 @@
         $timezone = config('app.display_timezone');
     @endphp
 
-    <a href="{{ route('admin.documents.index') }}" class="link inline-flex items-center gap-1.5 rounded-md text-sm">
+    <a href="{{ route('admin.documents.index') }}" class="link inline-flex min-h-11 items-center gap-1.5 rounded-md text-sm lg:min-h-0">
         <x-icon name="arrow-left" size="size-4" />
         Tous les documents
     </a>
@@ -18,12 +18,12 @@
         @enderror
 
         <x-card title="Informations" heading-id="admin-document-details-title">
-            <dl class="mt-4 grid gap-3 text-sm sm:grid-cols-3">
+            <dl class="mt-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
                 <dt class="font-medium text-muted">Propriétaire</dt>
                 <dd class="sm:col-span-2">
                     @if ($document->user !== null)
                         <a href="{{ route('admin.users.show', $document->user) }}" class="link break-words">{{ $document->user->name }}</a>
-                        <span class="block break-all text-xs text-muted">{{ $document->user->email }}</span>
+                        <x-email-address :address="$document->user->email" class="block text-xs text-muted" />
                     @endif
                 </dd>
 

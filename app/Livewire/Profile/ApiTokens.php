@@ -49,6 +49,10 @@ class ApiTokens extends Component
     #[Locked]
     public ?string $plainTextToken = null;
 
+    /** Nom du jeton tout juste révoqué (message de confirmation), effacé à l'action suivante. */
+    #[Locked]
+    public ?string $revokedTokenName = null;
+
     public function create(ApiTokenService $tokens): void
     {
         $this->beginAction();
@@ -96,7 +100,7 @@ class ApiTokens extends Component
         $this->beginAction();
 
         try {
-            $tokens->revoke($this->currentUser(), $tokenId);
+            $this->revokedTokenName = $tokens->revoke($this->currentUser(), $tokenId);
         } catch (ModelNotFoundException) {
             abort(404);
         }
@@ -125,6 +129,7 @@ class ApiTokens extends Component
     {
         $this->saved = false;
         $this->plainTextToken = null;
+        $this->revokedTokenName = null;
     }
 
     /**

@@ -1,7 +1,8 @@
 <div class="mx-auto max-w-xl">
     <x-page-header title="Paiement simulé" />
 
-    <x-alert type="warning" class="mt-4">
+    {{-- Mention permanente, pas un événement : role="note" (une alerte serait annoncée à chaque ouverture). --}}
+    <x-alert type="warning" role="note" class="mt-4">
         <strong class="font-semibold">Simulation de démonstration.</strong>
         Aucun argent n’est prélevé et aucune carte bancaire n’est demandée : vous choisissez vous-même le résultat du paiement.
     </x-alert>
@@ -14,7 +15,7 @@
             </div>
             <div class="flex justify-between gap-4 py-2">
                 <dt class="text-muted">Requêtes</dt>
-                <dd class="tabular-nums text-ink">{{ $purchase->credits }}{{ $purchase->type === \App\Enums\PurchaseType::Subscription ? ' par mois' : '' }}</dd>
+                <dd class="tabular-nums text-ink">{{ \App\Support\NumberFormat::integer($purchase->credits) }}{{ $purchase->type === \App\Enums\PurchaseType::Subscription ? ' par mois' : '' }}</dd>
             </div>
             <div class="flex justify-between gap-4 py-2">
                 <dt class="text-muted">Montant</dt>

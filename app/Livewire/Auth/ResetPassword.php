@@ -75,15 +75,16 @@ class ResetPassword extends Component
             throw $exception;
         }
 
+        $revokedTokens = 0;
         $status = Password::reset(
             ['email' => $this->email, 'password' => $this->password, 'password_confirmation' => $this->password_confirmation, 'token' => $this->token],
-            function (User $user, string $password): void {
+            function (User $user, string $password) use (&$revokedTokens): void {
                 $user->forceFill([
                     'password' => $password,
                     'remember_token' => Str::random(60),
                 ])->save();
 
-                app(ApiTokenService::class)->revokeAll($user);
+                $revokedTokens = app(ApiTokenService::class)->revokeAll($user);
 
                 event(new PasswordReset($user));
             },
@@ -98,7 +99,9 @@ class ResetPassword extends Component
             return;
         }
 
-        session()->flash('status', __('passwords.reset'));
+        session()->flash('status', $revokedTokens > 0
+            ? __('passwords.reset').' '.trans_choice('profile.api_tokens_revoked', $revokedTokens)
+            : __('passwords.reset'));
         $this->redirect(route('login'));
     }
 

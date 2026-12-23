@@ -15,18 +15,21 @@ use Throwable;
 /**
  * Point d'entrée unique du journal d'activité.
  *
- * Aucun texte libre n'est accepté : seulement une action de l'enum, l'utilisateur
- * et l'IP de la requête. Mots de passe, jetons et contenu des documents ne
- * peuvent donc pas se retrouver dans le journal.
+ * Aucun texte libre n'est accepté : seulement une action de l'enum, l'utilisateur,
+ * l'IP de la requête et la cible. Seul texte copié : le titre d'un document visé
+ * (`subject_label`), pour que le journal le nomme même après sa suppression. Mots de
+ * passe, jetons et contenu des documents ne peuvent pas se retrouver dans le journal.
  */
 class ActivityLogger
 {
+    private const LABEL_MAX_LENGTH = 255;
+
     /**
      * Enregistre une action. Retourne null si l'écriture a échoué : une panne
      * du journal ne doit jamais bloquer la connexion ou l'action de l'utilisateur.
      *
      * @param  ?Authenticatable  $user  auteur de l'action
-     * @param  User|Document|Invoice|null  $subject  cible de l'action (compte, document ou facture visé par un administrateur)
+     * @param  User|Document|Invoice|null  $subject  cible de l'action (compte, document ou facture)
      */
     public function record(ActivityAction $action, ?Authenticatable $user = null, User|Document|Invoice|null $subject = null): ?ActivityLog
     {
@@ -46,6 +49,7 @@ class ActivityLogger
                 default => null,
             };
             $log->subject_id = $subject?->getKey();
+            $log->subject_label = $subject instanceof Document ? mb_substr($subject->title, 0, self::LABEL_MAX_LENGTH) : null;
             $log->channel = $this->channel();
             $log->save();
 

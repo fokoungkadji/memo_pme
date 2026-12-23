@@ -13,6 +13,7 @@ use App\Services\ApiTokenService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 class UpdatePassword extends Component
@@ -26,6 +27,10 @@ class UpdatePassword extends Component
     public string $password = '';
 
     public string $password_confirmation = '';
+
+    /** Jetons d'API révoqués par le dernier changement (message de succès). */
+    #[Locked]
+    public int $revokedTokens = 0;
 
     /**
      * Change le mot de passe de l'utilisateur connecté, puis déconnecte ses
@@ -57,7 +62,7 @@ class UpdatePassword extends Component
         /** @var User $user */
         $user = Auth::user();
         $user->update(['password' => $validated['password']]);
-        $apiTokens->revokeAll($user);
+        $this->revokedTokens = $apiTokens->revokeAll($user);
         $activityLogger->record(ActivityAction::PasswordChanged, $user);
 
         $this->logoutOtherDevicesKeepingThisOne($validated['password']);
@@ -69,6 +74,12 @@ class UpdatePassword extends Component
     public function render(): View
     {
         return view('livewire.profile.update-password');
+    }
+
+    protected function clearFeedback(): void
+    {
+        $this->saved = false;
+        $this->revokedTokens = 0;
     }
 
     private function resetPasswordFields(): void

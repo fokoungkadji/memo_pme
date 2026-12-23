@@ -2,14 +2,17 @@
 
 namespace Tests\Feature\Api;
 
+use App\Enums\ActivityAction;
 use App\Livewire\Auth\ResetPassword;
 use App\Livewire\Profile\UpdatePassword;
 use App\Livewire\Profile\UpdateProfile;
+use App\Models\ActivityLog;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use Laravel\Sanctum\PersonalAccessToken;
+use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -112,5 +115,64 @@ class TokenRevocationOnPasswordChangeTest extends TestCase
         $user->forceFill(['password' => Hash::make(self::CURRENT_PASSWORD)])->save();
 
         $this->assertSame(1, $user->tokens()->count());
+    }
+
+    public function test_each_token_revoked_by_a_password_change_is_logged(): void
+    {
+        $user = User::factory()->create(['password' => self::CURRENT_PASSWORD]);
+        $this->tokenFor($user);
+        $this->tokenFor($user);
+
+        $this->changePassword($user);
+
+        $this->assertSame(2, ActivityLog::query()->where('action', ActivityAction::ApiTokenRevoked)->where('user_id', $user->id)->count());
+        $this->assertSame(1, ActivityLog::query()->where('action', ActivityAction::PasswordChanged)->count());
+    }
+
+    public function test_the_success_message_says_how_many_tokens_were_revoked(): void
+    {
+        $user = User::factory()->create(['password' => self::CURRENT_PASSWORD]);
+        $this->tokenFor($user);
+        $this->tokenFor($user);
+
+        $this->changePassword($user)
+            ->assertSee('Vos 2 jetons d’accès à l’API ont été révoqués');
+    }
+
+    public function test_the_success_message_does_not_speak_of_tokens_when_there_was_none(): void
+    {
+        $user = User::factory()->create(['password' => self::CURRENT_PASSWORD]);
+
+        $this->changePassword($user)
+            ->assertSee('Votre mot de passe a été modifié.')
+            ->assertDontSee('jeton');
+
+        $this->assertSame(0, ActivityLog::query()->where('action', ActivityAction::ApiTokenRevoked)->count());
+    }
+
+    public function test_the_login_page_says_the_tokens_were_revoked_after_a_reset(): void
+    {
+        $user = User::factory()->create();
+        $this->tokenFor($user);
+
+        Livewire::test(ResetPassword::class, ['token' => Password::createToken($user)])
+            ->set('email', $user->email)
+            ->set('password', self::NEW_PASSWORD)
+            ->set('password_confirmation', self::NEW_PASSWORD)
+            ->call('resetPassword');
+
+        $this->assertStringContainsString('Votre jeton d’accès à l’API a été révoqué', (string) session('status'));
+        $this->assertSame(1, ActivityLog::query()->where('action', ActivityAction::ApiTokenRevoked)->count());
+    }
+
+    private function changePassword(User $user): Testable
+    {
+        return Livewire::actingAs($user)
+            ->test(UpdatePassword::class)
+            ->set('current_password', self::CURRENT_PASSWORD)
+            ->set('password', self::NEW_PASSWORD)
+            ->set('password_confirmation', self::NEW_PASSWORD)
+            ->call('save')
+            ->assertHasNoErrors();
     }
 }

@@ -67,7 +67,7 @@ class DocumentService
             throw $exception;
         }
 
-        $this->activityLogger->record(ActivityAction::DocumentUpload, $owner);
+        $this->activityLogger->record(ActivityAction::DocumentUpload, $owner, $document);
         DocumentUploaded::dispatch($document);
 
         return $document;
@@ -109,9 +109,9 @@ class DocumentService
      * La base fait foi : si le disque est en panne, l'erreur est rapportée et le
      * fichier reste à nettoyer, mais le document a bien disparu pour l'utilisateur.
      *
-     * Journal : `document.delete` quand le propriétaire supprime son document,
-     * `admin.document_deleted` (avec le document en cible) quand un administrateur
-     * supprime le document d'un autre.
+     * Journal, avec le document en cible (et son titre) : `document.delete` quand le
+     * propriétaire supprime son document, `admin.document_deleted` quand un
+     * administrateur supprime le document d'un autre.
      *
      * @param  User  $actor  auteur de la suppression (le propriétaire ou un administrateur)
      */
@@ -125,7 +125,7 @@ class DocumentService
         $this->deleteFiles([$path]);
 
         if ($isOwner) {
-            $this->activityLogger->record(ActivityAction::DocumentDelete, $actor);
+            $this->activityLogger->record(ActivityAction::DocumentDelete, $actor, $document);
         } else {
             $this->activityLogger->record(ActivityAction::AdminDocumentDeleted, $actor, $document);
         }

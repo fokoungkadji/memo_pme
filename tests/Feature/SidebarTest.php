@@ -74,9 +74,22 @@ class SidebarTest extends TestCase
 
         $this->assertStringContainsString('Alice Martin', $sidebar);
         $this->assertStringContainsString('12 crédits', $sidebar);
-        $this->assertStringContainsString('1 question offerte', $sidebar);
+        $this->assertStringContainsString('1 requête offerte', $sidebar);
         $this->assertStringContainsString('action="'.route('logout').'"', $sidebar);
         $this->assertStringContainsString('name="_token"', $sidebar);
+    }
+
+    public function test_the_sidebar_groups_thousands_and_speaks_of_requests_like_the_credits_page(): void
+    {
+        $user = User::factory()->create();
+        $user->forceFill(['credits_balance' => 1650, 'free_requests_left' => 2])->save();
+
+        $html = (string) $this->actingAs($user)->get(route('documents.index'))->getContent();
+        $sidebar = $this->between($html, 'id="sidebar"', '</aside>');
+
+        $this->assertStringContainsString("1\u{202F}650 crédits", $sidebar);
+        $this->assertStringContainsString('2 requêtes offertes', $sidebar);
+        $this->assertStringNotContainsString('question', $sidebar);
     }
 
     public function test_small_screens_open_the_sidebar_with_a_menu_button(): void

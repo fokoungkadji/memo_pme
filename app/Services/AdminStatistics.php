@@ -6,7 +6,6 @@ use App\Enums\ActivityAction;
 use App\Enums\DocumentType;
 use App\Enums\ExtractionStatus;
 use App\Enums\PaymentStatus;
-use App\Enums\SubscriptionStatus;
 use App\Models\ActivityLog;
 use App\Models\Document;
 use App\Models\Purchase;
@@ -66,9 +65,8 @@ class AdminStatistics
             'revenueCents' => (int) ($row->revenue_cents ?? 0),
             'failed' => (int) ($row->failed ?? 0),
             'pending' => (int) ($row->pending ?? 0),
-            'activeSubscriptions' => Subscription::query()
-                ->where('status', SubscriptionStatus::Active->value)
-                ->count(),
+            // Résilié mais encore dans sa période payée : toujours utilisable, donc compté.
+            'activeSubscriptions' => Subscription::query()->usable()->count(),
         ];
     }
 

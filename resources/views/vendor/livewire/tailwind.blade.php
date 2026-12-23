@@ -6,9 +6,9 @@
 --}}
 @php
     $pageName = $paginator->getPageName();
-    $buttonClass = 'inline-flex min-h-10 min-w-10 items-center justify-center rounded-md border border-line-strong bg-surface px-3 py-2 text-sm font-medium text-ink hover:bg-hover';
-    $disabledClass = 'inline-flex min-h-10 min-w-10 cursor-default items-center justify-center rounded-md border border-line bg-surface-muted px-3 py-2 text-sm font-medium text-muted opacity-70';
-    $currentClass = 'inline-flex min-h-10 min-w-10 cursor-default items-center justify-center rounded-md border border-accent bg-accent px-3 py-2 text-sm font-semibold text-on-accent';
+    $buttonClass = 'inline-flex min-h-11 min-w-11 lg:min-h-10 lg:min-w-10 items-center justify-center rounded-md border border-line-strong bg-surface px-3 py-2 text-sm font-medium text-ink hover:bg-hover';
+    $disabledClass = 'inline-flex min-h-11 min-w-11 lg:min-h-10 lg:min-w-10 cursor-default items-center justify-center rounded-md border border-line bg-surface-muted px-3 py-2 text-sm font-medium text-muted opacity-70';
+    $currentClass = 'inline-flex min-h-11 min-w-11 lg:min-h-10 lg:min-w-10 cursor-default items-center justify-center rounded-md border border-accent bg-accent px-3 py-2 text-sm font-semibold text-on-accent';
 @endphp
 
 <div>
@@ -40,7 +40,7 @@
             {{-- Écrans moyens et grands : résumé et numéros de page. --}}
             <div class="hidden sm:flex sm:items-center sm:justify-between sm:gap-4">
                 <p class="text-sm text-muted">
-                    {{ __('pagination.summary', ['first' => $paginator->firstItem(), 'last' => $paginator->lastItem(), 'total' => $paginator->total()]) }}
+                    {{ __('pagination.summary', ['first' => $paginator->firstItem(), 'last' => $paginator->lastItem(), 'total' => \App\Support\NumberFormat::integer($paginator->total())]) }}
                 </p>
 
                 <ul class="flex flex-wrap items-center gap-1">

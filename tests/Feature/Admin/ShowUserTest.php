@@ -3,10 +3,12 @@
 namespace Tests\Feature\Admin;
 
 use App\Enums\ActivityAction;
+use App\Enums\SubscriptionStatus;
 use App\Enums\UserRole;
 use App\Livewire\Admin\ShowUser;
 use App\Models\ActivityLog;
 use App\Models\Document;
+use App\Models\Subscription;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
@@ -36,7 +38,7 @@ class ShowUserTest extends TestCase
         Livewire::actingAs($this->admin)
             ->test(ShowUser::class, ['user' => $account->id])
             ->assertSee('Alice Martin')
-            ->assertSee('alice@example.com')
+            ->assertSee('alice<wbr>@example<wbr>.com', false)
             ->assertSee('42')
             ->assertSee('7')
             ->assertSee('Dépôt d’un document')
@@ -128,7 +130,7 @@ class ShowUserTest extends TestCase
             'action' => ActivityAction::AdminUserDeleted->value,
             'subject_id' => $account->id,
         ]);
-        $this->assertSame('Le compte et ses documents ont été supprimés.', session('status'));
+        $this->assertSame('Le compte « '.$account->name.' » et ses documents ont été supprimés.', session('status'));
     }
 
     public function test_a_wrong_email_does_not_delete_the_account(): void
@@ -224,5 +226,132 @@ class ShowUserTest extends TestCase
 
         $component->call('deactivate')->assertForbidden();
         $this->assertTrue($account->fresh()?->is_active);
+    }
+
+    public function test_an_empty_confirmation_says_the_email_is_required(): void
+    {
+        $account = User::factory()->create();
+
+        Livewire::actingAs($this->admin)
+            ->test(ShowUser::class, ['user' => $account->id])
+            ->set('confirmationEmail', '   ')
+            ->call('deleteAccount')
+            ->assertHasErrors(['confirmationEmail'])
+            ->assertSee('Le champ adresse email du compte est obligatoire.')
+            ->assertDispatched('admin-delete-refused');
+
+        $this->assertModelExists($account);
+    }
+
+    public function test_a_wrong_confirmation_asks_the_window_to_focus_the_field_again(): void
+    {
+        $account = User::factory()->create(['email' => 'alice@example.com']);
+
+        Livewire::actingAs($this->admin)
+            ->test(ShowUser::class, ['user' => $account->id])
+            ->set('confirmationEmail', 'autre@example.com')
+            ->call('deleteAccount')
+            ->assertSee('L’adresse saisie ne correspond pas à celle du compte.')
+            ->assertDispatched('admin-delete-refused');
+    }
+
+    public function test_the_deletion_message_names_the_deleted_account(): void
+    {
+        $account = User::factory()->create(['name' => 'Alice <b>Martin</b>', 'email' => 'alice@example.com']);
+
+        Livewire::actingAs($this->admin)
+            ->test(ShowUser::class, ['user' => $account->id])
+            ->set('confirmationEmail', 'alice@example.com')
+            ->call('deleteAccount')
+            ->assertRedirect(route('admin.users.index'));
+
+        $this->assertSame('Le compte « Alice <b>Martin</b> » et ses documents ont été supprimés.', session('status'));
+    }
+
+    public function test_the_email_can_only_break_before_its_dots_and_its_at_sign(): void
+    {
+        $account = User::factory()->create(['email' => 'recette.admin@example.com']);
+
+        Livewire::actingAs($this->admin)
+            ->test(ShowUser::class, ['user' => $account->id])
+            ->assertSee('recette<wbr>.admin<wbr>@example<wbr>.com', false)
+            ->assertDontSee('break-all', false);
+    }
+
+    public function test_the_page_shows_a_running_subscription(): void
+    {
+        $account = User::factory()->create();
+        Subscription::factory()->for($account)->create([
+            'requests_left' => 120,
+            'requests_per_period' => 300,
+            'current_period_ends_at' => '2027-01-23 10:00:00',
+        ]);
+
+        Livewire::actingAs($this->admin)
+            ->test(ShowUser::class, ['user' => $account->id])
+            ->assertSeeInOrder(['Abonnement', 'Actif', 'prochain renouvellement le 23/01/2027', '120 requêtes restantes sur 300']);
+    }
+
+    public function test_the_page_shows_a_cancelled_subscription_still_usable(): void
+    {
+        $account = User::factory()->create();
+        Subscription::factory()->for($account)->create([
+            'status' => SubscriptionStatus::Cancelled,
+            'current_period_ends_at' => now()->addDays(5),
+        ]);
+
+        Livewire::actingAs($this->admin)
+            ->test(ShowUser::class, ['user' => $account->id])
+            ->assertSee('Résilié, utilisable jusqu’au '.now()->addDays(5)->timezone(config('app.display_timezone'))->format('d/m/Y'));
+    }
+
+    public function test_the_page_says_when_there_is_no_subscription(): void
+    {
+        Livewire::actingAs($this->admin)
+            ->test(ShowUser::class, ['user' => User::factory()->create()->id])
+            ->assertSeeInOrder(['Abonnement', 'Aucun']);
+    }
+
+    public function test_an_admin_on_their_own_page_is_told_why_there_is_no_action(): void
+    {
+        Livewire::actingAs($this->admin)
+            ->test(ShowUser::class, ['user' => $this->admin->id])
+            ->assertSee('C’est votre propre compte')
+            ->assertSee('pour ne pas vous bloquer vous-même')
+            ->assertSee(route('profile'), false)
+            ->assertDontSee('Supprimer ce compte');
+    }
+
+    public function test_the_status_notice_takes_the_focus_after_a_reactivation(): void
+    {
+        $account = User::factory()->inactive()->create();
+
+        Livewire::actingAs($this->admin)
+            ->test(ShowUser::class, ['user' => $account->id])
+            ->call('reactivate')
+            ->assertSee('x-data="focusOnShow"', false);
+    }
+
+    public function test_each_new_status_notice_is_a_new_element_so_it_takes_the_focus_again(): void
+    {
+        $account = User::factory()->create();
+
+        // Livewire garde un élément dont la clé ne change pas : Alpine ne relancerait pas
+        // init(), et le focus tomberait sur <body> à la deuxième action.
+        Livewire::actingAs($this->admin)
+            ->test(ShowUser::class, ['user' => $account->id])
+            ->call('deactivate')
+            ->assertSee('wire:key="status-notice-1"', false)
+            ->call('reactivate')
+            ->assertSee('wire:key="status-notice-2"', false)
+            ->call('deactivate')
+            ->assertSee('wire:key="status-notice-3"', false);
+    }
+
+    public function test_the_back_link_is_44_pixels_high_on_small_screens(): void
+    {
+        Livewire::actingAs($this->admin)
+            ->test(ShowUser::class, ['user' => User::factory()->create()->id])
+            ->assertSee('min-h-11 items-center gap-1.5 rounded-md text-sm lg:min-h-0', false);
     }
 }

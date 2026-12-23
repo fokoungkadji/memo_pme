@@ -78,7 +78,8 @@ paths:
         Droit exigé : `documents:write`. Envoi en `multipart/form-data`. Le type est
         reconnu à partir du contenu du fichier et doit correspondre à l'extension.
         L'extraction du texte démarre aussitôt (statut `pending`, puis `processing`,
-        puis `completed` ou `failed`). Limite : 20 dépôts par heure (site et API confondus).
+        puis `completed` ou `failed`). Limite : 20 dépôts par heure (site et API confondus),
+        comptée avant la validation : au-delà, même une requête invalide reçoit 429 `upload_limit`.
       operationId: createDocument
       requestBody:
         required: true
@@ -112,7 +113,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '413': { $ref: '#/components/responses/PayloadTooLarge' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
-        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '429': { $ref: '#/components/responses/UploadLimit' }
 
   /documents/{document}:
     parameters:
@@ -337,3 +338,13 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
           example: { message: 'Trop de requêtes. Réessayez dans 42 secondes.', code: too_many_requests }
+    UploadLimit:
+      description: Plus de 20 dépôts dans l'heure (site et API confondus). La limite est comptée avant la validation du fichier, une requête invalide reçoit donc aussi ce refus.
+      headers:
+        Retry-After:
+          description: Secondes à attendre.
+          schema: { type: integer }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { message: 'Trop de documents déposés. Réessayez dans 42 minutes.', code: upload_limit }

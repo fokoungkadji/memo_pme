@@ -138,4 +138,26 @@ class ActivityLoggerTest extends TestCase
         $this->assertNull($log);
         $this->assertSame(0, ActivityLog::count());
     }
+
+    public function test_a_document_target_keeps_its_title_at_the_time_of_the_action(): void
+    {
+        $document = Document::factory()->create(['title' => 'Contrat 2026']);
+
+        $log = app(ActivityLogger::class)->record(ActivityAction::DocumentUpload, $document->user, $document);
+        $document->forceFill(['title' => 'Contrat renommé'])->save();
+
+        $this->assertSame('Contrat 2026', $log?->fresh()?->subject_label);
+    }
+
+    public function test_an_account_target_keeps_no_label(): void
+    {
+        $log = app(ActivityLogger::class)->record(ActivityAction::AdminUserDeactivated, User::factory()->admin()->create(), User::factory()->create());
+
+        $this->assertNull($log?->subject_label);
+    }
+
+    public function test_the_label_cannot_be_mass_assigned(): void
+    {
+        $this->assertNull((new ActivityLog(['subject_label' => 'Faux']))->subject_label);
+    }
 }

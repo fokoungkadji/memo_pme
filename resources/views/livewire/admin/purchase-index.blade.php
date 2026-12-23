@@ -8,7 +8,7 @@
 
     <x-admin-nav current="purchases" class="mt-6" />
 
-    <div class="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <div class="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <x-field for="purchase_search" label="Rechercher (offre, acheteur)" class="sm:col-span-2">
             <x-input type="search" wire:model.live.debounce.300ms="search" maxlength="255" placeholder="Ex. : pack ou martin" />
         </x-field>
@@ -31,13 +31,21 @@
 
     @if ($accountId !== null)
         <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-muted">
-            <span>Achats du compte n° {{ $accountId }} seulement.</span>
+            <span>
+                Achats de
+                @if ($accountFilter !== null)
+                    <a href="{{ route('admin.users.show', $accountFilter->id) }}" class="link break-words">{{ $accountFilter->name }}</a>
+                @else
+                    compte n° {{ $accountId }} (supprimé)
+                @endif
+                seulement.
+            </span>
             <button type="button" wire:click="clearAccount" class="link rounded-md">Voir tous les comptes</button>
         </div>
     @endif
 
     <p class="mt-4 text-sm text-muted" aria-live="polite">
-        {{ $purchases->total() }} {{ $purchases->total() > 1 ? 'achats' : 'achat' }}
+        {{ \App\Support\NumberFormat::integer($purchases->total()) }} {{ $purchases->total() > 1 ? 'achats' : 'achat' }}
     </p>
 
     @if ($purchases->isEmpty())
@@ -48,8 +56,8 @@
         </x-empty-state>
     @else
         <div wire:loading.class="opacity-60" wire:target="search,status,type,account,clearAccount,gotoPage,nextPage,previousPage">
-            {{-- Ordinateur : tableau. --}}
-            <div class="mt-3 hidden overflow-x-auto rounded-card border border-line bg-surface md:block">
+            {{-- Grand écran : tableau. En dessous de xl, ses six colonnes ne tiennent pas (facture coupée à 768 px) : cartes. --}}
+            <div class="mt-3 hidden overflow-x-auto rounded-card border border-line bg-surface xl:block">
                 <table class="w-full text-left text-sm">
                     <thead class="border-b border-line bg-surface-muted text-xs font-medium text-muted">
                         <tr>
@@ -66,12 +74,12 @@
                             <tr wire:key="purchase-row-{{ $purchase->id }}" class="hover:bg-surface-muted">
                                 <td class="px-4 py-3 font-medium">
                                     <span class="block break-words text-ink">{{ $purchase->label }}</span>
-                                    <span class="block text-xs font-normal tabular-nums text-muted">{{ $purchase->credits }} {{ $purchase->credits > 1 ? 'requêtes' : 'requête' }}</span>
+                                    <span class="block text-xs font-normal tabular-nums text-muted">{{ \App\Support\NumberFormat::integer($purchase->credits) }} {{ $purchase->credits > 1 ? 'requêtes' : 'requête' }}</span>
                                 </td>
                                 <td class="px-4 py-3">
                                     @if ($purchase->user !== null)
                                         <a href="{{ route('admin.users.show', $purchase->user) }}" class="link block break-words">{{ $purchase->user->name }}</a>
-                                        <span class="block break-all text-xs text-muted">{{ $purchase->user->email }}</span>
+                                        <x-email-address :address="$purchase->user->email" class="block text-xs text-muted" />
                                     @else
                                         <span class="text-muted">Compte supprimé</span>
                                     @endif
@@ -79,7 +87,7 @@
                                 <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-ink">{{ \App\Support\Money::format($purchase->amount_cents, $purchase->currency) }}</td>
                                 <td class="px-4 py-3"><x-badge :tone="$statusTones[$purchase->status->value]">{{ __('credits.status.'.$purchase->status->value) }}</x-badge></td>
                                 <td class="whitespace-nowrap px-4 py-3 tabular-nums text-muted">
-                                    <time datetime="{{ $purchase->created_at?->toIso8601String() }}">{{ $purchase->created_at?->timezone($displayTimezone)->format('d/m/Y à H:i') }}</time>
+                                    <time datetime="{{ ($purchase->paid_at ?? $purchase->created_at)?->toIso8601String() }}">{{ ($purchase->paid_at ?? $purchase->created_at)?->timezone($displayTimezone)->format('d/m/Y à H:i') }}</time>
                                 </td>
                                 <td class="px-4 py-3">
                                     <x-invoice-link :purchase="$purchase" :admin="true" />
@@ -93,8 +101,8 @@
                 </table>
             </div>
 
-            {{-- Mobile : cartes. --}}
-            <ul class="mt-3 space-y-3 md:hidden">
+            {{-- Téléphone, tablette et petit portable : cartes. --}}
+            <ul class="mt-3 space-y-3 xl:hidden">
                 @foreach ($purchases as $purchase)
                     <li wire:key="purchase-card-{{ $purchase->id }}" class="rounded-card border border-line bg-surface p-4">
                         <div class="flex items-start justify-between gap-3">
@@ -110,7 +118,7 @@
                         </p>
                         <p class="mt-2 text-sm font-medium tabular-nums text-ink">{{ \App\Support\Money::format($purchase->amount_cents, $purchase->currency) }}</p>
                         <p class="mt-1 text-xs tabular-nums text-muted">
-                            <time datetime="{{ $purchase->created_at?->toIso8601String() }}">{{ $purchase->created_at?->timezone($displayTimezone)->format('d/m/Y à H:i') }}</time>
+                            <time datetime="{{ ($purchase->paid_at ?? $purchase->created_at)?->toIso8601String() }}">{{ ($purchase->paid_at ?? $purchase->created_at)?->timezone($displayTimezone)->format('d/m/Y à H:i') }}</time>
                         </p>
                         <x-invoice-link :purchase="$purchase" :admin="true" class="mt-3 border-t border-line pt-3" />
                     </li>

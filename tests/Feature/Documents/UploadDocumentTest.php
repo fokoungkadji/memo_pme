@@ -3,6 +3,7 @@
 namespace Tests\Feature\Documents;
 
 use App\Enums\ActivityAction;
+use App\Enums\ActivitySubject;
 use App\Enums\DocumentType;
 use App\Events\DocumentUploaded;
 use App\Livewire\Documents\UploadDocument;
@@ -471,5 +472,21 @@ class UploadDocumentTest extends TestCase
         $this->assertSame(0, Document::query()->count());
         $this->assertSame([], Storage::disk('documents')->allFiles());
         Event::assertNotDispatched(DocumentUploaded::class);
+    }
+
+    public function test_the_upload_log_targets_the_new_document_with_its_title(): void
+    {
+        $user = User::factory()->create();
+
+        Livewire::actingAs($user)
+            ->test(UploadDocument::class)
+            ->set('file', $this->fixtureUpload('procedure.txt'))
+            ->set('title', 'Procédure d’accueil')
+            ->call('save');
+
+        $log = ActivityLog::query()->sole();
+        $this->assertSame(ActivitySubject::Document, $log->subject_type);
+        $this->assertSame(Document::query()->sole()->id, $log->subject_id);
+        $this->assertSame('Procédure d’accueil', $log->subject_label);
     }
 }

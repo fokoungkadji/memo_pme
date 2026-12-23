@@ -216,4 +216,15 @@ class CheckoutTest extends TestCase
 
         return substr($html, (int) $from, $to === false ? null : $to - (int) $from);
     }
+
+    public function test_the_static_simulation_notice_is_not_announced_as_an_alert(): void
+    {
+        $user = $this->userWithoutCredits();
+        $purchase = $this->pendingPurchase($user);
+
+        $content = $this->between((string) $this->actingAs($user)->get(route('credits.checkout', $purchase))->getContent(), '<main id="contenu"', '</main>');
+
+        $this->assertMatchesRegularExpression('/role="note"[^>]*>\s*<svg[^>]*>.*?<\/svg>\s*<div[^>]*>\s*<strong class="font-semibold">Simulation de démonstration/s', $content);
+        $this->assertStringNotContainsString('role="alert"', $content);
+    }
 }

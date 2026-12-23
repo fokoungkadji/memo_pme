@@ -3,7 +3,7 @@
         $timezone = config('app.display_timezone');
     @endphp
 
-    <a href="{{ route('admin.users.index') }}" class="link inline-flex items-center gap-1.5 rounded-md text-sm">
+    <a href="{{ route('admin.users.index') }}" class="link inline-flex min-h-11 items-center gap-1.5 rounded-md text-sm lg:min-h-0">
         <x-icon name="arrow-left" size="size-4" />
         Utilisateurs
     </a>
@@ -12,10 +12,13 @@
 
     <x-admin-nav current="users" class="mt-6" />
 
-    <div class="mt-6 grid gap-6 lg:grid-cols-3">
+    <div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div class="space-y-6 lg:col-span-2">
             @if ($notice !== null)
-                <x-alert type="success">{{ $notice }}</x-alert>
+                {{-- Le bouton cliqué disparaît avec l'action : le focus passe au message (focusOnShow). --}}
+                <div wire:key="status-notice-{{ $noticeCount }}" x-data="focusOnShow" tabindex="-1" class="rounded-card">
+                    <x-alert type="success">{{ $notice }}</x-alert>
+                </div>
             @endif
 
             @error('action')
@@ -25,9 +28,9 @@
             <x-card title="Informations" heading-id="account-details-title">
                 <x-admin.user-status :user="$account" class="mt-3" />
 
-                <dl class="mt-4 grid gap-3 text-sm sm:grid-cols-3">
+                <dl class="mt-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
                     <dt class="font-medium text-muted">Email</dt>
-                    <dd class="break-all sm:col-span-2">{{ $account->email }}</dd>
+                    <dd class="sm:col-span-2"><x-email-address :address="$account->email" /></dd>
 
                     <dt class="font-medium text-muted">Rôle</dt>
                     <dd class="sm:col-span-2">{{ $account->role === \App\Enums\UserRole::Admin ? 'Administrateur' : 'Utilisateur' }}</dd>
@@ -48,21 +51,34 @@
 
                     <dt class="font-medium text-muted">Documents</dt>
                     <dd class="sm:col-span-2">
-                        <span class="tabular-nums">{{ $account->documents_count }}</span>
+                        <span class="tabular-nums">{{ \App\Support\NumberFormat::integer($account->documents_count) }}</span>
                         @if ($account->documents_count > 0)
                             · <a href="{{ route('admin.documents.index', ['proprietaire' => $account->id]) }}" class="link">voir ses documents</a>
                         @endif
                     </dd>
 
                     <dt class="font-medium text-muted">Crédits</dt>
-                    <dd class="tabular-nums sm:col-span-2">{{ $account->credits_balance }}</dd>
+                    <dd class="tabular-nums sm:col-span-2">{{ \App\Support\NumberFormat::integer($account->credits_balance) }}</dd>
 
                     <dt class="font-medium text-muted">Requêtes gratuites restantes</dt>
-                    <dd class="tabular-nums sm:col-span-2">{{ $account->free_requests_left }}</dd>
+                    <dd class="tabular-nums sm:col-span-2">{{ \App\Support\NumberFormat::integer($account->free_requests_left) }}</dd>
+
+                    <dt class="font-medium text-muted">Abonnement</dt>
+                    <dd class="sm:col-span-2">
+                        @if ($subscription === null)
+                            Aucun
+                        @elseif ($subscription->status === \App\Enums\SubscriptionStatus::Cancelled)
+                            Résilié, utilisable jusqu’au {{ $subscription->current_period_ends_at->timezone($timezone)->format('d/m/Y') }}
+                            · <span class="tabular-nums">{{ \App\Support\NumberFormat::integer($subscription->requests_left) }} requêtes restantes sur {{ \App\Support\NumberFormat::integer($subscription->requests_per_period) }}</span>
+                        @else
+                            Actif, prochain renouvellement le {{ $subscription->current_period_ends_at->timezone($timezone)->format('d/m/Y') }}
+                            · <span class="tabular-nums">{{ \App\Support\NumberFormat::integer($subscription->requests_left) }} requêtes restantes sur {{ \App\Support\NumberFormat::integer($subscription->requests_per_period) }}</span>
+                        @endif
+                    </dd>
 
                     <dt class="font-medium text-muted">Achats</dt>
                     <dd class="sm:col-span-2">
-                        <span class="tabular-nums">{{ $account->purchases_count }}</span>
+                        <span class="tabular-nums">{{ \App\Support\NumberFormat::integer($account->purchases_count) }}</span>
                         @if ($account->purchases_count > 0)
                             · <a href="{{ route('admin.purchases.index', ['compte' => $account->id]) }}" class="link">voir ses achats</a>
                         @endif
@@ -95,6 +111,13 @@
         </div>
 
         <div class="space-y-6 lg:self-start">
+            @if ($isOwnAccount)
+                <x-alert type="info">
+                    C’est votre propre compte : pour ne pas vous bloquer vous-même, l’administration ne permet ni de le désactiver ni de le supprimer.
+                    Pour modifier vos informations ou supprimer ce compte, passez par votre <a href="{{ route('profile') }}" class="link">page Profil</a>.
+                </x-alert>
+            @endif
+
             @can('deactivate', $account)
                 <x-card title="Désactiver le compte" heading-id="deactivate-title">
                     <p class="mt-2 text-sm text-muted">Le titulaire est déconnecté de toutes ses sessions et ne peut plus se connecter. Ses documents sont gardés.</p>
@@ -128,7 +151,8 @@
                     <p class="mt-2 text-sm text-muted">Le compte, ses documents et leurs fichiers sont supprimés définitivement. Le journal d’activité est gardé, sans lien vers le compte.</p>
 
                     <x-confirm-modal id="delete-account-confirmation" title="Supprimer définitivement ce compte ?"
-                                     :controller="'adminDeleteAccount('.($errors->has('confirmationEmail') ? 'true' : 'false').')'">
+                                     :controller="'adminDeleteAccount('.($errors->has('confirmationEmail') ? 'true' : 'false').')'"
+                                     x-on:admin-delete-refused.window="focusField()">
                         <x-slot:trigger>
                             <x-button variant="danger" x-on:click="show()" aria-haspopup="dialog" aria-controls="delete-account-confirmation" class="mt-4 w-full">
                                 <x-icon name="trash" />
@@ -137,10 +161,10 @@
                         </x-slot:trigger>
 
                         <form wire:submit="deleteAccount" class="space-y-5" novalidate>
-                            <p class="text-sm text-muted">Pour confirmer, recopiez l’adresse email du compte : <strong class="break-all text-ink">{{ $account->email }}</strong></p>
+                            <p class="text-sm text-muted">Pour confirmer, recopiez l’adresse email du compte : <strong class="text-ink"><x-email-address :address="$account->email" /></strong></p>
 
                             <x-field for="confirmation_email" label="Adresse email du compte" error="confirmationEmail">
-                                <x-input type="email" wire:model="confirmationEmail" autocomplete="off" required />
+                                <x-input type="email" wire:model="confirmationEmail" autocomplete="off" required x-ref="confirmationField" />
                             </x-field>
 
                             <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
@@ -155,9 +179,6 @@
                 </x-card>
             @endcan
 
-            @if ($account->is(auth()->user()))
-                <x-alert type="info">C’est votre compte : vous ne pouvez ni le désactiver ni le supprimer depuis l’administration.</x-alert>
-            @endif
         </div>
     </div>
 </div>

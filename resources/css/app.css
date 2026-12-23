@@ -236,6 +236,38 @@
     }
 }
 
+/*
+ * Chargement d'un bouton (<x-button>) : Livewire pose data-loading sur l'élément qui a lancé
+ * la requête (le bouton lui-même, ou le formulaire pour un envoi). Un petit cercle apparaît
+ * alors dans le bouton : l'opacité réduite seule ne suffisait pas à signaler l'attente.
+ * Mouvement réduit : le cercle reste visible, sans tourner.
+ */
+.button-spinner {
+    display: none;
+    flex-shrink: 0;
+    width: 1em;
+    height: 1em;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 9999px;
+}
+
+[data-loading] > .button-spinner,
+form[data-loading] button[type='submit'] > .button-spinner {
+    display: inline-block;
+    animation: button-spin 0.7s linear infinite;
+
+    @media (prefers-reduced-motion: reduce) {
+        animation: none;
+    }
+}
+
+@keyframes button-spin {
+    to {
+        transform: rotate(1turn);
+    }
+}
+
 [x-cloak] {
     display: none !important;
 }

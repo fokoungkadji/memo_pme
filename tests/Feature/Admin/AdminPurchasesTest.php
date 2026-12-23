@@ -4,6 +4,7 @@ namespace Tests\Feature\Admin;
 
 use App\Enums\PaymentStatus;
 use App\Enums\PurchaseType;
+use App\Enums\SubscriptionStatus;
 use App\Livewire\Admin\Dashboard;
 use App\Livewire\Admin\PurchaseIndex;
 use App\Models\Purchase;
@@ -35,7 +36,8 @@ class AdminPurchasesTest extends TestCase
         $this->assertSame(1980, $purchases['revenueCents']);
         $this->assertSame(1, $purchases['failed']);
         $this->assertSame(1, $purchases['pending']);
-        $this->assertSame(1, $purchases['activeSubscriptions']);
+        // Actif + résilié encore dans sa période payée ; l'expiré ne compte pas.
+        $this->assertSame(2, $purchases['activeSubscriptions']);
     }
 
     public function test_the_statistics_are_zero_without_any_purchase(): void
@@ -137,5 +139,46 @@ class AdminPurchasesTest extends TestCase
         $this->actingAs(User::factory()->admin()->create())
             ->get(route('admin.index'))
             ->assertSee('href="'.route('admin.purchases.index').'"', false);
+    }
+
+    public function test_a_cancelled_subscription_still_usable_counts_as_active(): void
+    {
+        Subscription::factory()->create();
+        Subscription::factory()->create(['status' => SubscriptionStatus::Cancelled, 'current_period_ends_at' => now()->addDays(3)]);
+        Subscription::factory()->create(['status' => SubscriptionStatus::Cancelled, 'current_period_ends_at' => now()->subDay()]);
+
+        $this->assertSame(2, app(AdminStatistics::class)->purchases()['activeSubscriptions']);
+    }
+
+    public function test_the_account_filter_names_the_account(): void
+    {
+        $buyer = User::factory()->create(['name' => 'Alice Martin']);
+        Purchase::factory()->for($buyer)->create();
+
+        Livewire::withQueryParams(['compte' => (string) $buyer->id])
+            ->actingAs(User::factory()->admin()->create())
+            ->test(PurchaseIndex::class)
+            ->assertSee('Achats de')
+            ->assertSee('Alice Martin')
+            ->assertSee(route('admin.users.show', $buyer), false)
+            ->assertDontSee('compte n° '.$buyer->id);
+    }
+
+    public function test_the_account_filter_of_a_deleted_account_says_so(): void
+    {
+        Livewire::withQueryParams(['compte' => '999'])
+            ->actingAs(User::factory()->admin()->create())
+            ->test(PurchaseIndex::class)
+            ->assertSee('compte n° 999 (supprimé)');
+    }
+
+    public function test_the_table_only_appears_on_wide_screens_where_every_column_fits(): void
+    {
+        Purchase::factory()->create();
+
+        Livewire::actingAs(User::factory()->admin()->create())
+            ->test(PurchaseIndex::class)
+            ->assertSee('hidden overflow-x-auto rounded-card border border-line bg-surface xl:block', false)
+            ->assertSee('space-y-3 xl:hidden', false);
     }
 }

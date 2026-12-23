@@ -115,6 +115,7 @@ erDiagram
         string action
         enum subject_type "user, document, invoice, nullable"
         bigint subject_id "nullable, sans clé étrangère"
+        string subject_label "titre du document visé, nullable"
         enum channel "web, api, nullable"
         string ip_address
     }
@@ -135,9 +136,11 @@ Tables techniques de Laravel (non dessinées) : `password_reset_tokens`, `sessio
 Les coûts IA, les achats et les journaux survivent à la suppression d'un compte :
 ils sont nécessaires à la comptabilité et à la traçabilité.
 
-`activity_logs.subject_type` et `subject_id` désignent la cible d'une action d'administration
-(compte désactivé ou supprimé, document consulté ou supprimé). `subject_id` n'a volontairement
-pas de clé étrangère : la ligne garde le numéro de la cible après sa suppression.
+`activity_logs.subject_type` et `subject_id` désignent la cible d'une action (compte désactivé
+ou supprimé ; document déposé, supprimé ou consulté ; facture téléchargée). `subject_id` n'a
+volontairement pas de clé étrangère : la ligne garde le numéro de la cible après sa suppression.
+`subject_label` garde le titre d'un document au moment de l'action : le journal le nomme encore
+après un renommage ou une suppression (vide pour les autres cibles et les lignes plus anciennes).
 `activity_logs.channel` dit d'où vient l'action : `web` (le site), `api` (l'API REST, tâche 17),
 vide pour une commande ou une tâche planifiée (et pour les lignes antérieures à la colonne).
 `personal_access_tokens` (jetons de l'API, Sanctum) est polymorphe, donc sans clé étrangère :

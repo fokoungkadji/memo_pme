@@ -1,10 +1,13 @@
 @php
     use App\Support\Money;
+    use App\Support\PdfText;
 
     $timezone = config('app.display_timezone');
     $issuedOn = $invoice->issuedAt->timezone($timezone)->format('d/m/Y');
     $soldOn = $invoice->soldAt->timezone($timezone)->format('d/m/Y');
     $money = fn (int $cents): string => Money::format($cents, $invoice->currency);
+    // La police du PDF n'a pas d'emoji : ils deviennent « ? » (App\Support\PdfText).
+    $text = PdfText::clean(...);
 @endphp
 <!DOCTYPE html>
 <html lang="fr">
@@ -41,12 +44,12 @@
     <table>
         <tr>
             <td>
-                <div class="brand">{{ $invoice->sellerName }}</div>
+                <div class="brand">{{ $text($invoice->sellerName) }}</div>
             </td>
             <td class="right">
                 <h1>FACTURE</h1>
                 <div><strong>N° {{ $invoice->number }}</strong></div>
-                <div class="muted">Date d'émission : {{ $issuedOn }}</div>
+                <div class="muted">Date d’émission : {{ $issuedOn }}</div>
             </td>
         </tr>
     </table>
@@ -55,17 +58,17 @@
         <tr>
             <td>
                 <h2>Vendeur</h2>
-                <strong>{{ $invoice->sellerName }}</strong><br>
+                <strong>{{ $text($invoice->sellerName) }}</strong><br>
                 @foreach ($invoice->sellerAddressLines as $line)
-                    {{ $line }}<br>
+                    {{ $text($line) }}<br>
                 @endforeach
                 SIREN : {{ $invoice->sellerSiren }}<br>
                 TVA : {{ $invoice->sellerVatNumber }}
             </td>
             <td>
                 <h2>Client</h2>
-                <strong>{{ $invoice->customerName }}</strong><br>
-                {{ $invoice->customerEmail }}
+                <strong>{{ $text($invoice->customerName) }}</strong><br>
+                {{ $text($invoice->customerEmail) }}
             </td>
         </tr>
     </table>
@@ -82,7 +85,12 @@
         </thead>
         <tbody>
             <tr>
-                <td>{{ $invoice->designation }}</td>
+                <td>
+                    {{ $text($invoice->designation) }}
+                    @if ($invoice->periodStartsAt !== null && $invoice->periodEndsAt !== null)
+                        <div class="muted">Période : du {{ $invoice->periodStartsAt->timezone($timezone)->format('d/m/Y') }} au {{ $invoice->periodEndsAt->timezone($timezone)->format('d/m/Y') }}</div>
+                    @endif
+                </td>
                 <td class="right">{{ $invoice->quantity }}</td>
                 <td class="right">{{ $money($invoice->unitPriceCents) }}</td>
                 <td class="right">{{ $invoice->amounts->vatRateLabel() }}</td>
@@ -113,7 +121,7 @@
     </div>
 
     <div class="footer">
-        {{ $invoice->sellerName }} · {{ $invoice->sellerEmail }}<br>
+        {{ $text($invoice->sellerName) }} · {{ $text($invoice->sellerEmail) }}<br>
         {{ config('billing.invoices.demo_notice') }}
     </div>
 </body>

@@ -9,6 +9,7 @@ use App\Models\ActivityLog;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\PersonalAccessToken;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -212,7 +213,7 @@ class ApiTokensTest extends TestCase
             ->test(ApiTokens::class)
             ->call('revoke', $token->id)
             ->assertHasNoErrors()
-            ->assertDontSee('À révoquer');
+            ->assertViewHas('tokens', fn ($tokens): bool => $tokens->isEmpty());
 
         $this->assertModelMissing($token);
         $log = ActivityLog::query()->sole();
@@ -231,5 +232,42 @@ class ApiTokensTest extends TestCase
 
         $this->assertModelExists($token);
         $this->assertSame(0, ActivityLog::query()->count());
+    }
+
+    public function test_a_confirmation_names_the_revoked_token_until_the_next_action(): void
+    {
+        $user = $this->user();
+        $token = $user->createToken('Script <b>nuit</b>', ['documents:read'])->accessToken;
+
+        Livewire::actingAs($user)
+            ->test(ApiTokens::class)
+            ->call('revoke', $token->id)
+            ->assertSee('Le jeton « Script &lt;b&gt;nuit&lt;/b&gt; » a été révoqué.', false)
+            ->call('dismissSuccessMessage', 'autre-composant')
+            ->assertDontSee('a été révoqué.');
+    }
+
+    public function test_the_revoked_token_name_cannot_be_set_from_the_browser(): void
+    {
+        $this->expectException(CannotUpdateLockedPropertyException::class);
+
+        Livewire::actingAs($this->user())->test(ApiTokens::class)->set('revokedTokenName', 'Faux');
+    }
+
+    public function test_each_revoke_button_names_its_token_for_screen_readers(): void
+    {
+        $user = $this->user();
+        $user->createToken('Sauvegarde nocturne', ['documents:read']);
+
+        Livewire::actingAs($user)
+            ->test(ApiTokens::class)
+            ->assertSeeInOrder(['Révoquer', '<span class="sr-only">le jeton « Sauvegarde nocturne »</span>'], false);
+    }
+
+    public function test_the_abilities_error_uses_the_label_of_the_field(): void
+    {
+        $this->createToken($this->user(), abilities: [])
+            ->assertHasErrors(['abilities'])
+            ->assertSee('Le champ droits du jeton est obligatoire.');
     }
 }

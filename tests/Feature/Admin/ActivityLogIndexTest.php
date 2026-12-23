@@ -7,6 +7,7 @@ use App\Livewire\Admin\ActivityLogIndex;
 use App\Models\ActivityLog;
 use App\Models\Document;
 use App\Models\User;
+use App\Services\ActivityLogger;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Livewire\Livewire;
@@ -45,7 +46,7 @@ class ActivityLogIndexTest extends TestCase
         Livewire::actingAs($this->admin)
             ->test(ActivityLogIndex::class)
             ->assertSee('Connexion')
-            ->assertSee('alice@example.com')
+            ->assertSee('alice<wbr>@example<wbr>.com', false)
             ->assertSee('203.0.113.7')
             ->assertSee('20/12/2026 à 23:30:00');
     }
@@ -254,5 +255,77 @@ class ActivityLogIndexTest extends TestCase
             ->assertOk()
             ->assertSee('10.0.0.1')
             ->assertDontSee('100.64.0.1');
+    }
+
+    public function test_inverted_dates_are_explained_instead_of_an_unexplained_empty_list(): void
+    {
+        Livewire::withQueryParams(['du' => '2026-12-24', 'au' => '2026-12-22'])
+            ->actingAs($this->admin)
+            ->test(ActivityLogIndex::class)
+            ->assertSee('La date de début (24/12/2026) est après la date de fin (22/12/2026)');
+    }
+
+    public function test_an_invalid_ip_filter_is_announced_as_ignored(): void
+    {
+        ActivityLog::factory()->create();
+
+        Livewire::withQueryParams(['ip' => '<script>'])
+            ->actingAs($this->admin)
+            ->test(ActivityLogIndex::class)
+            ->assertSee('Adresse IP non valide : ce filtre est ignoré.')
+            ->assertDontSee('<script>', false);
+    }
+
+    public function test_an_invalid_date_filter_is_announced_as_ignored(): void
+    {
+        Livewire::withQueryParams(['du' => '2026-13-45'])
+            ->actingAs($this->admin)
+            ->test(ActivityLogIndex::class)
+            ->assertSee('Date de début non valide : ce filtre est ignoré.');
+    }
+
+    public function test_valid_filters_raise_no_warning(): void
+    {
+        Livewire::withQueryParams(['du' => '2026-12-22', 'au' => '2026-12-24', 'ip' => '127.0.'])
+            ->actingAs($this->admin)
+            ->test(ActivityLogIndex::class)
+            ->assertDontSee('ce filtre est ignoré')
+            ->assertDontSee('est après la date de fin');
+    }
+
+    public function test_a_document_action_shows_the_title_it_had_then_and_says_when_it_is_gone(): void
+    {
+        $owner = User::factory()->create();
+        $kept = Document::factory()->for($owner)->create(['title' => 'Nouveau titre']);
+        $logger = app(ActivityLogger::class);
+        $logger->record(ActivityAction::DocumentUpload, $owner, $kept);
+        $kept->forceFill(['title' => 'Titre changé ensuite'])->save();
+        $gone = Document::factory()->for($owner)->create(['title' => 'Ancien devis']);
+        $logger->record(ActivityAction::DocumentDelete, $owner, $gone);
+        $gone->delete();
+
+        Livewire::actingAs($this->admin)
+            ->test(ActivityLogIndex::class)
+            ->assertSee('Nouveau titre')
+            ->assertSee(route('admin.documents.show', $kept->id), false)
+            ->assertSee('« Ancien devis » (supprimé)');
+    }
+
+    public function test_a_long_document_title_can_wrap_anywhere_instead_of_widening_the_table(): void
+    {
+        $owner = User::factory()->create();
+        $kept = Document::factory()->for($owner)->create(['title' => str_repeat('Rapport_annuel_', 8)]);
+        $gone = Document::factory()->for($owner)->create(['title' => str_repeat('Ancien_devis_', 8)]);
+        $logger = app(ActivityLogger::class);
+        $logger->record(ActivityAction::DocumentUpload, $owner, $kept);
+        $logger->record(ActivityAction::DocumentDelete, $owner, $gone);
+        $gone->delete();
+
+        $html = Livewire::actingAs($this->admin)->test(ActivityLogIndex::class)->html();
+
+        // Dans un tableau, break-words ne réduit pas la largeur minimale d'une cellule :
+        // un titre sans espace étirait la colonne « Cible » et poussait l'adresse IP hors de l'écran.
+        $this->assertMatchesRegularExpression('/<a [^>]*class="link wrap-anywhere"[^>]*>Rapport_annuel_/', $html);
+        $this->assertMatchesRegularExpression('/<span class="wrap-anywhere text-muted">«\x{00A0}Ancien_devis_/u', $html);
     }
 }

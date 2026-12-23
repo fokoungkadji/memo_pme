@@ -23,7 +23,7 @@
             <li>
                 <a href="{{ route($section['route']) }}" @if ($key === $current) aria-current="page" @endif
                    @class([
-                       '-mb-px flex items-center gap-2 border-b-2 px-3 py-2.5 text-sm transition-colors',
+                       '-mb-px flex min-h-11 items-center gap-2 border-b-2 px-3 py-2.5 text-sm transition-colors lg:min-h-10',
                        'border-accent font-semibold text-accent' => $key === $current,
                        'border-transparent font-medium text-ink-soft hover:border-line-strong hover:text-ink' => $key !== $current,
                    ])>

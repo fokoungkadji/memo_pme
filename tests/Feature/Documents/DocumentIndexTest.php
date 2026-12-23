@@ -201,4 +201,18 @@ class DocumentIndexTest extends TestCase
         $this->assertStringNotContainsString('&amp;laquo;', $html);
         $this->assertStringNotContainsString('&amp;raquo;', $html);
     }
+
+    public function test_a_very_long_file_name_cannot_widen_the_page_on_a_phone(): void
+    {
+        $user = User::factory()->create();
+        Document::factory()->for($user)->create(['original_name' => str_repeat('nom-de-fichier-tres-long-', 9).'.pdf']);
+
+        $html = (string) $this->actingAs($user)->get(route('documents.index'))->getContent();
+
+        // Colonne unique en minmax(0, 1fr) et enfants min-w-0 : le nom tronqué (truncate) ne
+        // peut plus imposer sa largeur à la grille.
+        $this->assertStringContainsString('class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3"', $html);
+        $this->assertMatchesRegularExpression('/<section class="min-w-0 lg:col-span-2"/', $html);
+        $this->assertMatchesRegularExpression('/class="[^"]*min-w-0[^"]*lg:col-span-1/', $html);
+    }
 }

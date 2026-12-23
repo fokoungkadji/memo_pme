@@ -7,6 +7,7 @@ use App\Enums\ExtractionStatus;
 use App\Livewire\Concerns\AuthorizesAdmin;
 use App\Livewire\Concerns\KeepsTextQueryParameters;
 use App\Models\Document;
+use App\Models\User;
 use App\Support\LikePattern;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -77,6 +78,7 @@ class DocumentIndex extends Component
         return view('livewire.admin.document-index', [
             'documents' => $documents,
             'ownerId' => $this->ownerId(),
+            'ownerFilter' => $this->ownerId() === null ? null : User::query()->select(['id', 'name'])->find($this->ownerId()),
             'isFiltering' => $this->normalizedSearch() !== '' || $this->type !== '' || $this->status !== '' || $this->ownerId() !== null,
         ]);
     }

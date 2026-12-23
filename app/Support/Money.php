@@ -8,8 +8,6 @@ namespace App\Support;
  */
 final class Money
 {
-    private const NARROW_NO_BREAK_SPACE = "\u{202F}";
-
     private const NO_BREAK_SPACE = "\u{00A0}";
 
     /**
@@ -20,7 +18,7 @@ final class Money
         $sign = $cents < 0 ? '-' : '';
         $absolute = abs($cents);
 
-        $units = number_format(intdiv($absolute, 100), 0, '', self::NARROW_NO_BREAK_SPACE);
+        $units = NumberFormat::integer(intdiv($absolute, 100));
         $decimals = str_pad((string) ($absolute % 100), 2, '0', STR_PAD_LEFT);
 
         return $sign.$units.','.$decimals.self::NO_BREAK_SPACE.self::symbol($currency);

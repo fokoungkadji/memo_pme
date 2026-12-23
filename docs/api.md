@@ -119,9 +119,10 @@ Une erreur de validation (422) ajoute `errors`, avec les messages par champ :
 | 413 | `payload_too_large` | requête plus grosse que la limite du serveur |
 | 422 | `validation_failed` | données invalides (voir `errors`) |
 | 429 | `too_many_requests` | limite de débit atteinte (en-tête `Retry-After`) |
-| 429 | `upload_limit` | trop de dépôts de documents dans l'heure (en-tête `Retry-After`) |
+| 429 | `upload_limit` | trop de dépôts de documents dans l'heure, compté **avant la validation** (en-tête `Retry-After`) |
 | 500 | `server_error` | erreur interne |
 | 503 | `service_unavailable` | maintenance |
+| autre | `http_error` | autre refus HTTP, rare (le statut de la réponse dit lequel) |
 
 ## 4. Limites de débit
 
@@ -130,8 +131,21 @@ Une erreur de validation (422) ajoute `errors`, avec les messages par champ :
   les requêtes sans jeton valide) ;
 - 20 dépôts de documents par heure et par compte, site et API confondus.
 
-Les réponses portent `X-RateLimit-Limit` et `X-RateLimit-Remaining`. Au-delà :
-429, avec `Retry-After` (en secondes).
+Les en-têtes `X-RateLimit-Limit` et `X-RateLimit-Remaining` (limite par jeton)
+sont sur les réponses à un jeton accepté, y compris ses erreurs 403 `missing_ability`,
+404 de document, 422 et 429. Ils manquent quand la requête s'arrête avant ce
+décompte : 401 (jeton refusé), 403 `account_inactive` ou `email_not_verified`,
+404 d'adresse inconnue et 405. Au-delà de la limite : 429, avec `Retry-After`
+(en secondes).
+
+La limite de dépôts est comptée **avant la validation** du fichier : une requête
+refusée (422) compte aussi. C'est voulu : un programme qui enverrait sans fin des
+fichiers invalides serait arrêté de la même façon. Au-delà de 20 dans l'heure, toute
+requête `POST /documents`, valide ou non, reçoit 429 `upload_limit` :
+
+```json
+{ "message": "Trop de documents déposés. Réessayez dans 42 minutes.", "code": "upload_limit" }
+```
 
 ## 5. Routes
 

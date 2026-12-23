@@ -5,12 +5,13 @@
 
     <x-page-header title="Mes documents" description="Déposez vos documents : vous pourrez ensuite les interroger en langage naturel." />
 
-    <div class="mt-6 grid gap-6 lg:grid-cols-3">
-        <x-card title="Ajouter un document" heading-id="upload-title" class="lg:col-span-1 lg:self-start">
+    {{-- grid-cols-1 = minmax(0, 1fr) et enfants min-w-0 : un nom de fichier tronqué ne peut pas élargir la page. --}}
+    <div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <x-card title="Ajouter un document" heading-id="upload-title" class="min-w-0 lg:col-span-1 lg:self-start">
             <livewire:documents.upload-document />
         </x-card>
 
-        <section class="lg:col-span-2" aria-labelledby="list-title">
+        <section class="min-w-0 lg:col-span-2" aria-labelledby="list-title">
             <h2 id="list-title" class="sr-only">Liste de mes documents</h2>
 
             @if ($hasAnyDocument)

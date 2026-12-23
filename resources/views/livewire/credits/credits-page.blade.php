@@ -4,10 +4,8 @@
 @endphp
 
 <div>
-    @foreach (['status' => 'success', 'warning' => 'warning', 'info' => 'info'] as $flashKey => $flashType)
-        @if (session($flashKey))
-            <x-alert :type="$flashType" class="mb-4">{{ session($flashKey) }}</x-alert>
-        @endif
+    @foreach ($flashMessages as $flash)
+        <x-alert :type="$flash['type']" class="mb-4">{{ $flash['text'] }}</x-alert>
     @endforeach
 
     <x-page-header title="Crédits et achats" description="Chaque question posée à l’assistant consomme une requête : d’abord vos requêtes offertes, puis votre abonnement, puis vos crédits." />
@@ -19,16 +17,16 @@
     <section class="mt-6" aria-labelledby="balance-title">
         <h2 id="balance-title" class="sr-only">Mon solde</h2>
         <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <x-stat label="Requêtes disponibles" :value="$balance->total()">au total, toutes sources confondues</x-stat>
-            <x-stat label="Requêtes offertes" :value="$balance->freeRequests">consommées en premier</x-stat>
-            <x-stat label="Abonnement" :value="$balance->subscriptionRequests">
+            <x-stat label="Requêtes disponibles" :value="\App\Support\NumberFormat::integer($balance->total())">au total, toutes sources confondues</x-stat>
+            <x-stat label="Requêtes offertes" :value="\App\Support\NumberFormat::integer($balance->freeRequests)">consommées en premier</x-stat>
+            <x-stat label="Abonnement" :value="\App\Support\NumberFormat::integer($balance->subscriptionRequests)">
                 @if ($balance->subscriptionEndsAt !== null)
                     jusqu’au {{ $balance->subscriptionEndsAt->timezone($displayTimezone)->format('d/m/Y') }}
                 @else
                     aucun abonnement en cours
                 @endif
             </x-stat>
-            <x-stat label="Crédits achetés" :value="$balance->credits">consommés en dernier</x-stat>
+            <x-stat label="Crédits achetés" :value="\App\Support\NumberFormat::integer($balance->credits)">consommés en dernier</x-stat>
         </div>
     </section>
 
@@ -40,7 +38,7 @@
         <h2 id="packs-title" class="text-lg font-semibold text-ink">Packs de crédits</h2>
         <p class="mt-1 text-sm text-muted">Un crédit = une requête. Les crédits n’expirent pas.</p>
 
-        <ul class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <ul class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             @foreach ($packs as $pack)
                 <li wire:key="pack-{{ $pack->id }}" class="flex flex-col rounded-card border border-line bg-surface p-5">
                     <p class="font-medium text-ink">{{ $pack->label }}</p>
@@ -57,7 +55,7 @@
 
     <x-card title="Abonnement mensuel" heading-id="subscription-title" class="mt-8">
         <p class="mt-1 text-sm text-muted">
-            {{ $subscriptionOffer->requests }} requêtes par mois pour {{ $subscriptionOffer->formattedPrice() }}.
+            {{ \App\Support\NumberFormat::integer($subscriptionOffer->requests) }} requêtes par mois pour {{ $subscriptionOffer->formattedPrice() }}.
             Le quota est remis à zéro à chaque renouvellement.
         </p>
 
@@ -66,7 +64,7 @@
                 Souscrire à l’abonnement
             </x-button>
         @else
-            <dl class="mt-4 grid gap-2 text-sm sm:grid-cols-3">
+            <dl class="mt-4 grid grid-cols-1 gap-2 text-sm sm:grid-cols-3">
                 <div>
                     <dt class="text-muted">Début</dt>
                     <dd class="tabular-nums text-ink">{{ $subscription->started_at->timezone($displayTimezone)->format('d/m/Y') }}</dd>
@@ -77,7 +75,7 @@
                 </div>
                 <div>
                     <dt class="text-muted">Requêtes restantes</dt>
-                    <dd class="tabular-nums text-ink">{{ $subscription->requests_left }} sur {{ $subscription->requests_per_period }}</dd>
+                    <dd class="tabular-nums text-ink">{{ \App\Support\NumberFormat::integer($subscription->requests_left) }} sur {{ \App\Support\NumberFormat::integer($subscription->requests_per_period) }}</dd>
                 </div>
             </dl>
 
@@ -118,8 +116,9 @@
                         <div class="min-w-0">
                             <p class="break-words font-medium text-ink">{{ $purchase->label }}</p>
                             <p class="mt-1 text-xs tabular-nums text-muted">
-                                <time datetime="{{ $purchase->created_at?->toIso8601String() }}">{{ $purchase->created_at?->timezone($displayTimezone)->format('d/m/Y à H:i') }}</time>
-                                · {{ $purchase->credits }} {{ $purchase->credits > 1 ? 'requêtes' : 'requête' }}
+                                @php($purchaseDate = $purchase->paid_at ?? $purchase->created_at)
+                                <time datetime="{{ $purchaseDate?->toIso8601String() }}">{{ $purchaseDate?->timezone($displayTimezone)->format('d/m/Y à H:i') }}</time>
+                                · {{ \App\Support\NumberFormat::integer($purchase->credits) }} {{ $purchase->credits > 1 ? 'requêtes' : 'requête' }}
                             </p>
                         </div>
                         <div class="flex items-center gap-3">

@@ -6,7 +6,10 @@
     <x-password-fields />
 
     @if ($saved)
-        <x-alert type="success">{{ __('profile.password_changed') }} Vos autres appareils ont été déconnectés.</x-alert>
+        <x-alert type="success">{{ __('profile.password_changed') }} {{ __('profile.other_devices_logged_out') }}
+            @if ($revokedTokens > 0)
+                {{ trans_choice('profile.api_tokens_revoked', $revokedTokens) }}
+            @endif</x-alert>
     @endif
 
     <x-button type="submit" wire:loading.attr="disabled" class="w-full sm:w-auto">

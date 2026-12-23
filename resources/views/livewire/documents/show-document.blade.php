@@ -8,7 +8,7 @@
 
     <div class="mt-6 max-w-2xl space-y-6">
         <x-card title="Fichier" heading-id="details-title">
-            <dl class="mt-4 grid gap-3 text-sm sm:grid-cols-3">
+            <dl class="mt-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
                 <dt class="font-medium text-muted">Nom d’origine</dt>
                 <dd class="break-words sm:col-span-2">{{ $document->original_name }}</dd>
 

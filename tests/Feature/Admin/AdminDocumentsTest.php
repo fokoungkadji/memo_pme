@@ -198,4 +198,35 @@ class AdminDocumentsTest extends TestCase
 
         $this->actingAs($this->admin)->get(route('documents.show', $document))->assertNotFound();
     }
+
+    public function test_the_owner_filter_names_the_owner(): void
+    {
+        $owner = User::factory()->create(['name' => 'Alice Martin']);
+        Document::factory()->for($owner)->create();
+
+        Livewire::withQueryParams(['proprietaire' => (string) $owner->id])
+            ->actingAs($this->admin)
+            ->test(DocumentIndex::class)
+            ->assertSee('Documents de')
+            ->assertSee('Alice Martin')
+            ->assertSee(route('admin.users.show', $owner), false)
+            ->assertDontSee('compte n° '.$owner->id);
+    }
+
+    public function test_the_owner_filter_of_a_deleted_account_says_so(): void
+    {
+        Livewire::withQueryParams(['proprietaire' => '999'])
+            ->actingAs($this->admin)
+            ->test(DocumentIndex::class)
+            ->assertSee('compte n° 999 (supprimé)');
+    }
+
+    public function test_the_back_link_of_a_document_is_44_pixels_high_on_small_screens(): void
+    {
+        $document = Document::factory()->create();
+
+        Livewire::actingAs($this->admin)
+            ->test(ShowDocument::class, ['document' => $document->id])
+            ->assertSee('min-h-11 items-center gap-1.5 rounded-md text-sm lg:min-h-0', false);
+    }
 }
