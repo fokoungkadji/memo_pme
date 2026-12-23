@@ -3,8 +3,8 @@
 namespace App\Livewire\Concerns;
 
 /**
- * Livewire décode chaque paramètre d'URL `#[Url]` en JSON : « 10.0 » devient le nombre
- * 10.0, puis la chaîne « 10 » dans une propriété `string`. Pour un champ de texte libre
+ * Livewire décode chaque paramètre d'URL `#[Url]` en JSON : « 10.0 » devient le nombre
+ * 10.0, puis la chaîne « 10 » dans une propriété `string`. Pour un champ de texte libre
  * (recherche, début d'adresse IP), cela change le filtre quand la page est rechargée
  * ou ouverte par un lien partagé. Ce trait remet la valeur telle qu'elle est écrite
  * dans l'URL, au premier affichage seulement (les requêtes Livewire suivantes

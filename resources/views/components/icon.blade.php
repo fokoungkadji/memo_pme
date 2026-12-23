@@ -1,7 +1,7 @@
 @props(['name', 'label' => null, 'size' => 'size-5'])
 
 {{--
-    Icône Heroicons « outline » en SVG intégré (App\Enums\Icon : un nom inconnu lève
+    Icône Heroicons « outline » en SVG intégré (App\Enums\Icon : un nom inconnu lève
     une erreur). Décorative par défaut (aria-hidden) ; avec `label`, annoncée comme
     une image. Un bouton qui n'a qu'une icône porte lui-même son aria-label.
 --}}

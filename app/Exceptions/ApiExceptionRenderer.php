@@ -18,7 +18,7 @@ use Throwable;
  *
  * Aucune trace, aucun message d'exception, même avec `APP_DEBUG=true` : en mode debug,
  * Laravel afficherait la trace, et même sans debug il renverrait le message d'une
- * 404 (« No query results for model [App\Models\Document] »). Le rapport de l'erreur
+ * 404 (« No query results for model [App\Models\Document] »). Le rapport de l'erreur
  * (journal du serveur) n'est pas concerné : il a lieu avant, comme pour le site.
  *
  * Reçoit l'exception déjà préparée par Laravel : un modèle introuvable est devenu une

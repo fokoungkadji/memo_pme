@@ -6,7 +6,7 @@ return [
     'password_changed' => 'Votre mot de passe a été modifié.',
     'verification_pending' => 'Votre adresse email n’est pas encore validée.',
     'verification_sent' => 'Votre adresse email n’est pas encore validée : un email de validation vient de vous être envoyé.',
-    'verification_failed' => 'Votre adresse email n’est pas encore validée, et l’email de validation n’a pas pu être envoyé pour le moment. Réessayez dans quelques minutes avec « Renvoyer l’email ».',
+    'verification_failed' => 'Votre adresse email n’est pas encore validée, et l’email de validation n’a pas pu être envoyé pour le moment. Réessayez dans quelques minutes avec « Renvoyer l’email ».',
     'verification_throttled' => '{1} Votre adresse email n’est pas encore validée, et l’email de validation n’a pas pu être envoyé : trop de demandes pour ce compte. Vous pourrez en redemander un dans :count minute.|[2,*] Votre adresse email n’est pas encore validée, et l’email de validation n’a pas pu être envoyé : trop de demandes pour ce compte. Vous pourrez en redemander un dans :count minutes.',
     'last_admin' => 'Vous êtes le dernier compte administrateur : désignez un autre administrateur avant de supprimer ce compte.',
     'account_deleted' => 'Votre compte et vos documents ont été supprimés définitivement.',

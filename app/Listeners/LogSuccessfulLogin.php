@@ -12,7 +12,7 @@ class LogSuccessfulLogin
     public function __construct(private ActivityLogger $activityLogger) {}
 
     /**
-     * Journalise la connexion. Les reconnexions automatiques par cookie « se souvenir de moi » sont ignorées.
+     * Journalise la connexion. Les reconnexions automatiques par cookie « se souvenir de moi » sont ignorées.
      */
     public function handle(Login $event): void
     {

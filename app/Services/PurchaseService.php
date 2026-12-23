@@ -15,11 +15,11 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Achats : création « en attente » d'après une offre du config, puis confirmation
+ * Achats : création « en attente » d'après une offre du config, puis confirmation
  * ou échec du paiement. Le montant, les crédits et le statut ne viennent jamais du
  * navigateur : le serveur les écrit (`forceFill`).
  *
- * `complete()` et `fail()` sont idempotents : seule la ligne encore « en attente »
+ * `complete()` et `fail()` sont idempotents : seule la ligne encore « en attente »
  * change d'état, sous verrou. Un double clic ou un rechargement ne crédite donc qu'une fois.
  */
 class PurchaseService
@@ -82,7 +82,7 @@ class PurchaseService
     }
 
     /**
-     * Confirme le paiement : l'achat passe à « payé » et les crédits (ou l'abonnement)
+     * Confirme le paiement : l'achat passe à « payé » et les crédits (ou l'abonnement)
      * sont accordés, une seule fois. Retourne false si l'achat n'était plus en attente.
      *
      * @throws SubscriptionAlreadyActiveException un abonnement est déjà en cours : l'achat reste en attente
@@ -127,7 +127,7 @@ class PurchaseService
 
     /**
      * Le paiement a échoué : aucun crédit. Retourne false si l'achat n'était plus en attente
-     * (un achat payé ne peut pas devenir « échoué »).
+     * (un achat payé ne peut pas devenir « échoué »).
      */
     public function fail(Purchase $purchase): bool
     {

@@ -51,7 +51,7 @@ class UploadDocument extends Component
     /**
      * Message du dernier fichier refusé (format, contenu, envoi en échec) : le fichier est alors
      * abandonné, et un envoi du formulaire sans nouveau fichier redonne ce message plutôt que
-     * « Le champ fichier est obligatoire. », qui laisserait croire qu'aucun fichier n'a été choisi.
+     * « Le champ fichier est obligatoire. », qui laisserait croire qu'aucun fichier n'a été choisi.
      */
     #[Locked]
     public ?string $refusedFileMessage = null;

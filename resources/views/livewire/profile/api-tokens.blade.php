@@ -26,7 +26,7 @@
         @php($abilitiesError = $errors->first('abilities') ?: $errors->first('abilities.*'))
 
         <form wire:submit="create" class="space-y-5" novalidate>
-            <x-field for="api_token_name" label="Nom du jeton" error="tokenName" help="Pour le reconnaître plus tard, par exemple « Script de sauvegarde ».">
+            <x-field for="api_token_name" label="Nom du jeton" error="tokenName" help="Pour le reconnaître plus tard, par exemple « Script de sauvegarde ».">
                 <x-input type="text" wire:model="tokenName" maxlength="{{ config('api.token_name_max_length') }}" required />
             </x-field>
 
@@ -110,7 +110,7 @@
                                 </x-button>
                             </x-slot:trigger>
 
-                            <p class="text-sm text-muted">Le jeton « {{ $token->name }} » cessera de fonctionner immédiatement : les scripts qui l’utilisent recevront une erreur 401.</p>
+                            <p class="text-sm text-muted">Le jeton « {{ $token->name }} » cessera de fonctionner immédiatement : les scripts qui l’utilisent recevront une erreur 401.</p>
 
                             <x-slot:actions>
                                 <x-button variant="secondary" x-on:click="cancel()">Annuler</x-button>

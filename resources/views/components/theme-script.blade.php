@@ -3,7 +3,7 @@
 {{--
     Mode Système : seul le navigateur connaît le réglage clair ou sombre de l'appareil.
     Ce script, en tête du <head> (avant le titre et les feuilles de style), le lit et pose
-    data-theme avant le premier affichage : aucun « flash » clair puis sombre. Il porte le
+    data-theme avant le premier affichage : aucun « flash » clair puis sombre. Il porte le
     nonce de la CSP (SecurityHeaders) ; Clair et Sombre n'en ont pas besoin, le serveur
     écrit directement data-theme sur <html>. Le suivi en direct d'un changement de réglage
     est dans resources/js/app.js.

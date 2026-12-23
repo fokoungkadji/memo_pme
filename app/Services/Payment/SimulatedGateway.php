@@ -11,7 +11,7 @@ use Illuminate\Support\Str;
 /**
  * Paiement de démonstration : aucun échange avec une banque, aucune donnée de carte.
  * Le résultat du paiement est choisi par l'utilisateur sur la page de paiement
- * (boutons « Simuler un paiement réussi » et « Simuler un échec »).
+ * (boutons « Simuler un paiement réussi » et « Simuler un échec »).
  */
 class SimulatedGateway implements PaymentGateway
 {

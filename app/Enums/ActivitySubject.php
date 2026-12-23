@@ -7,7 +7,7 @@ namespace App\Enums;
  * désactivé ou supprimé, le document consulté ou supprimé par un administrateur.
  *
  * La colonne `subject_id` n'a pas de clé étrangère : la ligne garde l'identifiant de
- * la cible après sa suppression (« utilisateur n° 12 »).
+ * la cible après sa suppression (« utilisateur n° 12 »).
  */
 enum ActivitySubject: string
 {

@@ -2,12 +2,12 @@
 
 /*
  * Textes de la pagination (resources/views/vendor/livewire/tailwind.blade.php).
- * Les vues les affichent avec `{{ }}` : pas d'entité HTML ici (« et » sont écrits
+ * Les vues les affichent avec `{{ }}` : pas d'entité HTML ici (« et » sont écrits
  * tels quels), sinon elles apparaîtraient littéralement dans les attributs.
  */
 return [
-    'previous' => '« Précédent',
-    'next' => 'Suivant »',
+    'previous' => '« Précédent',
+    'next' => 'Suivant »',
     'navigation' => 'Pagination',
     'summary' => 'Résultats :first à :last sur :total',
     'position' => 'Page :page sur :last',

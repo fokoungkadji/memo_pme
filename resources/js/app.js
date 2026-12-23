@@ -266,7 +266,7 @@ const uploadProgress = () => ({
 
 /**
  * Choix d'un fichier (composant <x-file-input>) : affiche le nom du fichier choisi, ou
- * « Aucun fichier choisi ». Quand le serveur abandonne le fichier (refusé, déposé, envoi en
+ * « Aucun fichier choisi ». Quand le serveur abandonne le fichier (refusé, déposé, envoi en
  * échec), la propriété Livewire repasse à null : le champ est vidé pour que l'écran ne montre
  * pas un fichier qui ne partira plus.
  */
@@ -330,7 +330,7 @@ const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
  * Barre latérale (layout des pages connectées).
  * Ordinateur : repliable en rail d'icônes ; le choix est gardé dans le cookie `sidebar`
  * (1 = repliée), lu par le serveur pour rendre la page directement dans le bon état.
- * Téléphone et tablette : panneau ouvert par le bouton « Menu », par-dessus la page.
+ * Téléphone et tablette : panneau ouvert par le bouton « Menu », par-dessus la page.
  */
 const sidebar = (initiallyCollapsed = false) => ({
     collapsed: initiallyCollapsed,
@@ -379,7 +379,7 @@ const sidebar = (initiallyCollapsed = false) => ({
         }
     },
 
-    /** Ferme le panneau et rend le focus au bouton « Menu » (seulement s'il était ouvert). */
+    /** Ferme le panneau et rend le focus au bouton « Menu » (seulement s'il était ouvert). */
     closeMobile() {
         const wasOpen = this.mobileOpen;
 
@@ -526,7 +526,7 @@ const themeMenu = (initial) => ({
 
 /**
  * Titre de l'onglet après une modification (événement Livewire `page-title-updated`) :
- * « <titre> — <nom de l'application> », comme le rend le layout. document.title
+ * « <titre> — <nom de l'application> », comme le rend le layout. document.title
  * n'interprète pas le HTML : aucun risque XSS avec le titre saisi.
  */
 window.addEventListener('page-title-updated', (event) => {

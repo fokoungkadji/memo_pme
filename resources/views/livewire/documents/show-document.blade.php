@@ -114,7 +114,7 @@
                         </x-button>
                     </x-slot:trigger>
 
-                    <p class="text-sm text-muted">Voulez-vous vraiment supprimer « {{ $document->title }} » ? Le fichier et son texte seront effacés définitivement.</p>
+                    <p class="text-sm text-muted">Voulez-vous vraiment supprimer « {{ $document->title }} » ? Le fichier et son texte seront effacés définitivement.</p>
 
                     <x-slot:actions>
                         <x-button variant="secondary" x-on:click="cancel()">Annuler</x-button>

@@ -106,7 +106,7 @@
                             </x-button>
                         </x-slot:trigger>
 
-                        <p class="text-sm text-muted">« {{ $account->name }} » sera déconnecté partout et ne pourra plus se connecter tant que le compte n’est pas réactivé.</p>
+                        <p class="text-sm text-muted">« {{ $account->name }} » sera déconnecté partout et ne pourra plus se connecter tant que le compte n’est pas réactivé.</p>
 
                         <x-slot:actions>
                             <x-button variant="secondary" x-on:click="cancel()">Annuler</x-button>

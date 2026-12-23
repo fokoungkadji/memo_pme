@@ -3,7 +3,7 @@
 namespace App\Support;
 
 /**
- * Taille de fichier lisible, en français (« 1,5 Mo »), sans l'extension `intl`
+ * Taille de fichier lisible, en français (« 1,5 Mo »), sans l'extension `intl`
  * (absente du serveur) : unités binaires (1 Ko = 1 024 octets), une décimale au plus.
  */
 final class ByteSize

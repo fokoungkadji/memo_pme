@@ -75,7 +75,7 @@ class DocumentService
 
     /**
      * Relance l'extraction du texte d'un document dont l'extraction a échoué.
-     * La remise « en attente » est conditionnelle : deux clics simultanés ne lancent
+     * La remise « en attente » est conditionnelle : deux clics simultanés ne lancent
      * qu'un job. Les droits sont contrôlés avant l'appel (DocumentPolicy, `update`).
      *
      * @return bool false si l'extraction n'était pas en échec, ou en échec pour une

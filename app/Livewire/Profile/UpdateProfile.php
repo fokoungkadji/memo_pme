@@ -187,7 +187,7 @@ class UpdateProfile extends Component
 
     /**
      * Envoie l'email de validation à la nouvelle adresse, avec la même limite que le bouton
-     * « Renvoyer » : sans elle, alterner les adresses ferait de l'application un relais de
+     * « Renvoyer » : sans elle, alterner les adresses ferait de l'application un relais de
      * courrier. Une limite atteinte ou une panne d'envoi n'annule pas le changement : la panne
      * est rapportée (journal Laravel), et l'utilisateur peut renvoyer l'email depuis le bandeau,
      * qui dit honnêtement ce qui s'est passé.

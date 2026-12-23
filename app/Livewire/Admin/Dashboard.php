@@ -11,7 +11,7 @@ use Livewire\Component;
 
 /**
  * Tableau de bord de l'administration : statistiques globales. Les requêtes IA, les
- * coûts (tâche 22) ont leur emplacement, « Disponible bientôt ». Les achats viennent de la tâche 15.
+ * coûts (tâche 22) ont leur emplacement, « Disponible bientôt ». Les achats viennent de la tâche 15.
  */
 #[Layout('components.layouts.app')]
 #[Title('Administration')]

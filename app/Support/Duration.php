@@ -3,7 +3,7 @@
 namespace App\Support;
 
 /**
- * Affichage d'un délai d'attente en français : « 52 secondes », « 1 minute », « 9 minutes et 20 secondes ».
+ * Affichage d'un délai d'attente en français : « 52 secondes », « 1 minute », « 9 minutes et 20 secondes ».
  * Un délai affiché en secondes seulement devient illisible au-delà d'une minute.
  */
 final class Duration

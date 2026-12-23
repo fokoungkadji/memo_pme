@@ -52,7 +52,7 @@ final readonly class InvoiceAmounts
     }
 
     /**
-     * Taux affiché en français : « 20 % », « 5,5 % ».
+     * Taux affiché en français : « 20 % », « 5,5 % ».
      */
     public function vatRateLabel(): string
     {

@@ -18,7 +18,7 @@ use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
- * Section « Accès API » du profil : créer un jeton personnel (nom, droits, durée),
+ * Section « Accès API » du profil : créer un jeton personnel (nom, droits, durée),
  * le voir une seule fois, lister ses jetons et en révoquer un.
  *
  * La création demande le mot de passe actuel : un jeton donne accès aux documents

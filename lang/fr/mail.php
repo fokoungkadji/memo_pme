@@ -22,7 +22,7 @@ return [
     // configuration (jamais d'une saisie), donc sans risque de Markdown injecté.
     'invoice' => [
         'subject' => 'Votre facture :number — :app',
-        'intro' => 'Merci pour votre achat « :label » (:total TTC).',
+        'intro' => 'Merci pour votre achat « :label » (:total TTC).',
         'attached' => 'Votre facture :number est en pièce jointe, au format PDF. Vous la retrouverez aussi dans l’historique de vos achats.',
         'demo' => 'Document de démonstration : le paiement est simulé, la facture n’a aucune valeur comptable.',
         'action' => 'Voir mes achats',

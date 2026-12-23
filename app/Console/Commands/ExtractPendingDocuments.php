@@ -14,9 +14,9 @@ use Illuminate\Support\Carbon;
 /**
  * Remet en file les extractions oubliées (planifiée toutes les 10 minutes,
  * routes/console.php) :
- * - documents « en attente » depuis plus longtemps qu'un job normal : déposés avant la
+ * - documents « en attente » depuis plus longtemps qu'un job normal : déposés avant la
  *   tâche 12, ou job perdu (file vidée, file indisponible au moment du dépôt) ;
- * - documents bloqués « en cours » : le job a disparu sans appeler failed() (file
+ * - documents bloqués « en cours » : le job a disparu sans appeler failed() (file
  *   vidée après la mort du worker, base injoignable à ce moment-là).
  *
  * Un job en double est sans effet : le job ne traite qu'un document encore en attente.
@@ -63,7 +63,7 @@ class ExtractPendingDocuments extends Command
     }
 
     /**
-     * Repasse « en attente » les documents bloqués « en cours ».
+     * Repasse « en attente » les documents bloqués « en cours ».
      *
      * @return list<int> leurs identifiants
      */

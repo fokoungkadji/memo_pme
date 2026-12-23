@@ -14,7 +14,7 @@ use Livewire\Component;
 
 /**
  * Détail d'un document : métadonnées, état de l'extraction du texte (aperçu,
- * nombre de mots, « Réessayer »), modification du titre et de la description,
+ * nombre de mots, « Réessayer »), modification du titre et de la description,
  * téléchargement et suppression.
  *
  * Le document est toujours chargé par la relation de l'utilisateur connecté : celui
@@ -84,7 +84,7 @@ class ShowDocument extends Component
     }
 
     /**
-     * Relance l'extraction après un échec (bouton « Réessayer »), avec une limite
+     * Relance l'extraction après un échec (bouton « Réessayer »), avec une limite
      * de clics par utilisateur : chaque relance met un job en file.
      */
     public function retryExtraction(DocumentService $documents): void

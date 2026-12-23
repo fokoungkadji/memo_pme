@@ -83,7 +83,7 @@ class InvoiceService
     }
 
     /**
-     * Le PDF à télécharger, sous un nom lisible (« Facture-MEMO-2026-000001.pdf »). Le droit
+     * Le PDF à télécharger, sous un nom lisible (« Facture-MEMO-2026-000001.pdf »). Le droit
      * d'accès est contrôlé par l'appelant avant : cette méthode ne vérifie que le fichier.
      * Une facture dont le PDF n'est pas encore prêt, ou dont le fichier a disparu, donne une 404.
      */
@@ -128,7 +128,7 @@ class InvoiceService
     }
 
     /**
-     * Envoie la facture par email, une seule fois. L'envoi est « réservé » d'abord (`emailed_at`, dans une
+     * Envoie la facture par email, une seule fois. L'envoi est « réservé » d'abord (`emailed_at`, dans une
      * courte transaction sous verrou), puis fait hors transaction : le serveur SMTP ne tient pas le verrou,
      * et une panne après l'envoi ne provoque pas de second email.
      *
@@ -201,7 +201,7 @@ class InvoiceService
     }
 
     /**
-     * Numéro suivant de l'année : « MEMO-2026-000001 ». Une seule instruction crée ou incrémente
+     * Numéro suivant de l'année : « MEMO-2026-000001 ». Une seule instruction crée ou incrémente
      * la ligne du compteur et en prend le verrou jusqu'à la fin de la transaction : deux émissions
      * simultanées se mettent en file, sans interblocage ni doublon.
      */

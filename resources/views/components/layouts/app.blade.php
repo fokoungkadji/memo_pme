@@ -50,7 +50,7 @@
 
         {{--
             Petit écran : panneau fermé par défaut (invisible, donc hors de l'ordre de tabulation),
-            focus piégé une fois ouvert, fermé par Échap, le fond ou le bouton « Fermer le menu ».
+            focus piégé une fois ouvert, fermé par Échap, le fond ou le bouton « Fermer le menu ».
             Ordinateur (lg) : colonne fixe à gauche, repliable en rail d'icônes (variante `collapsed`).
             Défilement interne pour les écrans peu hauts (téléphone à l'horizontale), sauf en rail :
             il est court, et un défilement couperait les infobulles qui débordent à droite.
