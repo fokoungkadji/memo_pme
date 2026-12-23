@@ -1,14 +1,20 @@
 <!DOCTYPE html>
-{{-- Thème (Clair, Sombre, Système) : cookie `theme`, ou compte sur l'accueil (App\Support\ThemePreference). --}}
+{{--
+    Thème (Clair, Sombre, Système) : cookie `theme`, ou compte sur l'accueil (App\Support\ThemePreference).
+    Page d'erreur ($errorPage) : rendue parfois parce que la base ou les sessions ne répondent plus ; elle
+    ne lit alors ni le compte en base ni la session, et son sélecteur de thème marche sans serveur.
+--}}
+@props(['title' => null, 'errorPage' => false])
 @php
-    $theme = app(\App\Support\ThemePreference::class)->for(request());
+    $themePreference = app(\App\Support\ThemePreference::class);
+    $theme = $errorPage ? $themePreference->forErrorPage(request()) : $themePreference->for(request());
 @endphp
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" {{ new \Illuminate\View\ComponentAttributeBag($theme->htmlAttributes()) }}>
 <head>
     <meta charset="utf-8">
     <x-theme-script :theme="$theme" />
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ isset($title) ? $title.' — ' : '' }}{{ config('app.name') }}</title>
+    <title>{{ filled($title) ? $title.' — ' : '' }}{{ config('app.name') }}</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-screen bg-canvas font-sans text-ink antialiased">
@@ -23,8 +29,10 @@
             {{ $slot }}
         </div>
 
-        {{-- Sans session (page 503 de maintenance), le formulaire ne pourrait pas être envoyé. --}}
-        @if (request()->hasSession())
+        @if ($errorPage)
+            <x-theme-picker :theme="$theme" variant="compact" standalone class="mt-6" />
+        @elseif (request()->hasSession())
+            {{-- Sans session, le formulaire ne pourrait pas être envoyé. --}}
             <x-theme-picker :theme="$theme" variant="compact" class="mt-6" />
         @endif
     </main>

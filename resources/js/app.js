@@ -478,6 +478,43 @@ window.matchMedia(DARK_SCHEME_QUERY).addEventListener('change', () => {
     }
 });
 
+/** Même durée que App\Support\ThemePreference::COOKIE_MINUTES (un an). */
+const THEME_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
+
+/**
+ * Sélecteur autonome des pages d'erreur (<x-theme-picker standalone>) : Alpine n'y est pas
+ * chargé, et une page 500 ou 503 peut n'avoir ni base ni session. Le choix est appliqué et
+ * gardé dans le cookie `theme` (lu par le serveur au prochain affichage) ; si la page a une
+ * session (jeton CSRF), il est aussi enregistré dans le compte, sans attendre la réponse.
+ */
+document.addEventListener('submit', (event) => {
+    const form = event.target;
+    const value = event.submitter?.value;
+
+    if (!(form instanceof HTMLFormElement) || !form.hasAttribute('data-standalone-theme-picker') || !Object.hasOwn(THEME_LABELS, value)) {
+        return;
+    }
+
+    event.preventDefault();
+    applyTheme(value);
+
+    const secure = window.location.protocol === 'https:' ? '; Secure' : '';
+    document.cookie = `theme=${value}; path=/; max-age=${THEME_COOKIE_MAX_AGE}; SameSite=Lax${secure}`;
+
+    form.querySelectorAll('button[name="theme"]').forEach((button) => {
+        button.setAttribute('aria-pressed', button.value === value ? 'true' : 'false');
+    });
+
+    if (form.querySelector('input[name="_token"]')?.value) {
+        fetch(form.action, {
+            method: 'POST',
+            body: new FormData(form, event.submitter),
+            headers: { Accept: 'application/json' },
+            credentials: 'same-origin',
+        }).catch(() => {});
+    }
+});
+
 /**
  * Sélecteur du thème (<x-theme-picker>) : applique le choix tout de suite, prévient les
  * autres sélecteurs de la page (`theme-changed`), puis l'enregistre en arrière-plan

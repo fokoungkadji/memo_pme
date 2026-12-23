@@ -49,6 +49,9 @@ class ErrorPagesTest extends TestCase
             ->assertSee($title)
             ->assertSee('rounded-sheet', false)
             ->assertSee('<a href=', false)
+            ->assertSee('data-standalone-theme-picker', false)
+            ->assertSee('aria-label="Thème de l’interface"', false)
+            ->assertDontSee('style=', false)
             ->assertDontSee('Oops')
             ->assertDontSee('An Error Occurred')
             ->assertDontSee('Symfony');

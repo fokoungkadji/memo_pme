@@ -5,7 +5,9 @@ namespace App\Support;
 use App\Enums\Theme;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cookie;
+use Throwable;
 
 /**
  * Thème de l'interface : lu pour rendre chaque page dans le bon thème (layouts),
@@ -30,6 +32,26 @@ class ThemePreference
         // Une page d'erreur peut être rendue avant le démarrage de la session : on ne lit
         // alors que le cookie, sans réveiller le garde d'authentification.
         $user = $request->hasSession() ? $request->user() : null;
+
+        if ($user instanceof User) {
+            return $user->theme;
+        }
+
+        return $this->guestChoice($request) ?? Theme::System;
+    }
+
+    /**
+     * Thème d'une page d'erreur : elle peut être rendue parce que la base ou les sessions ne
+     * répondent plus. Elle ne lit donc jamais le compte en base : seulement l'utilisateur que la
+     * requête a déjà chargé (une 403 par exemple), sinon le cookie.
+     */
+    public function forErrorPage(Request $request): Theme
+    {
+        try {
+            $user = Auth::guard()->hasUser() ? Auth::guard()->user() : null;
+        } catch (Throwable) {
+            $user = null;
+        }
 
         if ($user instanceof User) {
             return $user->theme;
@@ -67,6 +89,9 @@ class ThemePreference
     /**
      * Enregistre le choix dans le compte (s'il y a un utilisateur connecté) et dans le
      * cookie : la page de connexion garde ainsi le thème après une déconnexion.
+     *
+     * Cookie lisible par JavaScript (pas HttpOnly) : sur une page d'erreur, sans session, le
+     * sélecteur l'écrit lui-même (resources/js/app.js). Il ne contient qu'un nom de thème.
      */
     public function save(Request $request, Theme $theme): void
     {
@@ -76,6 +101,6 @@ class ThemePreference
             $user->forceFill(['theme' => $theme])->save();
         }
 
-        Cookie::queue(self::COOKIE, $theme->value, self::COOKIE_MINUTES);
+        Cookie::queue(self::COOKIE, $theme->value, self::COOKIE_MINUTES, httpOnly: false);
     }
 }
