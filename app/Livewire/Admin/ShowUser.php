@@ -123,7 +123,7 @@ class ShowUser extends Component
      */
     private function account(): User
     {
-        return User::query()->withCount('documents')->findOrFail($this->userId);
+        return User::query()->withCount(['documents', 'purchases'])->findOrFail($this->userId);
     }
 
     /**

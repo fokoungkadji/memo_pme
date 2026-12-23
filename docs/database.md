@@ -12,6 +12,8 @@ erDiagram
     users ||--o{ conversations : "ouvre"
     users |o--o{ ai_requests : "consomme"
     users |o--o{ purchases : "achète"
+    users ||--o{ subscriptions : "s’abonne"
+    purchases |o--o{ subscriptions : "paie"
     users |o--o{ activity_logs : "déclenche"
     users ||--o{ personal_access_tokens : "API"
     documents ||--o{ document_chunks : "découpé en"
@@ -78,6 +80,15 @@ erDiagram
         enum status "pending, paid, failed, refunded"
         int amount_cents
     }
+    subscriptions {
+        bigint id PK
+        bigint user_id FK
+        bigint purchase_id FK "nullable"
+        enum status "active, cancelled, expired"
+        int requests_per_period
+        int requests_left
+        timestamp current_period_ends_at
+    }
     invoices {
         bigint id PK
         bigint purchase_id FK
@@ -104,7 +115,7 @@ Tables techniques de Laravel (non dessinées) : `password_reset_tokens`, `sessio
 |---|---|---|
 | un document | ses morceaux (`document_chunks`) et leurs liens de sources | les messages qui les citaient |
 | une conversation | ses messages | |
-| un compte | ses documents, morceaux, conversations et messages | `ai_requests`, `purchases`, `invoices` et `activity_logs`, avec `user_id` à `NULL` |
+| un compte | ses documents, morceaux, conversations, messages et abonnements | `ai_requests`, `purchases`, `invoices` et `activity_logs`, avec `user_id` à `NULL` |
 | un achat | sa facture | |
 
 Les coûts IA, les achats et les journaux survivent à la suppression d'un compte :

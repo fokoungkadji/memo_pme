@@ -45,6 +45,14 @@ class User extends Authenticatable implements MustVerifyEmail
      */
     protected static function booted(): void
     {
+        // Requêtes gratuites d'un nouveau compte : la valeur vient de config/billing.php,
+        // sauf si le code qui crée le compte en impose une.
+        static::creating(function (User $user): void {
+            if (! array_key_exists('free_requests_left', $user->getAttributes())) {
+                $user->free_requests_left = (int) config('billing.free_requests');
+            }
+        });
+
         static::deleting(function (User $user): void {
             if ($user->role === UserRole::Admin && $user->is_active) {
                 $user->ensureAnotherActiveAdminExists();
@@ -150,6 +158,14 @@ class User extends Authenticatable implements MustVerifyEmail
     public function purchases(): HasMany
     {
         return $this->hasMany(Purchase::class);
+    }
+
+    /**
+     * @return HasMany<Subscription, $this>
+     */
+    public function subscriptions(): HasMany
+    {
+        return $this->hasMany(Subscription::class);
     }
 
     /**

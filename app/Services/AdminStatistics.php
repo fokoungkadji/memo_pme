@@ -5,8 +5,12 @@ namespace App\Services;
 use App\Enums\ActivityAction;
 use App\Enums\DocumentType;
 use App\Enums\ExtractionStatus;
+use App\Enums\PaymentStatus;
+use App\Enums\SubscriptionStatus;
 use App\Models\ActivityLog;
 use App\Models\Document;
+use App\Models\Purchase;
+use App\Models\Subscription;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -39,6 +43,33 @@ class AdminStatistics
             'active' => (int) ($row->active ?? 0),
             'inactive' => (int) ($row->inactive ?? 0),
             'unverified' => (int) ($row->unverified ?? 0),
+        ];
+    }
+
+    /**
+     * Achats (paiement simulé) : le chiffre d'affaires est la somme des achats payés, en
+     * centimes ; un achat en attente, échoué ou remboursé n'y entre pas.
+     *
+     * @return array{paid: int, revenueCents: int, failed: int, pending: int, activeSubscriptions: int}
+     */
+    public function purchases(): array
+    {
+        $row = Purchase::query()->toBase()
+            ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS paid', [PaymentStatus::Paid->value])
+            ->selectRaw('COALESCE(SUM(CASE WHEN status = ? THEN amount_cents ELSE 0 END), 0) AS revenue_cents', [PaymentStatus::Paid->value])
+            ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS failed', [PaymentStatus::Failed->value])
+            ->selectRaw('SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) AS pending', [PaymentStatus::Pending->value])
+            ->first();
+
+        return [
+            'paid' => (int) ($row->paid ?? 0),
+            'revenueCents' => (int) ($row->revenue_cents ?? 0),
+            'failed' => (int) ($row->failed ?? 0),
+            'pending' => (int) ($row->pending ?? 0),
+            'activeSubscriptions' => Subscription::query()
+                ->where('status', SubscriptionStatus::Active->value)
+                ->where('current_period_ends_at', '>', now())
+                ->count(),
         ];
     }
 

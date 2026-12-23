@@ -1,0 +1,115 @@
+@php
+    $statusTones = ['pending' => 'warning', 'paid' => 'success', 'failed' => 'danger', 'refunded' => 'neutral'];
+    $displayTimezone = config('app.display_timezone');
+@endphp
+
+<div>
+    <x-page-header title="Tous les achats" description="Les achats de tous les comptes (paiement simulé de démonstration : aucun argent réel)." />
+
+    <x-admin-nav current="purchases" class="mt-6" />
+
+    <div class="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <x-field for="purchase_search" label="Rechercher (offre, acheteur)" class="sm:col-span-2">
+            <x-input type="search" wire:model.live.debounce.300ms="search" maxlength="255" placeholder="Ex. : pack ou martin" />
+        </x-field>
+        <x-field for="purchase_status" label="Statut">
+            <x-input as="select" wire:model.live="status">
+                <option value="">Tous</option>
+                @foreach (\App\Enums\PaymentStatus::cases() as $paymentStatus)
+                    <option value="{{ $paymentStatus->value }}">{{ __('credits.status.'.$paymentStatus->value) }}</option>
+                @endforeach
+            </x-input>
+        </x-field>
+        <x-field for="purchase_type" label="Type">
+            <x-input as="select" wire:model.live="type">
+                <option value="">Tous</option>
+                <option value="{{ \App\Enums\PurchaseType::CreditPack->value }}">Pack de crédits</option>
+                <option value="{{ \App\Enums\PurchaseType::Subscription->value }}">Abonnement</option>
+            </x-input>
+        </x-field>
+    </div>
+
+    @if ($accountId !== null)
+        <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-muted">
+            <span>Achats du compte n° {{ $accountId }} seulement.</span>
+            <button type="button" wire:click="clearAccount" class="link rounded-md">Voir tous les comptes</button>
+        </div>
+    @endif
+
+    <p class="mt-4 text-sm text-muted" aria-live="polite">
+        {{ $purchases->total() }} {{ $purchases->total() > 1 ? 'achats' : 'achat' }}
+    </p>
+
+    @if ($purchases->isEmpty())
+        <x-empty-state :title="$isFiltering ? 'Aucun achat ne correspond à ces critères.' : 'Aucun achat pour le moment.'" icon="credit-card" class="mt-3">
+            @if ($isFiltering)
+                Modifiez la recherche ou les filtres.
+            @endif
+        </x-empty-state>
+    @else
+        <div wire:loading.class="opacity-60" wire:target="search,status,type,account,clearAccount,gotoPage,nextPage,previousPage">
+            {{-- Ordinateur : tableau. --}}
+            <div class="mt-3 hidden overflow-x-auto rounded-card border border-line bg-surface md:block">
+                <table class="w-full text-left text-sm">
+                    <thead class="border-b border-line bg-surface-muted text-xs font-medium text-muted">
+                        <tr>
+                            <th scope="col" class="px-4 py-3">Offre</th>
+                            <th scope="col" class="px-4 py-3">Acheteur</th>
+                            <th scope="col" class="px-4 py-3 text-right">Montant</th>
+                            <th scope="col" class="px-4 py-3">Statut</th>
+                            <th scope="col" class="px-4 py-3">Date</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-line">
+                        @foreach ($purchases as $purchase)
+                            <tr wire:key="purchase-row-{{ $purchase->id }}" class="hover:bg-surface-muted">
+                                <td class="px-4 py-3 font-medium">
+                                    <span class="block break-words text-ink">{{ $purchase->label }}</span>
+                                    <span class="block text-xs font-normal tabular-nums text-muted">{{ $purchase->credits }} {{ $purchase->credits > 1 ? 'requêtes' : 'requête' }}</span>
+                                </td>
+                                <td class="px-4 py-3">
+                                    @if ($purchase->user !== null)
+                                        <a href="{{ route('admin.users.show', $purchase->user) }}" class="link block break-words">{{ $purchase->user->name }}</a>
+                                        <span class="block break-all text-xs text-muted">{{ $purchase->user->email }}</span>
+                                    @else
+                                        <span class="text-muted">Compte supprimé</span>
+                                    @endif
+                                </td>
+                                <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-ink">{{ \App\Support\Money::format($purchase->amount_cents, $purchase->currency) }}</td>
+                                <td class="px-4 py-3"><x-badge :tone="$statusTones[$purchase->status->value]">{{ __('credits.status.'.$purchase->status->value) }}</x-badge></td>
+                                <td class="whitespace-nowrap px-4 py-3 tabular-nums text-muted">
+                                    <time datetime="{{ $purchase->created_at?->toIso8601String() }}">{{ $purchase->created_at?->timezone($displayTimezone)->format('d/m/Y à H:i') }}</time>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+
+            {{-- Mobile : cartes. --}}
+            <ul class="mt-3 space-y-3 md:hidden">
+                @foreach ($purchases as $purchase)
+                    <li wire:key="purchase-card-{{ $purchase->id }}" class="rounded-card border border-line bg-surface p-4">
+                        <div class="flex items-start justify-between gap-3">
+                            <p class="min-w-0 break-words font-medium text-ink">{{ $purchase->label }}</p>
+                            <x-badge :tone="$statusTones[$purchase->status->value]">{{ __('credits.status.'.$purchase->status->value) }}</x-badge>
+                        </div>
+                        <p class="mt-1 break-words text-sm text-ink-soft">
+                            @if ($purchase->user !== null)
+                                <a href="{{ route('admin.users.show', $purchase->user) }}" class="link">{{ $purchase->user->name }}</a>
+                            @else
+                                <span class="text-muted">Compte supprimé</span>
+                            @endif
+                        </p>
+                        <p class="mt-2 text-sm font-medium tabular-nums text-ink">{{ \App\Support\Money::format($purchase->amount_cents, $purchase->currency) }}</p>
+                        <p class="mt-1 text-xs tabular-nums text-muted">
+                            <time datetime="{{ $purchase->created_at?->toIso8601String() }}">{{ $purchase->created_at?->timezone($displayTimezone)->format('d/m/Y à H:i') }}</time>
+                        </p>
+                    </li>
+                @endforeach
+            </ul>
+        </div>
+
+        {{ $purchases->links() }}
+    @endif
+</div>

@@ -3,7 +3,7 @@
         $count = fn (int $value): string => number_format($value, 0, ',', "\u{00A0}");
     @endphp
 
-    <x-page-header title="Administration" description="Vue d’ensemble de la plateforme : comptes, documents et sécurité." />
+    <x-page-header title="Administration" description="Vue d’ensemble de la plateforme : comptes, documents, achats et sécurité." />
 
     <x-admin-nav current="dashboard" class="mt-6" />
 
@@ -62,16 +62,25 @@
             </div>
         </section>
 
+        <section aria-labelledby="stats-purchases-title">
+            <h2 id="stats-purchases-title" class="text-lg font-semibold text-ink">Achats (paiement simulé)</h2>
+            <div class="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <x-stat label="Achats payés" :value="$count($purchases['paid'])"
+                        :href="route('admin.purchases.index', ['statut' => 'paid'])" />
+                <x-stat label="Chiffre d’affaires simulé" :value="\App\Support\Money::format($purchases['revenueCents'])"
+                        :href="route('admin.purchases.index', ['statut' => 'paid'])">achats payés seulement</x-stat>
+                <x-stat label="Abonnements actifs" :value="$count($purchases['activeSubscriptions'])" />
+                <x-stat label="Paiements échoués" :value="$count($purchases['failed'])"
+                        :href="route('admin.purchases.index', ['statut' => 'failed'])" />
+            </div>
+        </section>
+
         <div class="grid gap-3 md:grid-cols-2">
             <x-card title="Requêtes IA et coûts" heading-id="ai-costs-title">
                 <x-badge class="mt-2" :dot="false">Disponible bientôt</x-badge>
                 <p class="mt-3 text-sm text-muted">Nombre de requêtes, tokens consommés et coût estimé par modèle et par utilisateur, dès que l’assistant sera en service.</p>
             </x-card>
 
-            <x-card title="Achats" heading-id="purchases-title">
-                <x-badge class="mt-2" :dot="false">Disponible bientôt</x-badge>
-                <p class="mt-3 text-sm text-muted">Packs de crédits et abonnements vendus, chiffre d’affaires et factures, dès que la boutique sera en service.</p>
-            </x-card>
         </div>
     </div>
 </div>

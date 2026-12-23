@@ -310,6 +310,28 @@ CREATE TABLE `sessions` (
 SET character_set_client = @saved_cs_client;
 SET @saved_cs_client     = @@character_set_client;
 SET character_set_client = utf8mb4;
+CREATE TABLE `subscriptions` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `user_id` bigint(20) unsigned NOT NULL,
+  `purchase_id` bigint(20) unsigned DEFAULT NULL,
+  `status` enum('active','cancelled','expired') NOT NULL DEFAULT 'active',
+  `requests_per_period` int(10) unsigned NOT NULL,
+  `requests_left` int(10) unsigned NOT NULL DEFAULT 0,
+  `started_at` timestamp NOT NULL,
+  `current_period_ends_at` timestamp NOT NULL,
+  `cancelled_at` timestamp NULL DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `subscriptions_purchase_id_foreign` (`purchase_id`),
+  KEY `subscriptions_user_id_status_index` (`user_id`,`status`),
+  KEY `subscriptions_status_current_period_ends_at_index` (`status`,`current_period_ends_at`),
+  CONSTRAINT `subscriptions_purchase_id_foreign` FOREIGN KEY (`purchase_id`) REFERENCES `purchases` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `subscriptions_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+SET character_set_client = @saved_cs_client;
+SET @saved_cs_client     = @@character_set_client;
+SET character_set_client = utf8mb4;
 CREATE TABLE `users` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `name` varchar(255) NOT NULL,
@@ -362,6 +384,7 @@ INSERT INTO `migrations` VALUES
 (16,'2026_12_22_090733_add_extraction_columns_to_documents_table',1),
 (17,'2026_12_22_114553_add_theme_to_users_table',1),
 (18,'2026_12_22_225445_add_subject_columns_to_activity_logs_table',1),
-(19,'2026_12_22_225446_add_size_bytes_to_documents_table',1);
+(19,'2026_12_22_225446_add_size_bytes_to_documents_table',1),
+(20,'2026_12_22_235820_create_subscriptions_table',1);
 COMMIT;
 SET AUTOCOMMIT=@OLD_AUTOCOMMIT;

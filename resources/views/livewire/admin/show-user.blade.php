@@ -61,7 +61,12 @@
                     <dd class="tabular-nums sm:col-span-2">{{ $account->free_requests_left }}</dd>
 
                     <dt class="font-medium text-muted">Achats</dt>
-                    <dd class="sm:col-span-2"><x-badge :dot="false">Disponible bientôt</x-badge></dd>
+                    <dd class="sm:col-span-2">
+                        <span class="tabular-nums">{{ $account->purchases_count }}</span>
+                        @if ($account->purchases_count > 0)
+                            · <a href="{{ route('admin.purchases.index', ['compte' => $account->id]) }}" class="link">voir ses achats</a>
+                        @endif
+                    </dd>
                 </dl>
             </x-card>
 

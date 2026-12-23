@@ -2,8 +2,10 @@
 
 namespace App\Providers;
 
+use App\Contracts\PaymentGateway;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Models\User;
+use App\Services\Payment\SimulatedGateway;
 use App\Support\EnsureSafeProductionConfig;
 use App\Support\ThemePreference;
 use Illuminate\Auth\Middleware\Authenticate;
@@ -30,7 +32,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Paiement de démonstration. Une passerelle réelle (Stripe en mode test) se branche ici.
+        $this->app->bind(PaymentGateway::class, SimulatedGateway::class);
     }
 
     /**

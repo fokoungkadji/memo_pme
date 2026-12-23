@@ -5,8 +5,7 @@ namespace App\Enums;
 /**
  * Actions écrites dans le journal d'activité (`activity_logs.action`).
  *
- * Les cas liés aux documents, à l'IA et aux crédits sont prêts pour les
- * tâches à venir : elles appelleront `ActivityLogger::record()`.
+ * Les cas liés à l'IA sont prêts pour les tâches à venir : elles appelleront `ActivityLogger::record()`.
  */
 enum ActivityAction: string
 {
@@ -26,7 +25,11 @@ enum ActivityAction: string
     case DocumentUpload = 'document.upload';
     case DocumentDelete = 'document.delete';
     case AiRequest = 'ai.request';
-    case CreditPurchase = 'credit.purchase';
+    case PurchaseCompleted = 'purchase.completed';
+    case PurchaseFailed = 'purchase.failed';
+    case SubscriptionStarted = 'subscription.started';
+    case SubscriptionCancelled = 'subscription.cancelled';
+    case SubscriptionRenewed = 'subscription.renewed';
 
     // Actions de l'espace d'administration : l'auteur est l'administrateur, la cible
     // (compte ou document) va dans `subject_type` et `subject_id`.
