@@ -19,7 +19,7 @@
 
     <form wire:submit="login" class="mt-6 space-y-5" novalidate>
         <x-field for="email" label="Adresse email" error="email">
-            <x-input type="email" wire:model="email" autocomplete="username" autofocus required />
+            <x-input type="email" wire:model="email" autocomplete="username" autofocus required maxlength="{{ \App\Models\User::EMAIL_MAX_LENGTH }}" />
         </x-field>
 
         <x-field for="password" label="Mot de passe" error="password">

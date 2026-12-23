@@ -3,6 +3,7 @@
 namespace App\Livewire\Auth;
 
 use App\Livewire\Concerns\LimitsAttempts;
+use App\Models\User;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
@@ -36,7 +37,7 @@ class ForgotPassword extends Component
         $this->sent = false;
         $this->email = Str::lower(trim($this->email));
 
-        $this->validate(['email' => ['required', 'string', 'email', 'max:255']]);
+        $this->validate(['email' => ['bail', 'required', 'string', 'max:'.User::EMAIL_MAX_LENGTH, 'email']]);
 
         $limits = $this->limits();
         $this->throwIfTooManyAttempts($limits, 'email');

@@ -159,6 +159,7 @@ return [
 
     'custom' => [
         'email' => [
+            'max' => 'L’adresse email ne doit pas dépasser :max caractères.',
             'unique' => 'Cette adresse email est déjà utilisée. Connectez-vous ou choisissez-en une autre.',
         ],
         'password' => [

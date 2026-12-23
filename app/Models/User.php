@@ -27,6 +27,11 @@ use Laravel\Sanctum\HasApiTokens;
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements MustVerifyEmail
 {
+    /**
+     * Longueur maximale d'une adresse email (RFC 5321) : la même pour tous les formulaires.
+     */
+    public const EMAIL_MAX_LENGTH = 254;
+
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable;
 

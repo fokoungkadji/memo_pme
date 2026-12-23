@@ -59,7 +59,7 @@ class Login extends Component
 
         try {
             $this->validate([
-                'email' => ['required', 'string', 'email', 'max:255'],
+                'email' => ['bail', 'required', 'string', 'max:'.User::EMAIL_MAX_LENGTH, 'email'],
                 'password' => ['required', 'string', 'max:255'],
             ]);
 

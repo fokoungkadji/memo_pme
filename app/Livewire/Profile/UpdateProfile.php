@@ -75,7 +75,7 @@ class UpdateProfile extends Component
 
         $validated = $this->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
+            'email' => ['bail', 'required', 'string', 'max:'.User::EMAIL_MAX_LENGTH, 'email', Rule::unique('users', 'email')->ignore($user->id)],
         ], [
             'email.unique' => __('profile.email_taken'),
         ]);
