@@ -47,7 +47,7 @@ class GenerateMissingInvoices extends Command
         $this->info(trans_choice(':count achat repris.|:count achats repris.', $total - $failed));
 
         if ($failed > 0) {
-            $this->error(trans_choice(':count facture en échec : voir storage/logs.|:count factures en échec : voir storage/logs.', $failed));
+            $this->error(trans_choice(':count facture en échec : voir storage/logs.|:count factures en échec : voir storage/logs.', $failed));
 
             return self::FAILURE;
         }

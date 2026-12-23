@@ -272,7 +272,7 @@ class ActivityLogIndexTest extends TestCase
         Livewire::withQueryParams(['ip' => '<script>'])
             ->actingAs($this->admin)
             ->test(ActivityLogIndex::class)
-            ->assertSee('Adresse IP non valide : ce filtre est ignoré.')
+            ->assertSee('Adresse IP non valide : ce filtre est ignoré.')
             ->assertDontSee('<script>', false);
     }
 
@@ -281,7 +281,7 @@ class ActivityLogIndexTest extends TestCase
         Livewire::withQueryParams(['du' => '2026-13-45'])
             ->actingAs($this->admin)
             ->test(ActivityLogIndex::class)
-            ->assertSee('Date de début non valide : ce filtre est ignoré.');
+            ->assertSee('Date de début non valide : ce filtre est ignoré.');
     }
 
     public function test_valid_filters_raise_no_warning(): void

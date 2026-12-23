@@ -29,7 +29,7 @@ class EnsureSafeProductionConfig
         $mailer = config('mail.default');
 
         if (in_array($mailer, self::DEVELOPMENT_MAILERS, true)) {
-            throw new RuntimeException("MAIL_MAILER={$mailer} est interdit en production : configurer un vrai serveur SMTP dans le .env.");
+            throw new RuntimeException("MAIL_MAILER={$mailer} est interdit en production : configurer un vrai serveur SMTP dans le .env.");
         }
 
         $this->ensurePrivateDisk('DOCUMENT_DISK', (string) config('documents.disk'), 'documents');
@@ -46,7 +46,7 @@ class EnsureSafeProductionConfig
         $disk = config("filesystems.disks.{$diskName}");
 
         if (! is_array($disk)) {
-            throw new RuntimeException("{$setting}={$diskName} : ce disque n'existe pas dans config/filesystems.php.");
+            throw new RuntimeException("{$setting}={$diskName} : ce disque n'existe pas dans config/filesystems.php.");
         }
 
         $root = (string) ($disk['root'] ?? '');
@@ -54,7 +54,7 @@ class EnsureSafeProductionConfig
             && (str_starts_with($root, public_path()) || str_starts_with($root, storage_path('app/public')));
 
         if (($disk['visibility'] ?? null) === 'public' || ! empty($disk['serve']) || isset($disk['url']) || $isUnderPublicFolder) {
-            throw new RuntimeException("{$setting}={$diskName} est interdit en production : les {$files} doivent rester sur un disque privé, non servi par HTTP.");
+            throw new RuntimeException("{$setting}={$diskName} est interdit en production : les {$files} doivent rester sur un disque privé, non servi par HTTP.");
         }
     }
 }

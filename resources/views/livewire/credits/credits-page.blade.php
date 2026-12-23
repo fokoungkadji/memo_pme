@@ -8,10 +8,10 @@
         <x-alert :type="$flash['type']" class="mb-4">{{ $flash['text'] }}</x-alert>
     @endforeach
 
-    <x-page-header title="Crédits et achats" description="Chaque question posée à l’assistant consomme une requête : d’abord vos requêtes offertes, puis votre abonnement, puis vos crédits." />
+    <x-page-header title="Crédits et achats" description="Chaque question posée à l’assistant consomme une requête : d’abord vos requêtes offertes, puis votre abonnement, puis vos crédits." />
 
     <x-alert type="info" class="mt-4">
-        Paiement de démonstration : aucun argent n’est prélevé et aucune carte bancaire n’est demandée.
+        Paiement de démonstration : aucun argent n’est prélevé et aucune carte bancaire n’est demandée.
     </x-alert>
 
     <section class="mt-6" aria-labelledby="balance-title">
@@ -80,9 +80,9 @@
             </dl>
 
             @if ($subscription->status === \App\Enums\SubscriptionStatus::Cancelled)
-                <x-badge tone="warning" class="mt-4">Résilié : utilisable jusqu’à la fin de la période</x-badge>
+                <x-badge tone="warning" class="mt-4">Résilié : utilisable jusqu’à la fin de la période</x-badge>
             @else
-                <x-confirm-modal id="cancel-subscription-confirmation" title="Résilier l’abonnement ?">
+                <x-confirm-modal id="cancel-subscription-confirmation" title="Résilier l’abonnement ?">
                     <x-slot:trigger>
                         <x-button variant="secondary" x-on:click="show()" aria-haspopup="dialog" aria-controls="cancel-subscription-confirmation" class="mt-4 w-full sm:w-auto">
                             Résilier l’abonnement

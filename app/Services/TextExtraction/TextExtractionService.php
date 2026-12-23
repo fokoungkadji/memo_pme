@@ -39,7 +39,7 @@ class TextExtractionService
         $maxLength = (int) config('documents.extraction.max_text_characters');
 
         if ($length > $maxLength) {
-            throw new ExtractionException(ExtractionFailure::TooMuchText, "Texte de {$length} caractères (limite : {$maxLength}).");
+            throw new ExtractionException(ExtractionFailure::TooMuchText, "Texte de {$length} caractères (limite : {$maxLength}).");
         }
 
         return new ExtractedText($text, $this->cleaner->countWords($text));

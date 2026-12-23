@@ -1,7 +1,7 @@
 <div>
     <h1 class="text-xl font-semibold tracking-tight">Mot de passe oublié</h1>
     <p class="mt-1 text-sm text-muted">
-        Indiquez l’adresse email de votre compte : nous vous enverrons un lien pour choisir un nouveau mot de passe.
+        Indiquez l’adresse email de votre compte : nous vous enverrons un lien pour choisir un nouveau mot de passe.
     </p>
 
     @if ($sent)

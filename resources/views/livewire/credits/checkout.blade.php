@@ -4,7 +4,7 @@
     {{-- Mention permanente, pas un événement : role="note" (une alerte serait annoncée à chaque ouverture). --}}
     <x-alert type="warning" role="note" class="mt-4">
         <strong class="font-semibold">Simulation de démonstration.</strong>
-        Aucun argent n’est prélevé et aucune carte bancaire n’est demandée : vous choisissez vous-même le résultat du paiement.
+        Aucun argent n’est prélevé et aucune carte bancaire n’est demandée : vous choisissez vous-même le résultat du paiement.
     </x-alert>
 
     <x-card title="Récapitulatif" heading-id="summary-title" class="mt-6">
@@ -40,7 +40,7 @@
             </div>
         @else
             <x-alert :type="$purchase->status === \App\Enums\PaymentStatus::Paid ? 'success' : 'info'" class="mt-6">
-                Ce paiement est déjà traité : {{ mb_strtolower(__('credits.status.'.$purchase->status->value)) }}.
+                Ce paiement est déjà traité : {{ mb_strtolower(__('credits.status.'.$purchase->status->value)) }}.
             </x-alert>
         @endif
 

@@ -11,7 +11,7 @@
 
         <div x-show="uploading" x-cloak class="mt-2" role="status">
             <progress max="100" x-bind:value="progress" class="h-2 w-full overflow-hidden rounded-full accent-accent" aria-label="Envoi du fichier"></progress>
-            <p class="mt-1 text-xs text-muted">Envoi du fichier… <span x-text="progress"></span> %</p>
+            <p class="mt-1 text-xs text-muted">Envoi du fichier… <span x-text="progress"></span> %</p>
         </div>
     </x-field>
 

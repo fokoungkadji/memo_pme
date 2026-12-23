@@ -17,7 +17,7 @@
             </x-input>
         </x-field>
         <x-field for="log_user" label="Email de l’utilisateur">
-            <x-input type="search" wire:model.live.debounce.300ms="user" maxlength="255" placeholder="Ex. : alice@" />
+            <x-input type="search" wire:model.live.debounce.300ms="user" maxlength="255" placeholder="Ex. : alice@" />
         </x-field>
         <x-field for="log_from" label="Du">
             <x-input type="date" wire:model.live="from" />
@@ -26,7 +26,7 @@
             <x-input type="date" wire:model.live="to" />
         </x-field>
         <x-field for="log_ip" label="Adresse IP (début)">
-            <x-input type="search" wire:model.live.debounce.300ms="ip" maxlength="45" placeholder="Ex. : 203.0." inputmode="decimal" />
+            <x-input type="search" wire:model.live.debounce.300ms="ip" maxlength="45" placeholder="Ex. : 203.0." inputmode="decimal" />
         </x-field>
     </div>
 
@@ -111,7 +111,7 @@
                         </p>
                         <p class="mt-2">@include('livewire.admin.partials.log-user', ['log' => $log])</p>
                         @if ($log->subject_type !== null)
-                            <p class="mt-1">Cible : @include('livewire.admin.partials.log-subject', ['log' => $log, 'subjects' => $subjects])</p>
+                            <p class="mt-1">Cible : @include('livewire.admin.partials.log-subject', ['log' => $log, 'subjects' => $subjects])</p>
                         @endif
                     </li>
                 @endforeach

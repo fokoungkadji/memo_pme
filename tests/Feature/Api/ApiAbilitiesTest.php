@@ -29,7 +29,7 @@ class ApiAbilitiesTest extends TestCase
             ->json($method, $uri)
             ->assertForbidden()
             ->assertExactJson([
-                'message' => 'Ce jeton n’a pas le droit nécessaire : '.$ability->value.'.',
+                'message' => 'Ce jeton n’a pas le droit nécessaire : '.$ability->value.'.',
                 'code' => 'missing_ability',
             ]);
     }

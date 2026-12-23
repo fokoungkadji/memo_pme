@@ -45,7 +45,7 @@ final readonly class InvoiceAmounts
     public static function fromStored(int $subtotalCents, int $vatCents, int $totalCents, int $vatRateBasisPoints): self
     {
         if ($subtotalCents + $vatCents !== $totalCents) {
-            throw new InvalidArgumentException('Les montants de la facture ne sont pas cohérents : HT + TVA doit valoir le TTC.');
+            throw new InvalidArgumentException('Les montants de la facture ne sont pas cohérents : HT + TVA doit valoir le TTC.');
         }
 
         return new self($subtotalCents, $vatCents, $totalCents, $vatRateBasisPoints);
@@ -60,9 +60,9 @@ final readonly class InvoiceAmounts
         $hundredths = $this->vatRateBasisPoints % 100;
 
         if ($hundredths === 0) {
-            return $whole.' %';
+            return $whole.' %';
         }
 
-        return $whole.','.rtrim(str_pad((string) $hundredths, 2, '0', STR_PAD_LEFT), '0').' %';
+        return $whole.','.rtrim(str_pad((string) $hundredths, 2, '0', STR_PAD_LEFT), '0').' %';
     }
 }

@@ -65,7 +65,7 @@ const passwordFields = (password, confirmation, minLength, maxLength, maxBytes) 
         }
 
         if (new TextEncoder().encode(value).length > this.maxBytes) {
-            return 'Le mot de passe est trop long : les lettres accentuées et les emojis comptent pour plusieurs caractères. Raccourcissez-le.';
+            return 'Le mot de passe est trop long : les lettres accentuées et les emojis comptent pour plusieurs caractères. Raccourcissez-le.';
         }
 
         return '';
@@ -253,7 +253,7 @@ const copyToken = () => ({
             this.status = 'Jeton copié dans le presse-papiers.';
         } catch {
             this.selectToken();
-            this.status = 'Copie automatique impossible : le jeton est sélectionné, copiez-le avec Ctrl+C.';
+            this.status = 'Copie automatique impossible : le jeton est sélectionné, copiez-le avec Ctrl+C.';
         }
 
         setTimeout(() => {

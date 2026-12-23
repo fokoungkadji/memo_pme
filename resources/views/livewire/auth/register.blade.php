@@ -1,7 +1,7 @@
 <div>
     <h1 class="text-xl font-semibold tracking-tight">Créer un compte</h1>
     <p class="mt-1 text-sm text-muted">
-        Déjà inscrit ?
+        Déjà inscrit ?
         <a href="{{ route('login') }}" class="link" wire:navigate>Se connecter</a>
     </p>
 

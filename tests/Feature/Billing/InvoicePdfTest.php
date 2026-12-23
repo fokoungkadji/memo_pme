@@ -71,11 +71,11 @@ class InvoicePdfTest extends TestCase
             '12,42',
             '2,48',
             '14,90',
-            '20 %',
+            '20 %',
             'Paiement simulé (démonstration)',
             'Document de démonstration, paiement simulé, sans valeur comptable',
         ] as $expected) {
-            $this->assertStringContainsString($expected, $text, "Absent du PDF : {$expected}");
+            $this->assertStringContainsString($expected, $text, "Absent du PDF : {$expected}");
         }
     }
 
@@ -118,7 +118,7 @@ class InvoicePdfTest extends TestCase
         $this->assertNotNull($invoice);
         app(InvoiceService::class)->renderPdf($invoice);
 
-        $this->assertStringContainsString('Période : du 23/12/2026 au 23/01/2027', $this->pdfText($invoice->fresh() ?? $invoice));
+        $this->assertStringContainsString('Période : du 23/12/2026 au 23/01/2027', $this->pdfText($invoice->fresh() ?? $invoice));
     }
 
     public function test_a_credit_pack_invoice_has_no_period(): void

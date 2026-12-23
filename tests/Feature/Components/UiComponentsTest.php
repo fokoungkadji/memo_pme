@@ -196,7 +196,7 @@ class UiComponentsTest extends TestCase
             $this->blade('<x-extraction-status :status="$status" />', ['status' => $status])
                 ->assertSee($expectedTones[$status->value], false)
                 ->assertSee($status->label())
-                ->assertSee('Lecture du texte :');
+                ->assertSee('Lecture du texte :');
         }
     }
 
@@ -234,7 +234,7 @@ class UiComponentsTest extends TestCase
     public function test_a_confirmation_modal_is_an_accessible_dialog_with_a_focus_trap(): void
     {
         $this->blade(
-            '<x-confirm-modal id="delete-document" title="Supprimer ce document ?">'
+            '<x-confirm-modal id="delete-document" title="Supprimer ce document ?">'
             .'<x-slot:trigger><button type="button" x-on:click="show()">Supprimer</button></x-slot:trigger>'
             .'<p>Action définitive.</p>'
             .'<x-slot:actions><button type="button" x-on:click="cancel()">Annuler</button></x-slot:actions>'
@@ -250,12 +250,12 @@ class UiComponentsTest extends TestCase
             ->assertSee('x-on:keydown.escape="cancel()"', false)
             ->assertSee('x-on:click.self="cancel()"', false)
             ->assertSee('x-cloak', false)
-            ->assertSeeInOrder(['Supprimer', 'Supprimer ce document ?', 'Action définitive.', 'Annuler']);
+            ->assertSeeInOrder(['Supprimer', 'Supprimer ce document ?', 'Action définitive.', 'Annuler']);
     }
 
     public function test_a_confirmation_modal_can_use_its_own_alpine_controller(): void
     {
-        $this->blade('<x-confirm-modal id="delete-account" title="Supprimer mon compte ?" controller="deleteAccount(true)"><x-slot:trigger></x-slot:trigger>…</x-confirm-modal>')
+        $this->blade('<x-confirm-modal id="delete-account" title="Supprimer mon compte ?" controller="deleteAccount(true)"><x-slot:trigger></x-slot:trigger>…</x-confirm-modal>')
             ->assertSee('x-data="deleteAccount(true)"', false);
     }
 

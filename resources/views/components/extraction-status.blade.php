@@ -11,6 +11,6 @@
 @endphp
 
 <x-badge :tone="$tone" :pulse="$status === \App\Enums\ExtractionStatus::Processing" {{ $attributes }}>
-    <span class="sr-only">Lecture du texte :</span>
+    <span class="sr-only">Lecture du texte :</span>
     {{ $status->label() }}
 </x-badge>

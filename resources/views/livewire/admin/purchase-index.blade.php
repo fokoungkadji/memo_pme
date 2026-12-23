@@ -4,13 +4,13 @@
 @endphp
 
 <div>
-    <x-page-header title="Tous les achats" description="Les achats de tous les comptes (paiement simulé de démonstration : aucun argent réel)." />
+    <x-page-header title="Tous les achats" description="Les achats de tous les comptes (paiement simulé de démonstration : aucun argent réel)." />
 
     <x-admin-nav current="purchases" class="mt-6" />
 
     <div class="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <x-field for="purchase_search" label="Rechercher (offre, acheteur)" class="sm:col-span-2">
-            <x-input type="search" wire:model.live.debounce.300ms="search" maxlength="255" placeholder="Ex. : pack ou martin" />
+            <x-input type="search" wire:model.live.debounce.300ms="search" maxlength="255" placeholder="Ex. : pack ou martin" />
         </x-field>
         <x-field for="purchase_status" label="Statut">
             <x-input as="select" wire:model.live="status">

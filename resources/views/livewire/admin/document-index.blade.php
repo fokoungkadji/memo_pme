@@ -9,7 +9,7 @@
 
     <div class="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <x-field for="document_search" label="Rechercher (titre, propriétaire)" class="sm:col-span-2">
-            <x-input type="search" wire:model.live.debounce.300ms="search" maxlength="255" placeholder="Ex. : contrat ou martin" />
+            <x-input type="search" wire:model.live.debounce.300ms="search" maxlength="255" placeholder="Ex. : contrat ou martin" />
         </x-field>
         <x-field for="document_type" label="Format">
             <x-input as="select" wire:model.live="type">

@@ -33,7 +33,7 @@
         ],
     ];
 
-    $classes = $variants[$variant] ?? throw new InvalidArgumentException("Variante de sélecteur de thème inconnue : {$variant}");
+    $classes = $variants[$variant] ?? throw new InvalidArgumentException("Variante de sélecteur de thème inconnue : {$variant}");
 @endphp
 
 <form method="POST" action="{{ url('/theme') }}"

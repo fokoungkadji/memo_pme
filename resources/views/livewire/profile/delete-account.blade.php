@@ -1,10 +1,10 @@
 <div class="mt-2">
     <p class="text-sm text-muted">
-        Cette action est définitive : votre compte, vos documents et vos conversations seront supprimés.
+        Cette action est définitive : votre compte, vos documents et vos conversations seront supprimés.
     </p>
 
     {{-- Rouverte après un envoi refusé (mot de passe faux) pour montrer l'erreur. --}}
-    <x-confirm-modal id="delete-account-dialog" title="Supprimer définitivement mon compte ?"
+    <x-confirm-modal id="delete-account-dialog" title="Supprimer définitivement mon compte ?"
                      :controller="'deleteAccount('.($errors->isNotEmpty() ? 'true' : 'false').')'">
         <x-slot:trigger>
             <x-button variant="danger" x-on:click="show()" aria-haspopup="dialog" aria-controls="delete-account-dialog" class="mt-4 w-full sm:w-auto">

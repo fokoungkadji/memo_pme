@@ -26,8 +26,8 @@
 
     $classes = [
         'inline-flex items-center justify-center gap-2 rounded-md text-center text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60',
-        $sizes[$size] ?? throw new InvalidArgumentException("Taille de bouton inconnue : {$size}"),
-        $variants[$variant] ?? throw new InvalidArgumentException("Variante de bouton inconnue : {$variant}"),
+        $sizes[$size] ?? throw new InvalidArgumentException("Taille de bouton inconnue : {$size}"),
+        $variants[$variant] ?? throw new InvalidArgumentException("Variante de bouton inconnue : {$variant}"),
     ];
 @endphp
 

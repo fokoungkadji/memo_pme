@@ -118,7 +118,7 @@ class CreditsPageTest extends TestCase
         $this->assertTrue(ActivityLog::query()->where('action', ActivityAction::SubscriptionCancelled)->where('user_id', $user->id)->exists());
 
         $this->actingAs($user)->get(route('credits.index'))
-            ->assertSee('Résilié : utilisable jusqu’à la fin de la période')
+            ->assertSee('Résilié : utilisable jusqu’à la fin de la période')
             ->assertDontSee('Résilier l’abonnement');
     }
 

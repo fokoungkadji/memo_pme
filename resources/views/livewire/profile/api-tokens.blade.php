@@ -10,7 +10,7 @@
 
     @if ($plainTextToken !== null)
         <div class="space-y-3 rounded-card border border-line p-4">
-            <x-alert type="warning">Copiez ce jeton maintenant : il ne sera plus jamais affiché. Si vous le perdez, révoquez-le et créez-en un autre.</x-alert>
+            <x-alert type="warning">Copiez ce jeton maintenant : il ne sera plus jamais affiché. Si vous le perdez, révoquez-le et créez-en un autre.</x-alert>
 
             <div x-data="copyToken" class="flex flex-col gap-2 sm:flex-row sm:items-center">
                 <label for="new-api-token" class="sr-only">Nouveau jeton d’accès</label>
@@ -91,11 +91,11 @@
                                 @endif
                             </p>
                             <p class="text-sm text-muted">
-                                Droits :
+                                Droits :
                                 {{ collect($token->abilities)->map(fn (string $value): string => \App\Enums\ApiAbility::tryFrom($value)?->label() ?? $value)->implode(', ') }}
                             </p>
                             <p class="text-xs text-muted">
-                                Dernière utilisation :
+                                Dernière utilisation :
                                 {{ $token->last_used_at?->timezone($displayTimezone)->format('d/m/Y à H:i') ?? 'jamais' }}
                                 ·
                                 @if ($token->expires_at === null)
@@ -107,7 +107,7 @@
                             </p>
                         </div>
 
-                        <x-confirm-modal id="revoke-api-token-{{ $token->id }}" title="Révoquer ce jeton ?" class="shrink-0">
+                        <x-confirm-modal id="revoke-api-token-{{ $token->id }}" title="Révoquer ce jeton ?" class="shrink-0">
                             <x-slot:trigger>
                                 <x-button variant="secondary" size="sm" x-on:click="show()" aria-haspopup="dialog" aria-controls="revoke-api-token-{{ $token->id }}" class="w-full sm:w-auto">
                                     Révoquer
@@ -115,7 +115,7 @@
                                 </x-button>
                             </x-slot:trigger>
 
-                            <p class="text-sm text-muted">Le jeton « {{ $token->name }} » cessera de fonctionner immédiatement : les scripts qui l’utilisent recevront une erreur 401.</p>
+                            <p class="text-sm text-muted">Le jeton « {{ $token->name }} » cessera de fonctionner immédiatement : les scripts qui l’utilisent recevront une erreur 401.</p>
 
                             <x-slot:actions>
                                 <x-button variant="secondary" x-on:click="cancel()">Annuler</x-button>

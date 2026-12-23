@@ -106,7 +106,7 @@
             <x-card title="Supprimer le document" heading-id="delete-title" tone="danger">
                 <p class="mt-2 text-sm text-muted">Le fichier et tout ce qui a été tiré de son contenu seront supprimés définitivement.</p>
 
-                <x-confirm-modal id="delete-confirmation" title="Supprimer ce document ?">
+                <x-confirm-modal id="delete-confirmation" title="Supprimer ce document ?">
                     <x-slot:trigger>
                         <x-button variant="danger" x-on:click="show()" aria-haspopup="dialog" aria-controls="delete-confirmation" class="mt-4 w-full sm:w-auto">
                             <x-icon name="trash" />
@@ -114,7 +114,7 @@
                         </x-button>
                     </x-slot:trigger>
 
-                    <p class="text-sm text-muted">Voulez-vous vraiment supprimer « {{ $document->title }} » ? Le fichier et son texte seront effacés définitivement.</p>
+                    <p class="text-sm text-muted">Voulez-vous vraiment supprimer « {{ $document->title }} » ? Le fichier et son texte seront effacés définitivement.</p>
 
                     <x-slot:actions>
                         <x-button variant="secondary" x-on:click="cancel()">Annuler</x-button>

@@ -139,7 +139,7 @@
                             <x-icon :name="$option->icon()" size="size-4"
                                     x-show="is('{{ $option->value }}')" :x-cloak="$option !== $theme" />
                         @endforeach
-                        <span class="collapsed:sr-only">Thème : <span x-text="currentLabel">{{ $theme->label() }}</span></span>
+                        <span class="collapsed:sr-only">Thème : <span x-text="currentLabel">{{ $theme->label() }}</span></span>
                         <span aria-hidden="true"
                               class="pointer-events-none absolute top-1/2 left-full z-50 ml-3 hidden -translate-y-1/2 whitespace-nowrap rounded-md bg-ink px-2.5 py-1 text-xs font-medium text-surface shadow-md collapsed:group-hover/theme:block collapsed:group-focus-visible/theme:block">
                             Thème
