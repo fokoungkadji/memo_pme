@@ -39,8 +39,7 @@ class ProductionConfigTest extends TestCase
 
     public function test_production_accepts_a_real_mailer(): void
     {
-        $this->app->detectEnvironment(fn (): string => 'production');
-        Config::set('mail.default', 'smtp');
+        $this->inProductionWithSmtp();
 
         app(EnsureSafeProductionConfig::class)();
 
@@ -168,13 +167,65 @@ class ProductionConfigTest extends TestCase
         $this->assertSame(now()->addDays(30)->getTimestamp(), $recaller->getExpiresTime());
     }
 
+    public function test_production_accepts_ollama_for_generation_and_embeddings(): void
+    {
+        $this->inProductionWithSmtp();
+
+        app(EnsureSafeProductionConfig::class)();
+
+        $this->addToAssertionCount(1);
+    }
+
     /**
-     * Production avec un vrai mailer : seul le disque des documents peut faire échouer le contrôle.
+     * @return array<string, array{string, mixed, string}>
+     */
+    public static function unsafeAiSettings(): array
+    {
+        return [
+            'faux fournisseur de génération' => ['ai.llm.provider', 'fake', 'LLM_PROVIDER=fake est interdit en production'],
+            'faux fournisseur d’embeddings' => ['ai.embeddings.provider', 'fake', 'EMBED_PROVIDER=fake est interdit en production'],
+            'fournisseur inconnu' => ['ai.llm.provider', 'mistral', 'LLM_PROVIDER=mistral'],
+            'adresse en /v1' => ['ai.embeddings.url', 'http://localhost:11434/v1', 'EMBED_API_URL'],
+            'modèle manquant' => ['ai.llm.model', null, 'LLM_MODEL'],
+            'dimension manquante' => ['ai.embeddings.dim', null, 'EMBED_DIM'],
+        ];
+    }
+
+    #[DataProvider('unsafeAiSettings')]
+    public function test_production_refuses_an_incomplete_or_fake_ai_configuration(string $key, mixed $value, string $message): void
+    {
+        $this->inProductionWithSmtp();
+        Config::set($key, $value);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage($message);
+
+        app(EnsureSafeProductionConfig::class)();
+    }
+
+    public function test_the_fake_ai_provider_is_accepted_outside_production(): void
+    {
+        Config::set('ai.llm.provider', 'fake');
+        Config::set('ai.embeddings.provider', 'fake');
+
+        app(EnsureSafeProductionConfig::class)();
+
+        $this->addToAssertionCount(1);
+    }
+
+    /**
+     * Production avec un vrai mailer et une IA Ollama complète : seul le réglage testé peut faire échouer le contrôle.
      */
     private function inProductionWithSmtp(): void
     {
         $this->app->detectEnvironment(fn (): string => 'production');
         Config::set('mail.default', 'smtp');
+
+        foreach (['llm' => 'llama3.2', 'embeddings' => 'nomic-embed-text'] as $block => $model) {
+            Config::set("ai.{$block}.provider", 'ollama');
+            Config::set("ai.{$block}.url", 'http://localhost:11434');
+            Config::set("ai.{$block}.model", $model);
+        }
     }
 
     /**
