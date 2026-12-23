@@ -72,14 +72,23 @@ return Application::configure(basePath: dirname(__DIR__))
         // API REST : toutes les erreurs au format de l'API, sans trace ni message technique.
         $exceptions->render(new ApiExceptionRenderer);
 
-        // Lien de validation refusé (signature absente ou expirée, autre compte, ancienne adresse) :
-        // retour à la page de vérification, qui l'explique et propose un nouvel email. Rien n'est validé.
+        // Lien de validation refusé (signature absente, falsifiée ou expirée, ancienne adresse, lien
+        // remplacé) : rien n'est validé. Connecté : la page de vérification l'explique et propose un
+        // nouvel email. Invité : page de connexion avec l'explication, puis, une fois connecté, la même
+        // page de vérification (adresse « intended » et indicateur gardé en session jusqu'à elle).
         $exceptions->render(function (HttpException $e, Request $request) {
-            if ($e->getStatusCode() === 403 && $request->routeIs('verification.verify') && $request->user() !== null) {
+            if ($e->getStatusCode() !== 403 || ! $request->routeIs('verification.verify')) {
+                return null;
+            }
+
+            if ($request->user() !== null) {
                 return redirect()->route('verification.notice')->with(VerifyEmail::LINK_REFUSED_FLASH_KEY, true);
             }
 
-            return null;
+            $request->session()->put(VerifyEmail::LINK_REFUSED_FLASH_KEY, true);
+            redirect()->setIntendedUrl(route('verification.notice'));
+
+            return redirect()->route('login')->with('error', __('auth.verification_link_refused_guest'));
         });
 
         // Requêtes Livewire modifiées à la main : un refus HTTP (jamais journalisé par Laravel)

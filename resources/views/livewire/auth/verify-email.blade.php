@@ -1,6 +1,10 @@
 <div>
     <h1 class="text-xl font-semibold tracking-tight">Vérifiez votre boîte mail</h1>
 
+    @if (session('status'))
+        <x-alert type="success" class="mt-4">{{ session('status') }}</x-alert>
+    @endif
+
     @if ($linkWasRefused)
         <x-alert type="warning" class="mt-4">{{ __('auth.verification_link_refused') }}</x-alert>
     @endif

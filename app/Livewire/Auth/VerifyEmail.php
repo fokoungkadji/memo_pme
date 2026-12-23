@@ -44,7 +44,8 @@ class VerifyEmail extends Component
             return;
         }
 
-        $this->linkWasRefused = (bool) session(self::LINK_REFUSED_FLASH_KEY, false);
+        // Flash pour un utilisateur connecté ; gardé jusqu'ici pour un invité qui a dû se connecter.
+        $this->linkWasRefused = (bool) session()->pull(self::LINK_REFUSED_FLASH_KEY, false);
     }
 
     /**

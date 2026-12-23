@@ -141,6 +141,34 @@ Quatre niveaux :
    Le texte du PDF et de l'email n'affiche les saisies de l'utilisateur (son nom) que par `{{ }}`.
    Tests : `DownloadInvoiceTest`, `InvoiceServiceTest`, `ProductionConfigTest`.
 
+6. **Lien de validation de l'email** (`verification.verify`, correctif du 23/12/2026) : la route
+   ne demande plus d'être connecté. Avant, un lien ouvert depuis un téléphone ou une fenêtre de
+   navigation privée menait à la page de connexion et ne validait rien. Le lien reste protégé par :
+   - sa signature et son expiration (middleware `signed`, 60 minutes) ;
+   - une limite de débit (6 par minute, par compte si l'on est connecté, sinon par IP), placée avant
+     `signed` pour compter aussi les liens falsifiés ou expirés ;
+   - l'empreinte de l'adresse email ACTUELLE : un lien envoyé à une ancienne adresse est refusé ;
+   - le jeton du dernier email envoyé (`VerificationLinkToken`) : un lien remplacé par un renvoi est refusé.
+
+   Le compte visé est chargé par l'identifiant du lien (`VerifyEmailRequest`). C'est la seule
+   exception à la règle « jamais `find($id)` seul » : l'identifiant est couvert par la signature, il
+   ne peut donc pas être modifié. Le lien ne change jamais la session :
+   - un invité n'est PAS connecté. Il est envoyé vers la page de connexion avec un message, sans
+     quoi quiconque intercepterait le lien obtiendrait une session ;
+   - un utilisateur connecté avec un autre compte le reste, et le message le lui dit.
+
+   La validation est atomique (`UPDATE … WHERE email_verified_at IS NULL`). Deux ouvertures
+   simultanées, par exemple l'aperçu du client mail et un clic, n'écrivent donc qu'une ligne
+   `email.verified` dans le journal, avec le `user_id` du compte validé.
+
+   Un lien refusé ne valide rien :
+   - utilisateur connecté : il arrive sur la page de vérification, qui propose un nouvel email ;
+   - invité : il arrive sur la page de connexion, puis, une fois connecté, sur cette même page.
+
+   Limite connue : un lien expiré, ouvert sur un compte déjà validé, affiche « lien expiré » et non
+   « déjà validée », car la signature est vérifiée en premier. Un compte désactivé peut voir son
+   adresse validée par le lien, mais sa connexion reste refusée. Tests : `EmailVerificationTest`.
+
 Une Policy contrôle un document précis ; elle ne filtre pas une liste. Les listes
 partent donc toujours de la relation de l'utilisateur (`$user->documents()`), et la
 recherche vectorielle filtre par `user_id` dans la requête SQL elle-même.
@@ -254,7 +282,7 @@ L'en-tête `X-Powered-By` (version de PHP) est retiré. En développement, quand
 
 - Toutes les routes ont une limite de débit (`RateLimitedRoutesTest` le vérifie) :
   60 requêtes par minute sur les pages et `/up`, 120 par minute sur les requêtes
-  Livewire, 6 par minute sur le lien de validation.
+  Livewire, 6 par minute sur le lien de validation (par compte, ou par IP sans session).
 - L'envoi temporaire de Livewire (`/livewire-…/upload-file`), qui écrit le fichier sur
   le disque avant tout contrôle du contenu, a son propre limiteur nommé
   `document-uploads` : 10 envois par minute et par utilisateur, et exige d'être
