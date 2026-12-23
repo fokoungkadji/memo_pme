@@ -10,7 +10,7 @@
                accept=".txt,.pdf,.docx,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
                aria-describedby="document_file-help @error('file') document_file-error @enderror"
                @error('file') aria-invalid="true" @enderror
-               class="mt-1 block w-full rounded-md text-sm text-ink-soft file:mr-3 file:rounded-md file:border-0 file:bg-accent-soft file:px-3 file:py-2 file:text-sm file:font-medium file:text-accent hover:file:bg-hover">
+               class="mt-1 block w-full rounded-md text-xs text-ink-soft sm:text-sm file:mr-2 file:rounded-md file:border-0 file:bg-accent-soft file:px-2.5 file:py-2 file:text-xs file:font-medium sm:file:mr-3 sm:file:px-3 sm:file:text-sm file:text-accent hover:file:bg-hover">
 
         <div x-show="uploading" x-cloak class="mt-2" role="status">
             <progress max="100" x-bind:value="progress" class="h-2 w-full overflow-hidden rounded-full accent-accent" aria-label="Envoi du fichier"></progress>

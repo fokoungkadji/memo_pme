@@ -9,7 +9,7 @@
         <x-alert type="warning" class="mt-4">{{ __('auth.verification_link_refused') }}</x-alert>
     @endif
     <p class="mt-2 text-sm leading-relaxed text-muted">
-        Nous avons envoyé un lien de validation à <strong class="break-all font-semibold text-ink">{{ $email }}</strong>.
+        Nous avons envoyé un lien de validation à <strong class="break-words font-semibold text-ink">{{ $email }}</strong>.
         Cliquez dessus pour activer votre compte. Le lien est valable {{ config('auth.verification.expire', 60) }} minutes.
     </p>
     <p class="mt-2 text-sm leading-relaxed text-muted">Vous ne le trouvez pas ? Regardez dans vos courriers indésirables, ou demandez un nouvel email.</p>
