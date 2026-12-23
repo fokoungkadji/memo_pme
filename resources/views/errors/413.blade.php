@@ -1,0 +1,1 @@
+<x-error-page title="Envoi trop volumineux" :message="'Ce que vous envoyez dépasse la taille autorisée ('.intdiv((int) config('documents.max_size_kb'), 1024).' Mo au maximum pour un document). Réduisez le fichier, puis réessayez.'" />
