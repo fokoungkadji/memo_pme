@@ -15,6 +15,9 @@
                 <dt class="font-medium text-muted">Format</dt>
                 <dd class="sm:col-span-2">{{ __('documents.types.'.$document->type->value) }}</dd>
 
+                <dt class="font-medium text-muted">Taille</dt>
+                <dd class="tabular-nums sm:col-span-2">{{ $document->size_bytes !== null ? \App\Support\ByteSize::format($document->size_bytes) : 'Inconnue' }}</dd>
+
                 <dt class="font-medium text-muted">Ajouté le</dt>
                 <dd class="tabular-nums sm:col-span-2">
                     <time datetime="{{ $document->created_at?->toIso8601String() }}">{{ $document->created_at?->timezone(config('app.display_timezone'))->format('d/m/Y à H:i') }}</time>

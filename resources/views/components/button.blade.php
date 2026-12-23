@@ -11,8 +11,8 @@
 --}}
 @php
     $sizes = [
-        'md' => 'min-h-10 px-4 py-2',
-        'sm' => 'min-h-9 px-3 py-1.5',
+        'md' => 'min-h-11 px-4 py-2 lg:min-h-10',
+        'sm' => 'min-h-11 px-3 py-1.5 lg:min-h-9',
     ];
 
     $variants = [

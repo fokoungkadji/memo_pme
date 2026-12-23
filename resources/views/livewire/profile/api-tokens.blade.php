@@ -34,7 +34,7 @@
                 <legend class="block text-sm font-medium text-ink">Droits du jeton</legend>
                 <div class="mt-2 space-y-2">
                     @foreach ($abilityOptions as $ability)
-                        <label wire:key="ability-{{ $ability->value }}" class="flex items-start gap-2 text-sm text-ink">
+                        <label wire:key="ability-{{ $ability->value }}" class="flex min-h-11 items-center gap-2 text-sm text-ink lg:min-h-0 lg:items-start">
                             <input type="checkbox" wire:model="abilities" value="{{ $ability->value }}" class="mt-0.5 size-4 rounded border-line-strong accent-accent">
                             <span>{{ $ability->label() }} <code class="text-xs text-muted">{{ $ability->value }}</code></span>
                         </label>

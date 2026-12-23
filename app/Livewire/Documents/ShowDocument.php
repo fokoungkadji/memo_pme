@@ -33,7 +33,7 @@ class ShowDocument extends Component
      * se recharge toutes les quelques secondes pendant l'extraction).
      */
     private const COLUMNS = [
-        'id', 'user_id', 'title', 'description', 'original_name', 'file_path', 'type',
+        'id', 'user_id', 'title', 'description', 'original_name', 'file_path', 'type', 'size_bytes',
         'extraction_status', 'extraction_failure', 'word_count', 'extracted_at', 'created_at', 'updated_at',
     ];
 

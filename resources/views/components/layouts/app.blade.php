@@ -81,7 +81,7 @@
                 </button>
 
                 <button type="button"
-                        class="grid size-9 shrink-0 place-items-center rounded-md text-muted transition-colors hover:bg-hover hover:text-ink lg:hidden"
+                        class="grid size-11 shrink-0 place-items-center rounded-md text-muted transition-colors hover:bg-hover hover:text-ink lg:hidden"
                         aria-label="Fermer le menu"
                         x-on:click="closeMobile()">
                     <x-icon name="x-mark" />
@@ -107,7 +107,7 @@
 
             <div class="mt-4 mr-3 space-y-3 border-t border-line px-3 pt-4">
                 <div class="min-w-0 collapsed:hidden">
-                    <a href="{{ route('profile') }}" class="block truncate rounded-md text-sm font-medium text-ink hover:text-accent hover:underline">
+                    <a href="{{ route('profile') }}" class="flex min-h-11 items-center truncate rounded-md text-sm font-medium text-ink hover:text-accent hover:underline">
                         <span x-data="headerName"
                               x-on:profile-name-updated.window="name = $event.detail.name"
                               x-text="name">{{ $user?->name }}</span>
@@ -138,7 +138,7 @@
                     <button type="button" x-ref="button"
                             aria-controls="theme-menu" aria-expanded="false" x-bind:aria-expanded="expandedState"
                             x-on:click="toggle()"
-                            class="group/theme relative inline-flex min-h-9 w-full items-center gap-2 rounded-md border border-line-strong bg-surface px-3 py-1.5 text-sm font-medium text-ink transition-colors hover:bg-hover collapsed:w-auto">
+                            class="group/theme relative inline-flex min-h-11 w-full lg:min-h-9 items-center gap-2 rounded-md border border-line-strong bg-surface px-3 py-1.5 text-sm font-medium text-ink transition-colors hover:bg-hover collapsed:w-auto">
                         @foreach (\App\Enums\Theme::cases() as $option)
                             <x-icon :name="$option->icon()" size="size-4"
                                     x-show="is('{{ $option->value }}')" :x-cloak="$option !== $theme" />
