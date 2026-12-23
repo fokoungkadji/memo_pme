@@ -45,7 +45,7 @@ class ActivityLogIndexTest extends TestCase
         Livewire::actingAs($this->admin)
             ->test(ActivityLogIndex::class)
             ->assertSee('Connexion')
-            ->assertSee('alice@example.com')
+            ->assertSee('alice<wbr>@example<wbr>.com', false)
             ->assertSee('203.0.113.7')
             ->assertSee('20/12/2026 à 23:30:00');
     }
@@ -254,5 +254,41 @@ class ActivityLogIndexTest extends TestCase
             ->assertOk()
             ->assertSee('10.0.0.1')
             ->assertDontSee('100.64.0.1');
+    }
+
+    public function test_inverted_dates_are_explained_instead_of_an_unexplained_empty_list(): void
+    {
+        Livewire::withQueryParams(['du' => '2026-12-24', 'au' => '2026-12-22'])
+            ->actingAs($this->admin)
+            ->test(ActivityLogIndex::class)
+            ->assertSee('La date de début (24/12/2026) est après la date de fin (22/12/2026)');
+    }
+
+    public function test_an_invalid_ip_filter_is_announced_as_ignored(): void
+    {
+        ActivityLog::factory()->create();
+
+        Livewire::withQueryParams(['ip' => '<script>'])
+            ->actingAs($this->admin)
+            ->test(ActivityLogIndex::class)
+            ->assertSee('Adresse IP non valide : ce filtre est ignoré.')
+            ->assertDontSee('<script>', false);
+    }
+
+    public function test_an_invalid_date_filter_is_announced_as_ignored(): void
+    {
+        Livewire::withQueryParams(['du' => '2026-13-45'])
+            ->actingAs($this->admin)
+            ->test(ActivityLogIndex::class)
+            ->assertSee('Date de début non valide : ce filtre est ignoré.');
+    }
+
+    public function test_valid_filters_raise_no_warning(): void
+    {
+        Livewire::withQueryParams(['du' => '2026-12-22', 'au' => '2026-12-24', 'ip' => '127.0.'])
+            ->actingAs($this->admin)
+            ->test(ActivityLogIndex::class)
+            ->assertDontSee('ce filtre est ignoré')
+            ->assertDontSee('est après la date de fin');
     }
 }

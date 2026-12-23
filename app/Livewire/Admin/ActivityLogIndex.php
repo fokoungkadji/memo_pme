@@ -26,7 +26,8 @@ use Throwable;
  * Journal d'activité : liste paginée, la plus récente d'abord, avec filtres (action,
  * utilisateur, période, début d'adresse IP). Les dates sont stockées en UTC ; la
  * période saisie et les heures affichées sont dans le fuseau d'affichage (Europe/Paris).
- * Une valeur de filtre invalide est ignorée.
+ * Une valeur de filtre invalide est ignorée, et la page le dit (`filterWarnings`), comme
+ * une période dont le début est après la fin.
  */
 #[Layout('components.layouts.app')]
 #[Title('Journal d’activité')]
@@ -107,8 +108,41 @@ class ActivityLogIndex extends Component
             'actions' => ActivityAction::cases(),
             'accountFilter' => $this->accountId() === null ? null : User::query()->select(['id', 'name'])->find($this->accountId()),
             'accountId' => $this->accountId(),
+            'filterWarnings' => $this->filterWarnings(),
             'isFiltering' => $this->action !== '' || $this->user !== '' || $this->from !== '' || $this->to !== '' || $this->ip !== '' || $this->accountId() !== null,
         ]);
+    }
+
+    /**
+     * Filtres que la liste n'a pas pu appliquer : valeur invalide (venue d'une adresse
+     * modifiée à la main), ou période impossible (début après la fin).
+     *
+     * @return list<string>
+     */
+    private function filterWarnings(): array
+    {
+        $warnings = [];
+        $ip = trim($this->ip);
+        $from = $this->localDay($this->from);
+        $to = $this->localDay($this->to);
+
+        if ($ip !== '' && preg_match(self::IP_PATTERN, $ip) !== 1) {
+            $warnings[] = __('admin.filters.invalid_ip');
+        }
+
+        if ($this->from !== '' && $from === null) {
+            $warnings[] = __('admin.filters.invalid_from');
+        }
+
+        if ($this->to !== '' && $to === null) {
+            $warnings[] = __('admin.filters.invalid_to');
+        }
+
+        if ($from !== null && $to !== null && $from->greaterThan($to)) {
+            $warnings[] = __('admin.filters.inverted_dates', ['from' => $from->format('d/m/Y'), 'to' => $to->format('d/m/Y')]);
+        }
+
+        return $warnings;
     }
 
     private function accountId(): ?int

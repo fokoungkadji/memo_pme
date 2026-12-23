@@ -295,4 +295,25 @@ class UiComponentsTest extends TestCase
             ->assertSee('<h1', false)
             ->assertSeeInOrder(['Mes documents', 'Vos fichiers.', 'Action']);
     }
+
+    public function test_the_admin_tabs_are_44_pixels_high_below_the_large_breakpoint(): void
+    {
+        $html = (string) $this->blade('<x-admin-nav current="users" />');
+
+        $this->assertSame(5, substr_count($html, 'min-h-11'));
+        $this->assertSame(5, substr_count($html, 'lg:min-h-10'));
+    }
+
+    public function test_an_email_address_can_break_only_before_its_dots_and_at_sign(): void
+    {
+        $this->blade('<x-email-address address="recette.admin@example.com" />')
+            ->assertSee('recette<wbr>.admin<wbr>@example<wbr>.com', false)
+            ->assertSee('break-words', false);
+    }
+
+    public function test_an_email_address_is_escaped(): void
+    {
+        $this->blade('<x-email-address address="a<b>@example.com" />')
+            ->assertSee('a&lt;b&gt;<wbr>@example<wbr>.com', false);
+    }
 }

@@ -31,7 +31,15 @@
 
     @if ($ownerId !== null)
         <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-muted">
-            <span>Documents du compte n° {{ $ownerId }} seulement.</span>
+            <span>
+                Documents de
+                @if ($ownerFilter !== null)
+                    <a href="{{ route('admin.users.show', $ownerFilter->id) }}" class="link break-words">{{ $ownerFilter->name }}</a>
+                @else
+                    compte n° {{ $ownerId }} (supprimé)
+                @endif
+                seulement.
+            </span>
             <button type="button" wire:click="clearOwner" class="link rounded-md">Voir tous les comptes</button>
         </div>
     @endif
@@ -68,7 +76,9 @@
                                 </td>
                                 <td class="px-4 py-3">
                                     <span class="block break-words text-ink">{{ $document->user?->name }}</span>
-                                    <span class="block break-all text-xs text-muted">{{ $document->user?->email }}</span>
+                                    @if ($document->user !== null)
+                                        <x-email-address :address="$document->user->email" class="block text-xs text-muted" />
+                                    @endif
                                 </td>
                                 <td class="px-4 py-3"><x-badge :dot="false">{{ __('documents.types.'.$document->type->value) }}</x-badge></td>
                                 <td class="px-4 py-3"><x-extraction-status :status="$document->extraction_status" /></td>

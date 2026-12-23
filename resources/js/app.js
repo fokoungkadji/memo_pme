@@ -197,6 +197,25 @@ const adminDeleteAccount = (hasErrors) => ({
         this.open = false;
         this.$wire.set('confirmationEmail', '');
     },
+
+    /**
+     * Adresse refusée (événement `admin-delete-refused` du serveur) : la fenêtre reste
+     * ouverte et le focus revient au champ, perdu quand Livewire a remplacé son contenu.
+     */
+    focusField() {
+        this.open = true;
+        this.$nextTick(() => requestAnimationFrame(() => this.$refs.confirmationField?.focus()));
+    },
+});
+
+/**
+ * Élément qui prend le focus dès qu'il apparaît (message après une action dont le bouton
+ * a disparu : réactivation, désactivation). Il doit porter tabindex="-1".
+ */
+const focusOnShow = () => ({
+    init() {
+        this.$nextTick(() => this.$el.focus({ preventScroll: false }));
+    },
 });
 
 /**
@@ -683,6 +702,7 @@ document.addEventListener('alpine:init', () => {
     Alpine.data('passwordFields', passwordFields);
     Alpine.data('deleteAccount', deleteAccount);
     Alpine.data('adminDeleteAccount', adminDeleteAccount);
+    Alpine.data('focusOnShow', focusOnShow);
     Alpine.data('headerName', headerName);
     Alpine.data('uploadProgress', uploadProgress);
     Alpine.data('fileInput', fileInput);

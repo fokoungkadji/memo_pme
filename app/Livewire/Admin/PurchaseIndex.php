@@ -7,6 +7,7 @@ use App\Enums\PurchaseType;
 use App\Livewire\Concerns\AuthorizesAdmin;
 use App\Livewire\Concerns\KeepsTextQueryParameters;
 use App\Models\Purchase;
+use App\Models\User;
 use App\Support\LikePattern;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -77,6 +78,7 @@ class PurchaseIndex extends Component
         return view('livewire.admin.purchase-index', [
             'purchases' => $purchases,
             'accountId' => $this->accountId(),
+            'accountFilter' => $this->accountId() === null ? null : User::query()->select(['id', 'name'])->find($this->accountId()),
             'isFiltering' => $this->normalizedSearch() !== '' || $this->status !== '' || $this->type !== '' || $this->accountId() !== null,
         ]);
     }

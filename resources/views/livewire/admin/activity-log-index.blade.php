@@ -30,6 +30,10 @@
         </x-field>
     </div>
 
+    @foreach ($filterWarnings as $warning)
+        <x-alert type="warning" class="mt-3">{{ $warning }}</x-alert>
+    @endforeach
+
     @if ($accountId !== null)
         <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-muted">
             <span>
@@ -82,7 +86,7 @@
                                         <x-badge tone="accent" :dot="false" class="ml-1" data-channel="api">API</x-badge>
                                     @endif
                                 </td>
-                                <td class="break-all px-4 py-3">@include('livewire.admin.partials.log-user', ['log' => $log])</td>
+                                <td class="px-4 py-3">@include('livewire.admin.partials.log-user', ['log' => $log])</td>
                                 <td class="px-4 py-3">@include('livewire.admin.partials.log-subject', ['log' => $log, 'subjects' => $subjects])</td>
                                 <td class="whitespace-nowrap px-4 py-3 tabular-nums text-ink-soft">{{ $log->ip_address ?? '—' }}</td>
                             </tr>
@@ -105,7 +109,7 @@
                             <time datetime="{{ $log->created_at?->toIso8601String() }}">{{ $log->created_at?->timezone($timezone)->format('d/m/Y à H:i:s') }}</time>
                             · {{ $log->ip_address ?? 'IP inconnue' }}
                         </p>
-                        <p class="mt-2 break-all">@include('livewire.admin.partials.log-user', ['log' => $log])</p>
+                        <p class="mt-2">@include('livewire.admin.partials.log-user', ['log' => $log])</p>
                         @if ($log->subject_type !== null)
                             <p class="mt-1">Cible : @include('livewire.admin.partials.log-subject', ['log' => $log, 'subjects' => $subjects])</p>
                         @endif

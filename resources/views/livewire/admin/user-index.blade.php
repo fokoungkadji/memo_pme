@@ -71,7 +71,7 @@
                                 <td class="px-4 py-3 font-medium">
                                     <a href="{{ route('admin.users.show', $user) }}" class="link break-words">{{ $user->name }}</a>
                                 </td>
-                                <td class="break-all px-4 py-3 text-ink-soft">{{ $user->email }}</td>
+                                <td class="px-4 py-3 text-ink-soft"><x-email-address :address="$user->email" /></td>
                                 <td class="px-4 py-3"><x-admin.user-status :user="$user" /></td>
                                 <td class="px-4 py-3 text-right tabular-nums">{{ $user->documents_count }}</td>
                                 <td class="whitespace-nowrap px-4 py-3 tabular-nums text-muted">
@@ -89,7 +89,7 @@
                     <li wire:key="user-card-{{ $user->id }}">
                         <a href="{{ route('admin.users.show', $user) }}" class="group block rounded-card border border-line bg-surface p-4 transition-colors hover:border-accent">
                             <p class="break-words font-medium text-ink group-hover:text-accent">{{ $user->name }}</p>
-                            <p class="mt-0.5 break-words text-sm text-ink-soft">{{ $user->email }}</p>
+                            <p class="mt-0.5 text-sm text-ink-soft"><x-email-address :address="$user->email" /></p>
                             <x-admin.user-status :user="$user" class="mt-2" />
                             <p class="mt-2 text-xs tabular-nums text-muted">
                                 {{ $user->documents_count }} {{ $user->documents_count > 1 ? 'documents' : 'document' }} ·

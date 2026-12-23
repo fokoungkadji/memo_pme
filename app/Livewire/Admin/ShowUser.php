@@ -5,6 +5,7 @@ namespace App\Livewire\Admin;
 use App\Exceptions\LastAdminException;
 use App\Livewire\Concerns\AuthorizesAdmin;
 use App\Models\ActivityLog;
+use App\Models\Subscription;
 use App\Models\User;
 use App\Services\AccountDeletionService;
 use App\Services\AccountStatusService;
@@ -85,8 +86,14 @@ class ShowUser extends Component
         $typedEmail = mb_strtolower(trim(mb_substr($this->confirmationEmail, 0, User::EMAIL_MAX_LENGTH)));
         $this->reset('confirmationEmail');
 
-        if ($typedEmail === '' || $typedEmail !== mb_strtolower($account->email)) {
-            $this->addError('confirmationEmail', __('admin.email_mismatch'));
+        if ($typedEmail === '') {
+            $this->refuseDeletion(__('validation.required', ['attribute' => __('validation.attributes.confirmationEmail')]));
+
+            return;
+        }
+
+        if ($typedEmail !== mb_strtolower($account->email)) {
+            $this->refuseDeletion(__('admin.email_mismatch'));
 
             return;
         }
@@ -94,12 +101,12 @@ class ShowUser extends Component
         try {
             $accountDeletion->delete($account, $this->admin());
         } catch (LastAdminException $exception) {
-            $this->addError('confirmationEmail', $exception->getMessage());
+            $this->refuseDeletion($exception->getMessage());
 
             return;
         }
 
-        session()->flash('status', __('admin.user_deleted'));
+        session()->flash('status', __('admin.user_deleted', ['name' => $account->name]));
         $this->redirectRoute('admin.users.index');
 
         // Le compte n'existe plus : la vue ne doit pas être recalculée.
@@ -113,7 +120,19 @@ class ShowUser extends Component
         return view('livewire.admin.show-user', [
             'account' => $account,
             'recentLogs' => $this->recentLogs($account),
+            'subscription' => Subscription::query()->usable()->where('user_id', $account->id)->first(),
+            'isOwnAccount' => $account->is($this->admin()),
         ])->title($account->name);
+    }
+
+    /**
+     * Refus affiché sous le champ de la fenêtre de confirmation ; l'événement demande à la
+     * fenêtre (Alpine `adminDeleteAccount`) de rendre le focus au champ, perdu au rafraîchissement.
+     */
+    private function refuseDeletion(string $message): void
+    {
+        $this->addError('confirmationEmail', $message);
+        $this->dispatch('admin-delete-refused');
     }
 
     /**

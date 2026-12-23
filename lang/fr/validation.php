@@ -184,6 +184,8 @@ return [
         'abilities' => 'droits du jeton',
         'abilities.*' => 'droit du jeton',
         'lifetime' => 'durée de validité',
+        // Confirmation de la suppression d'un compte (administration).
+        'confirmationEmail' => 'adresse email du compte',
         // Paramètres des listes de l'API REST.
         'page' => 'page',
         'per_page' => 'nombre par page',
