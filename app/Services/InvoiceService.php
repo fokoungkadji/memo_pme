@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
 
 /**
  * Émission des factures (tâche 16). L'émission ne produit que la ligne en base : le PDF et
@@ -125,30 +126,42 @@ class InvoiceService
     }
 
     /**
-     * Envoie la facture par email, une seule fois (`emailed_at`) : l'envoi se fait sous le verrou de
-     * la ligne, donc deux jobs en même temps n'écrivent pas deux emails. Si l'envoi échoue, rien n'est
-     * marqué : le job (nouvel essai) ou la commande de rattrapage recommence.
+     * Envoie la facture par email, une seule fois. L'envoi est « réservé » d'abord (`emailed_at`, dans une
+     * courte transaction sous verrou), puis fait hors transaction : le serveur SMTP ne tient pas le verrou,
+     * et une panne après l'envoi ne provoque pas de second email. Si l'envoi échoue, la réservation est
+     * retirée : le job (nouvel essai) ou la commande de rattrapage recommence.
      *
      * Rien n'est envoyé tant que le PDF n'existe pas, ni si le compte a été supprimé.
      */
     public function sendEmail(Invoice $invoice): void
     {
-        DB::transaction(function () use ($invoice): void {
+        $locked = DB::transaction(function () use ($invoice): ?Invoice {
             $locked = Invoice::query()->whereKey($invoice->getKey())->lockForUpdate()->first();
 
             if ($locked === null || $locked->emailed_at !== null || $locked->pdf_path === null) {
-                return;
+                return null;
             }
 
-            $user = $locked->purchase?->user;
-
-            if ($user === null) {
-                return;
+            if ($locked->purchase?->user === null) {
+                return null;
             }
 
-            $user->notify(new InvoiceIssuedNotification($locked));
             $locked->forceFill(['emailed_at' => now()])->save();
+
+            return $locked;
         });
+
+        if ($locked === null) {
+            return;
+        }
+
+        try {
+            $locked->purchase?->user?->notify(new InvoiceIssuedNotification($locked));
+        } catch (Throwable $exception) {
+            $locked->forceFill(['emailed_at' => null])->save();
+
+            throw $exception;
+        }
     }
 
     /**

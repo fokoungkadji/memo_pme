@@ -67,14 +67,13 @@ return [
 
     /*
     | Factures : préfixe du numéro (MEMO-2026-000001), disque privé des PDF, mention imprimée
-    | en haut de chaque facture, libellé du mode de paiement et limite des téléchargements.
+    | en haut de chaque facture, et libellé du mode de paiement.
     */
     'invoices' => [
         'prefix' => 'MEMO',
         'disk' => 'invoices',
         'demo_notice' => 'Document de démonstration, paiement simulé, sans valeur comptable',
         'payment_method' => 'Paiement simulé (démonstration)',
-        'downloads_per_minute' => 30,
 
         // La commande de rattrapage ne reprend un achat que cinq minutes après son paiement : le
         // job normal (trois essais espacés de 10 et 60 s) a eu le temps de finir.

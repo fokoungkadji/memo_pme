@@ -164,7 +164,7 @@ class ActivityLogIndex extends Component
     }
 
     /**
-     * Cibles des actions de la page (comptes, documents), chargées en deux requêtes.
+     * Cibles des actions de la page (comptes, documents, factures), chargées en trois requêtes.
      * Une cible supprimée depuis n'est pas dans le résultat.
      *
      * @param  LengthAwarePaginator<int, ActivityLog>  $logs
