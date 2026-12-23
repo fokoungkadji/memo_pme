@@ -8,7 +8,7 @@ use App\Services\InvoiceService;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
+use Tests\Feature\TruncatesTablesAfterEach;
 use Tests\TestCase;
 
 /**
@@ -17,26 +17,7 @@ use Tests\TestCase;
  */
 class InvoiceNumberConcurrencyTest extends TestCase
 {
-    use DatabaseTruncation;
-
-    /**
-     * Ces tests valident leurs données pour de vrai : sans nettoyage, les tests suivants (qui
-     * s'appuient sur une transaction annulée) trouveraient des achats et un compteur déjà remplis.
-     */
-    protected function tearDown(): void
-    {
-        Schema::disableForeignKeyConstraints();
-
-        foreach (Schema::getTableListing(schemaQualified: false) as $table) {
-            if ($table !== 'migrations') {
-                DB::table($table)->truncate();
-            }
-        }
-
-        Schema::enableForeignKeyConstraints();
-
-        parent::tearDown();
-    }
+    use DatabaseTruncation, TruncatesTablesAfterEach;
 
     public function test_a_second_issue_waits_for_the_counter_lock_and_a_rolled_back_first_one_loses_no_number(): void
     {

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
@@ -12,6 +13,8 @@ use Tests\TestCase;
  */
 class ConnectionAlertTest extends TestCase
 {
+    use RefreshDatabase;
+
     public function test_the_alert_is_rendered_hidden_on_guest_pages(): void
     {
         foreach (['login', 'register', 'password.request'] as $routeName) {

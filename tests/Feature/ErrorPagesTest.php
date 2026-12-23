@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Exceptions\PostTooLargeException;
 use Illuminate\Support\Facades\Route;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -15,6 +16,8 @@ use Tests\TestCase;
  */
 class ErrorPagesTest extends TestCase
 {
+    use RefreshDatabase;
+
     /**
      * @return array<string, array{int, string}>
      */

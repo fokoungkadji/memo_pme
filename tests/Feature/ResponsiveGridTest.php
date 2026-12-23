@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Document;
 use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Tests\TestCase;
 
@@ -15,6 +16,8 @@ use Tests\TestCase;
  */
 class ResponsiveGridTest extends TestCase
 {
+    use RefreshDatabase;
+
     public function test_every_responsive_grid_declares_a_single_column_below_its_breakpoint(): void
     {
         $grids = 0;
