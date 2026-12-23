@@ -49,6 +49,14 @@ class UploadDocument extends Component
     public bool $saved = false;
 
     /**
+     * Message du dernier fichier refusé (format, contenu, envoi en échec) : le fichier est alors
+     * abandonné, et un envoi du formulaire sans nouveau fichier redonne ce message plutôt que
+     * « Le champ fichier est obligatoire. », qui laisserait croire qu'aucun fichier n'a été choisi.
+     */
+    #[Locked]
+    public ?string $refusedFileMessage = null;
+
+    /**
      * Un autre fichier remplace le précédent : son envoi temporaire est effacé, et les erreurs
      * de la tentative précédente (fichier refusé, titre manquant) disparaissent, le titre étant
      * reproposé à partir du nom du nouveau fichier.
@@ -56,6 +64,7 @@ class UploadDocument extends Component
     public function updatingFile(): void
     {
         $this->resetErrorBag(['file', 'title']);
+        $this->refusedFileMessage = null;
         $this->discardFile();
     }
 
@@ -70,7 +79,7 @@ class UploadDocument extends Component
         try {
             $this->validateOnly('file', $this->rules());
         } catch (ValidationException $exception) {
-            $this->discardFile();
+            $this->refuseFile($exception->errors()['file'][0] ?? null);
 
             throw $exception;
         }
@@ -109,11 +118,9 @@ class UploadDocument extends Component
         $this->saved = false;
 
         // Un fichier valide choisi avant ne doit pas partir à la place de celui qui vient d'échouer.
-        $this->discardFile();
+        $this->refuseFile(__('documents.upload_failed', ['max' => $this->maxSizeMegabytes()]));
 
-        throw ValidationException::withMessages([
-            'file' => __('documents.upload_failed', ['max' => $this->maxSizeMegabytes()]),
-        ]);
+        throw ValidationException::withMessages(['file' => $this->refusedFileMessage]);
     }
 
     public function save(DocumentService $documents, DocumentTypeDetector $detector): void
@@ -127,14 +134,19 @@ class UploadDocument extends Component
 
         $this->title = trim($this->title);
         $this->description = trim($this->description);
-        $this->validate($this->rules());
+
+        try {
+            $this->validate($this->rules());
+        } catch (ValidationException $exception) {
+            throw $this->keepingTheRefusalMessage($exception);
+        }
 
         /** @var TemporaryUploadedFile $file */
         $file = $this->file;
         $type = $detector->detect($file->getRealPath());
 
         if ($type === null) {
-            $this->discardFile();
+            $this->refuseFile(__('documents.invalid_type'));
             $this->addError('file', __('documents.invalid_type'));
 
             return;
@@ -144,7 +156,7 @@ class UploadDocument extends Component
         $documents->store($user, $file, $type, $this->title, $this->description !== '' ? $this->description : null);
         $this->discardFile();
 
-        $this->reset('title', 'description', 'suggestedTitle');
+        $this->reset('title', 'description', 'suggestedTitle', 'refusedFileMessage');
         $this->saved = true;
         $this->dispatch('document-uploaded');
     }
@@ -189,6 +201,32 @@ class UploadDocument extends Component
         }
 
         $this->reset('file');
+    }
+
+    /**
+     * Fichier refusé : il est abandonné, son message est gardé pour un envoi sans nouveau
+     * fichier, et le champ du navigateur oublie son nom (`file-input-reset`, écouté par
+     * Alpine.data('fileInput')). Le fichier arrive et repart dans la même requête : le
+     * navigateur ne voit pas la propriété changer, il faut donc le lui dire. Le champ vidé
+     * permet aussi de choisir à nouveau le même fichier, une fois corrigé.
+     */
+    private function refuseFile(?string $message): void
+    {
+        $this->discardFile();
+        $this->refusedFileMessage = $message;
+        $this->dispatch('file-input-reset', model: 'file');
+    }
+
+    /**
+     * Sans nouveau fichier après un refus, l'erreur du champ reste celle du refus.
+     */
+    private function keepingTheRefusalMessage(ValidationException $exception): ValidationException
+    {
+        if ($this->file !== null || $this->refusedFileMessage === null) {
+            return $exception;
+        }
+
+        return ValidationException::withMessages(['file' => $this->refusedFileMessage] + $exception->errors());
     }
 
     private function titleFromFileName(string $fileName): string

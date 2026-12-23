@@ -297,6 +297,13 @@ const fileInput = () => ({
         this.$refs.input.value = '';
         this.name = '';
     },
+
+    /** Fichier refusé par le serveur (événement Livewire `file-input-reset`, même `model`). */
+    forget(event) {
+        if (event.detail?.model === this.$el.dataset.model) {
+            this.clear();
+        }
+    },
 });
 
 /**

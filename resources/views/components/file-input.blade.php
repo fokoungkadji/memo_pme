@@ -8,7 +8,8 @@
     clavier l'atteint, le lecteur d'écran l'annonce avec son libellé (<x-field>) et le nom du
     fichier choisi. Le bouton et le nom visibles sont donc masqués aux lecteurs d'écran.
     Logique : Alpine.data('fileInput') dans resources/js/app.js (`model` = propriété Livewire,
-    pour effacer le nom affiché quand le serveur abandonne le fichier).
+    pour effacer le nom affiché quand le serveur abandonne le fichier ; un refus le signale par
+    l'événement `file-input-reset`, avec le même `model`).
 --}}
 @php
     $controlId = $id ?? $for;
@@ -19,7 +20,7 @@
     ]);
 @endphp
 
-<div x-data="fileInput" data-model="{{ $model }}"
+<div x-data="fileInput" data-model="{{ $model }}" x-on:file-input-reset.window="forget($event)"
      class="group relative mt-1 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-line-strong bg-surface p-1.5 transition-colors hover:border-accent has-[[aria-invalid=true]]:border-danger has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-focus">
     <input type="file" x-ref="input" x-on:change="sync()" x-on:livewire-upload-error="clear()"
            {{ $attributes->merge(array_filter([

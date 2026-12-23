@@ -132,6 +132,7 @@ class UiComponentsTest extends TestCase
             ->assertSee('Choisir un fichier')
             ->assertSee('Aucun fichier choisi')
             ->assertSee('x-data="fileInput"', false)
+            ->assertSee('x-on:file-input-reset.window="forget($event)"', false)
             ->assertSee('border-line-strong', false)
             ->assertSee('[overflow-wrap:anywhere]', false)
             ->assertDontSee('truncate', false)
