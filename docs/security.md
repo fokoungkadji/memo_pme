@@ -341,7 +341,8 @@ contiennent que l'hôte, l'utilisateur, la clé de déploiement et l'empreinte d
   `purchase.failed`, `subscription.started|cancelled|renewed`), jamais montant ni référence.
   **Choix assumé** : la passerelle simulée est active partout, production comprise (c'est la
   démonstration demandée) : tout compte validé peut donc s'accorder des requêtes gratuitement,
-  dans la limite de 10 actions par minute. À supprimer avant un vrai paiement.
+  dans la limite de 10 actions par minute. À supprimer avant un vrai paiement (réglage
+  `BILLING_GATEWAY`, `simulated` par défaut).
   Pour un paiement réel : un webhook signé et idempotent appellera `PurchaseService::complete()`
   (la passerelle se branche dans `AppServiceProvider`, interface `PaymentGateway`).
 - **Alpine** : pas de JavaScript complexe dans les attributs (la CSP le bloque) ; la

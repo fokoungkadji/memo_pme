@@ -92,6 +92,7 @@ jobs:
           RAG_TOP_K=5
           DOCUMENT_DISK=documents
           DOCUMENT_MAX_SIZE_KB=10240
+          BILLING_GATEWAY=simulated
           EOF
           php artisan key:generate
 

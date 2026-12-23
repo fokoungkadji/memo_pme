@@ -2,8 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Contracts\PaymentGateway;
 use App\Enums\PurchaseType;
 use App\Services\OfferCatalog;
+use App\Services\Payment\SimulatedGateway;
+use InvalidArgumentException;
 use Tests\TestCase;
 
 class BillingConfigTest extends TestCase
@@ -34,6 +37,22 @@ class BillingConfigTest extends TestCase
         }
 
         $this->assertIsInt(config('billing.subscription.price_cents'));
+    }
+
+    public function test_the_simulated_gateway_is_the_default(): void
+    {
+        $this->assertSame('simulated', config('billing.gateway'));
+        $this->assertInstanceOf(SimulatedGateway::class, app(PaymentGateway::class));
+    }
+
+    public function test_an_unknown_gateway_is_refused_with_a_clear_message(): void
+    {
+        config(['billing.gateway' => 'stripe']);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Passerelle de paiement inconnue');
+
+        app(PaymentGateway::class);
     }
 
     public function test_the_catalog_finds_an_offer_by_id_and_ignores_unknown_ids(): void

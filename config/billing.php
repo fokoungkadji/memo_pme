@@ -12,6 +12,14 @@ return [
     'currency' => 'EUR',
 
     /*
+    | Passerelle de paiement : `simulated` (démonstration, aucun argent ni carte). Une autre
+    | valeur demande une classe qui implémente `App\Contracts\PaymentGateway` et une ligne de
+    | plus dans `AppServiceProvider::paymentGateway()` : le reste du code n'a pas à changer.
+    | Une valeur vide dans le .env équivaut à `simulated`.
+    */
+    'gateway' => env('BILLING_GATEWAY') ?: 'simulated',
+
+    /*
     | Requêtes gratuites offertes à la création d'un compte.
     */
     'free_requests' => 10,
