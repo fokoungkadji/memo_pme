@@ -28,7 +28,7 @@
 
         <div class="flex flex-wrap items-center justify-between gap-2">
             <label class="flex items-center gap-2 text-sm text-ink">
-                <input type="checkbox" wire:model="remember" class="size-4 rounded border-line-strong accent-accent">
+                <input type="checkbox" wire:model="remember" class="size-4 shrink-0 rounded border-line-strong accent-accent">
                 Rester connecté
             </label>
             <a href="{{ route('password.request') }}" class="link text-sm" wire:navigate>Mot de passe oublié ?</a>
