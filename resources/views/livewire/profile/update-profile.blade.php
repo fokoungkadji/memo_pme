@@ -24,7 +24,7 @@
                 {{ __('profile.verification_pending') }}
             @endif
             Tant qu’elle ne l’est pas, l’application reste fermée.
-            <a href="{{ route('verification.notice') }}" class="font-medium underline underline-offset-2">Renvoyer l’email</a>
+            <a href="{{ route('verification.notice') }}" class="font-medium underline underline-offset-2 hover:decoration-2">Renvoyer l’email</a>
         </x-alert>
     @endunless
 
