@@ -16,7 +16,7 @@
         <div class="space-y-6 lg:col-span-2">
             @if ($notice !== null)
                 {{-- Le bouton cliqué disparaît avec l'action : le focus passe au message (focusOnShow). --}}
-                <div x-data="focusOnShow" tabindex="-1" class="rounded-card">
+                <div wire:key="status-notice-{{ $noticeCount }}" x-data="focusOnShow" tabindex="-1" class="rounded-card">
                     <x-alert type="success">{{ $notice }}</x-alert>
                 </div>
             @endif

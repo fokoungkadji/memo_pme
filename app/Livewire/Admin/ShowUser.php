@@ -38,6 +38,13 @@ class ShowUser extends Component
     #[Locked]
     public ?string $notice = null;
 
+    /**
+     * Numéro du dernier message : clé de son encadré, recréé à chaque action pour que
+     * le focus y revienne (Alpine ne relance pas init() sur un élément gardé).
+     */
+    #[Locked]
+    public int $noticeCount = 0;
+
     public function mount(int $user): void
     {
         $this->userId = $user;
@@ -59,6 +66,7 @@ class ShowUser extends Component
         }
 
         $this->notice = $changed ? __('admin.user_deactivated') : __('admin.user_already_in_state');
+        $this->noticeCount++;
     }
 
     public function reactivate(AccountStatusService $accountStatus): void
@@ -70,6 +78,7 @@ class ShowUser extends Component
         $changed = $accountStatus->reactivate($account, $this->admin());
 
         $this->notice = $changed ? __('admin.user_reactivated') : __('admin.user_already_in_state');
+        $this->noticeCount++;
     }
 
     /**

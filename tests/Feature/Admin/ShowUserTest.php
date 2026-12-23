@@ -332,6 +332,22 @@ class ShowUserTest extends TestCase
             ->assertSee('x-data="focusOnShow"', false);
     }
 
+    public function test_each_new_status_notice_is_a_new_element_so_it_takes_the_focus_again(): void
+    {
+        $account = User::factory()->create();
+
+        // Livewire garde un élément dont la clé ne change pas : Alpine ne relancerait pas
+        // init(), et le focus tomberait sur <body> à la deuxième action.
+        Livewire::actingAs($this->admin)
+            ->test(ShowUser::class, ['user' => $account->id])
+            ->call('deactivate')
+            ->assertSee('wire:key="status-notice-1"', false)
+            ->call('reactivate')
+            ->assertSee('wire:key="status-notice-2"', false)
+            ->call('deactivate')
+            ->assertSee('wire:key="status-notice-3"', false);
+    }
+
     public function test_the_back_link_is_44_pixels_high_on_small_screens(): void
     {
         Livewire::actingAs($this->admin)
