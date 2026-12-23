@@ -13,4 +13,5 @@ enum ActivitySubject: string
 {
     case User = 'user';
     case Document = 'document';
+    case Invoice = 'invoice';
 }

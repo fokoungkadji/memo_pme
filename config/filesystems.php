@@ -48,6 +48,16 @@ return [
             'report' => false,
         ],
 
+        // Factures PDF : privées, jamais servies par HTTP, téléchargées seulement par les
+        // routes protégées (PurchasePolicy ou espace administrateur).
+        'invoices' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/invoices'),
+            'visibility' => 'private',
+            'throw' => true,
+            'report' => false,
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),

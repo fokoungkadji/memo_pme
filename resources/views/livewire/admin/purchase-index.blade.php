@@ -58,6 +58,7 @@
                             <th scope="col" class="px-4 py-3 text-right">Montant</th>
                             <th scope="col" class="px-4 py-3">Statut</th>
                             <th scope="col" class="px-4 py-3">Date</th>
+                            <th scope="col" class="px-4 py-3">Facture</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-line">
@@ -79,6 +80,12 @@
                                 <td class="px-4 py-3"><x-badge :tone="$statusTones[$purchase->status->value]">{{ __('credits.status.'.$purchase->status->value) }}</x-badge></td>
                                 <td class="whitespace-nowrap px-4 py-3 tabular-nums text-muted">
                                     <time datetime="{{ $purchase->created_at?->toIso8601String() }}">{{ $purchase->created_at?->timezone($displayTimezone)->format('d/m/Y à H:i') }}</time>
+                                </td>
+                                <td class="px-4 py-3">
+                                    <x-invoice-link :purchase="$purchase" :admin="true" />
+                                    @if ($purchase->status !== \App\Enums\PaymentStatus::Paid)
+                                        <span class="text-muted">—</span>
+                                    @endif
                                 </td>
                             </tr>
                         @endforeach
@@ -105,6 +112,7 @@
                         <p class="mt-1 text-xs tabular-nums text-muted">
                             <time datetime="{{ $purchase->created_at?->toIso8601String() }}">{{ $purchase->created_at?->timezone($displayTimezone)->format('d/m/Y à H:i') }}</time>
                         </p>
+                        <x-invoice-link :purchase="$purchase" :admin="true" class="mt-3 border-t border-line pt-3" />
                     </li>
                 @endforeach
             </ul>

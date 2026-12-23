@@ -38,6 +38,7 @@ enum ActivityAction: string
     case AdminUserDeleted = 'admin.user_deleted';
     case AdminDocumentViewed = 'admin.document_viewed';
     case AdminDocumentDeleted = 'admin.document_deleted';
+    case AdminInvoiceDownloaded = 'admin.invoice_downloaded';
     // Rôle admin donné par la commande `memo:make-admin` (console : pas d'auteur ni d'IP).
     case AdminUserPromoted = 'admin.user_promoted';
 

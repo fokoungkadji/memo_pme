@@ -72,7 +72,7 @@ class CreditsPage extends Component
             'packs' => $catalog->packs(),
             'subscriptionOffer' => $catalog->subscription(),
             'subscription' => Subscription::query()->usable()->where('user_id', $user->id)->first(),
-            'purchases' => $user->purchases()->latest('id')->paginate((int) config('billing.per_page')),
+            'purchases' => $user->purchases()->with('invoice:id,purchase_id,number,pdf_path')->latest('id')->paginate((int) config('billing.per_page')),
         ]);
     }
 

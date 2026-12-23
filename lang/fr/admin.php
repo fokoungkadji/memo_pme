@@ -36,6 +36,7 @@ return [
         'AdminUserDeleted' => 'Admin : compte supprimé',
         'AdminDocumentViewed' => 'Admin : document consulté',
         'AdminDocumentDeleted' => 'Admin : document supprimé',
+        'AdminInvoiceDownloaded' => 'Admin : facture téléchargée',
         'AdminUserPromoted' => 'Rôle administrateur donné',
     ],
 ];

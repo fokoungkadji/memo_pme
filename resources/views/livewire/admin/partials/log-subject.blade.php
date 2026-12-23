@@ -14,6 +14,12 @@
     @else
         <span class="text-muted">Document n° {{ $log->subject_id }} (supprimé)</span>
     @endif
+@elseif ($log->subject_type === \App\Enums\ActivitySubject::Invoice)
+    @if (isset($subjects['invoice'][$log->subject_id]))
+        <span class="break-words">Facture {{ $subjects['invoice'][$log->subject_id]->number }}</span>
+    @else
+        <span class="text-muted">Facture n° {{ $log->subject_id }} (supprimée)</span>
+    @endif
 @else
     <span class="text-muted">—</span>
 @endif

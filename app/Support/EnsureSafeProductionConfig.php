@@ -32,21 +32,21 @@ class EnsureSafeProductionConfig
             throw new RuntimeException("MAIL_MAILER={$mailer} est interdit en production : configurer un vrai serveur SMTP dans le .env.");
         }
 
-        $this->ensurePrivateDocumentsDisk();
+        $this->ensurePrivateDisk('DOCUMENT_DISK', (string) config('documents.disk'), 'documents');
+        $this->ensurePrivateDisk('billing.invoices.disk', (string) config('billing.invoices.disk'), 'factures');
     }
 
     /**
-     * Les documents ne sortent que par la route de téléchargement protégée par la
-     * DocumentPolicy : leur disque ne doit être ni public, ni servi par HTTP, ni
-     * placé sous public/ ou storage/app/public.
+     * Les documents et les factures ne sortent que par une route de téléchargement protégée
+     * (DocumentPolicy, PurchasePolicy ou espace administrateur) : leur disque ne doit être ni
+     * public, ni servi par HTTP, ni placé sous public/ ou storage/app/public.
      */
-    private function ensurePrivateDocumentsDisk(): void
+    private function ensurePrivateDisk(string $setting, string $diskName, string $files): void
     {
-        $diskName = (string) config('documents.disk');
         $disk = config("filesystems.disks.{$diskName}");
 
         if (! is_array($disk)) {
-            throw new RuntimeException("DOCUMENT_DISK={$diskName} : ce disque n'existe pas dans config/filesystems.php.");
+            throw new RuntimeException("{$setting}={$diskName} : ce disque n'existe pas dans config/filesystems.php.");
         }
 
         $root = (string) ($disk['root'] ?? '');
@@ -54,7 +54,7 @@ class EnsureSafeProductionConfig
             && (str_starts_with($root, public_path()) || str_starts_with($root, storage_path('app/public')));
 
         if (($disk['visibility'] ?? null) === 'public' || ! empty($disk['serve']) || isset($disk['url']) || $isUnderPublicFolder) {
-            throw new RuntimeException("DOCUMENT_DISK={$diskName} est interdit en production : les documents doivent rester sur un disque privé, non servi par HTTP.");
+            throw new RuntimeException("{$setting}={$diskName} est interdit en production : les {$files} doivent rester sur un disque privé, non servi par HTTP.");
         }
     }
 }

@@ -11,5 +11,8 @@ Artisan::command('inspire', function () {
 // Extractions oubliées (file vidée, worker mort) : demande `schedule:run` chaque minute (cron).
 Schedule::command('documents:extract-pending')->everyTenMinutes()->withoutOverlapping();
 
+// Factures manquantes (file arrêtée, PDF ou email en échec) ; idempotent, sans doublon.
+Schedule::command('billing:generate-missing-invoices')->everyTenMinutes()->withoutOverlapping();
+
 // Renouvellement simulé des abonnements (quota mensuel remis à zéro) ; idempotent.
 Schedule::command('billing:renew-subscriptions')->hourly()->withoutOverlapping();

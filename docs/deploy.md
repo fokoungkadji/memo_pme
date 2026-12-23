@@ -133,6 +133,7 @@ Pour corriger la cause, faire un `git revert` sur `main` : le pipeline redéploi
 | Erreur 500 juste après une bascule | `.env` incomplet : l'application refuse de démarrer en production avec `MAIL_MAILER=log` ou `array`. |
 | Les emails ne partent pas | `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS` vides, ou adresse d'expéditeur non validée dans Brevo. Après modification du `.env`, `sudo -u deploy php artisan config:cache` dans `current`, puis `systemctl reload php8.4-fpm`. |
 | Un document reste « en attente » | `systemctl status memo-queue`, `journalctl -u memo-queue`. |
+| Une facture reste « en cours de préparation » | Même cause (worker arrêté) ou PDF en échec : chercher `Facture non générée` dans `storage/logs/laravel.log`. Le cron relance seul `billing:generate-missing-invoices` toutes les 10 minutes ; pour forcer : `sudo -u www-data php artisan billing:generate-missing-invoices --sync --grace=0`. |
 | `storage` : permission refusée | Fichiers créés avec un `umask` 022 ; corriger avec `chgrp -R www-data` et `chmod -R g+rwX` sur `shared/storage`. |
 | Une valeur du `.env` ne change rien | La configuration est en cache : relancer `php artisan config:cache` puis recharger PHP-FPM (le prochain déploiement le fait aussi). |
 | Le nom de l'application est faux dans les pages et les emails | Faute dans `APP_NAME` du `.env` du serveur (le nom attendu est `Mémo_PME`, avec l'underscore). |

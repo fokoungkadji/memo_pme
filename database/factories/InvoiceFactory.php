@@ -18,14 +18,36 @@ class InvoiceFactory extends Factory
      */
     public function definition(): array
     {
-        $number = 'FAC-'.fake()->unique()->numerify('######');
+        $number = 'MEMO-2026-'.fake()->unique()->numerify('######');
 
         return [
             'purchase_id' => Purchase::factory(),
             'number' => $number,
             'issued_at' => now(),
-            'pdf_path' => "invoices/{$number}.pdf",
-            'xml_path' => "invoices/{$number}.xml",
+            'subtotal_cents' => 408,
+            'vat_cents' => 82,
+            'total_cents' => 490,
+            'vat_rate_bp' => 2000,
+            'currency' => 'EUR',
+            'data' => [
+                'number' => $number,
+                'issued_at' => now()->toIso8601String(),
+                'sold_at' => now()->toIso8601String(),
+                'seller' => [
+                    'name' => 'Mémo_PME',
+                    'address_lines' => ['12 rue de l\'Exemple', '75000 Paris', 'France'],
+                    'siren' => '000 000 000',
+                    'vat_number' => 'FR00 000000000',
+                    'email' => 'facturation@example.test',
+                ],
+                'customer' => ['name' => 'Alice Martin', 'email' => 'alice@example.test'],
+                'line' => ['designation' => 'Pack de 50 requêtes', 'quantity' => 1, 'unit_price_cents' => 408],
+                'amounts' => ['subtotal_cents' => 408, 'vat_cents' => 82, 'total_cents' => 490, 'vat_rate_bp' => 2000],
+                'currency' => 'EUR',
+                'payment_method' => 'Paiement simulé (démonstration)',
+            ],
+            'pdf_path' => "2026/{$number}.pdf",
+            'xml_path' => null,
         ];
     }
 }

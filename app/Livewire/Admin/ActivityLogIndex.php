@@ -8,6 +8,7 @@ use App\Livewire\Concerns\AuthorizesAdmin;
 use App\Livewire\Concerns\KeepsTextQueryParameters;
 use App\Models\ActivityLog;
 use App\Models\Document;
+use App\Models\Invoice;
 use App\Models\User;
 use App\Support\LikePattern;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -167,11 +168,11 @@ class ActivityLogIndex extends Component
      * Une cible supprimée depuis n'est pas dans le résultat.
      *
      * @param  LengthAwarePaginator<int, ActivityLog>  $logs
-     * @return array{user: array<int, User>, document: array<int, Document>}
+     * @return array{user: array<int, User>, document: array<int, Document>, invoice: array<int, Invoice>}
      */
     private function subjectsOf(LengthAwarePaginator $logs): array
     {
-        $idsByType = ['user' => [], 'document' => []];
+        $idsByType = ['user' => [], 'document' => [], 'invoice' => []];
 
         foreach ($logs->items() as $log) {
             if ($log->subject_type !== null && $log->subject_id !== null) {
@@ -181,6 +182,7 @@ class ActivityLogIndex extends Component
 
         return [
             ActivitySubject::User->value => User::query()->select(['id', 'name'])->whereKey(array_unique($idsByType['user']))->get()->keyBy('id')->all(),
+            ActivitySubject::Invoice->value => Invoice::query()->select(['id', 'number'])->whereKey(array_unique($idsByType['invoice']))->get()->keyBy('id')->all(),
             ActivitySubject::Document->value => Document::query()->select(['id', 'title'])->whereKey(array_unique($idsByType['document']))->get()->keyBy('id')->all(),
         ];
     }

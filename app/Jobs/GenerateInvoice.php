@@ -1,0 +1,65 @@
+<?php
+
+namespace App\Jobs;
+
+use App\Models\Purchase;
+use App\Services\InvoiceService;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Facades\Log;
+use Throwable;
+
+/**
+ * Génère la facture d'un achat payé, en arrière-plan : numéro, PDF, puis email.
+ *
+ * Chaque étape saute ce qui est déjà fait : le job peut donc tourner deux fois (événement reçu
+ * deux fois, essai répété, commande de rattrapage) sans second numéro, second PDF ni second email.
+ * Trois essais espacés ; au dernier échec, l'erreur est journalisée et l'utilisateur voit
+ * « Facture en cours de préparation » jusqu'au passage de `billing:generate-missing-invoices`.
+ */
+class GenerateInvoice implements ShouldQueue
+{
+    use Queueable;
+
+    public int $tries = 3;
+
+    /**
+     * Secondes d'attente avant le deuxième et le troisième essai.
+     *
+     * @var list<int>
+     */
+    public array $backoff = [10, 60];
+
+    /**
+     * Achat supprimé avant que le job ne tourne : rien à facturer.
+     */
+    public bool $deleteWhenMissingModels = true;
+
+    public function __construct(public Purchase $purchase) {}
+
+    public function handle(InvoiceService $invoices): void
+    {
+        $invoice = $invoices->issue($this->purchase);
+
+        if ($invoice === null) {
+            return;
+        }
+
+        if ($invoice->pdf_path === null || ! $invoices->disk()->exists($invoice->pdf_path)) {
+            $invoices->renderPdf($invoice);
+        }
+
+        $invoices->sendEmail($invoice->refresh());
+    }
+
+    /**
+     * Dernier échec : le détail technique va dans les logs, jamais à l'utilisateur.
+     */
+    public function failed(Throwable $exception): void
+    {
+        Log::error('Facture non générée.', [
+            'purchase_id' => $this->purchase->id,
+            'error' => $exception->getMessage(),
+        ]);
+    }
+}

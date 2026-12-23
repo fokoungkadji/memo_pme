@@ -9,6 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Cookie;
+use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -93,6 +94,40 @@ class ProductionConfigTest extends TestCase
         Config::set('documents.disk', 'piege');
 
         $this->expectException(RuntimeException::class);
+
+        app(EnsureSafeProductionConfig::class)();
+    }
+
+    public function test_production_accepts_the_private_invoices_disk(): void
+    {
+        $this->inProductionWithSmtp();
+        Config::set('billing.invoices.disk', 'invoices');
+
+        app(EnsureSafeProductionConfig::class)();
+
+        $this->addToAssertionCount(1);
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function unsafeInvoiceDisks(): array
+    {
+        return [
+            'disque public' => ['public'],
+            'disque servi par HTTP' => ['local'],
+            'disque inconnu' => ['inexistant'],
+        ];
+    }
+
+    #[DataProvider('unsafeInvoiceDisks')]
+    public function test_production_refuses_an_unsafe_disk_for_invoices(string $disk): void
+    {
+        $this->inProductionWithSmtp();
+        Config::set('billing.invoices.disk', $disk);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('billing.invoices.disk');
 
         app(EnsureSafeProductionConfig::class)();
     }
