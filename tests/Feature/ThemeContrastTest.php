@@ -39,8 +39,10 @@ class ThemeContrastTest extends TestCase
         ['on-accent', 'accent', self::TEXT], ['on-accent', 'accent-hover', self::TEXT],
         ['on-accent', 'danger', self::TEXT], ['on-accent', 'danger-hover', self::TEXT],
         ['surface', 'ink', self::TEXT],
-        // Bordure des champs et anneau de focus.
-        ['line-strong', 'surface', self::NON_TEXT], ['focus', 'surface', self::NON_TEXT], ['focus', 'canvas', self::NON_TEXT],
+        // Bordure des champs (posés sur une carte, sur le fond de page ou sur un fond teinté) et anneau de focus.
+        ['line-strong', 'surface', self::NON_TEXT], ['line-strong', 'canvas', self::NON_TEXT], ['line-strong', 'surface-muted', self::NON_TEXT],
+        ['line-strong', 'hover', self::NON_TEXT], ['line-strong', 'accent-soft', self::NON_TEXT],
+        ['focus', 'surface', self::NON_TEXT], ['focus', 'canvas', self::NON_TEXT],
     ];
 
     /**
