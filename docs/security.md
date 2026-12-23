@@ -6,7 +6,8 @@ prouvent. Il liste ensuite les protections ajoutées en plus, les points laissé
 côté (avec leur raison) et les règles que les prochaines fonctionnalités doivent suivre.
 
 État au 21 décembre 2026 : authentification, profil, validation par email et journal
-d'activité sont en place. Les documents, le chat, les achats et l'API viendront ensuite.
+d'activité sont en place. Mise à jour du 23 décembre 2026 : documents, administration,
+achats et API REST (§ 10, « API REST »). Le chat viendra ensuite.
 
 ## Résumé
 
@@ -275,7 +276,41 @@ L'en-tête `X-Powered-By` (version de PHP) est retiré. En développement, quand
 - Le journal d'activité (`app/Services/ActivityLogger.php`) enregistre la date,
   l'utilisateur, l'action et l'adresse IP, sans aucun texte libre ni secret.
 - La route Sanctum `sanctum/csrf-cookie` est coupée (`config/sanctum.php`) : l'API
-  utilisera des jetons Bearer, pas l'authentification par cookie.
+  utilise des jetons Bearer, pas l'authentification par cookie.
+
+### API REST (`/api/v1`, guide : `docs/api.md`)
+
+- **Jeton seulement** : `config('sanctum.guard')` est vide, donc Sanctum n'essaie jamais le
+  cookie de session ; l'API n'a ni session ni CSRF à protéger (un site tiers ne peut pas
+  envoyer l'en-tête `Authorization` à la place de l'utilisateur). Test : `ApiAuthenticationTest`
+  (un utilisateur connecté au site reçoit 401).
+- **Jetons** : créés sur la page Profil, mot de passe actuel demandé (5 essais/min) ; seule
+  l'empreinte SHA-256 est en base, le jeton en clair n'est affiché qu'une fois (propriété
+  Livewire `#[Locked]`, vidée à l'action suivante). Préfixe `memo_` (repérable par les
+  scanners de secrets). Droits par jeton (`documents:read|write`, `ai:read`, middleware
+  `abilities`), durée 30 jours, 90 jours ou sans expiration, 10 jetons au plus par compte.
+  Tous les jetons sont supprimés quand l'utilisateur choisit un nouveau mot de passe (page
+  Profil et mot de passe oublié : `ApiTokenService::revokeAll()`, pas un hook du modèle, car
+  Laravel réécrit aussi le hash du même mot de passe au changement d'email) et quand le compte
+  est supprimé (`User::booted()`) ; les jetons expirés sont purgés chaque jour (`sanctum:prune-expired`).
+- **Comptes** : un compte désactivé ou non validé reçoit 403 (`EnsureApiAccountIsUsable`),
+  vérifié à chaque requête.
+- **Droits sur les documents** : même règle que le site (`$user->documents()->findOrFail()`
+  puis `Gate::authorize`) : le document d'un autre compte répond 404. La ressource renvoyée
+  (`DocumentResource`) liste ses champs un par un : ni chemin du fichier, ni texte extrait,
+  ni `user_id`.
+- **Dépôt** : mêmes règles que le site (`App\Support\DocumentUploadRules` : type reconnu par
+  le contenu, extension cohérente, 10 Mo, disque privé, nom généré par le serveur) et même
+  limite de 20 dépôts par heure, partagée entre le site et l'API : refus avant d'inspecter le
+  fichier quand elle est atteinte, puis comptage atomique (`hit()` puis comparaison) juste
+  avant l'enregistrement, pour que deux requêtes parallèles ne la dépassent pas.
+- **Limites** : 60 requêtes/min par jeton, 120/min par IP (appliquée avant l'authentification :
+  les essais de jetons au hasard sont limités aussi).
+- **Erreurs** : `App\Exceptions\ApiExceptionRenderer` répond toujours `{message, code}` en
+  français, sans trace ni message d'exception, même en 500 et même avec `APP_DEBUG=true`
+  (`ApiErrorsTest`).
+- **Journal** : `api_token.created`, `api_token.revoked` (sans le nom ni la valeur du jeton) ;
+  un dépôt ou une suppression par l'API garde l'action du site, avec `channel = api`.
 
 ## 11. Dépendances et intégration continue
 
