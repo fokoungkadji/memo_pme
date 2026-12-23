@@ -11,6 +11,7 @@ use App\Models\Purchase;
 use App\Models\Subscription;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -86,7 +87,8 @@ class CreditsPageTest extends TestCase
             }
         }
 
-        $this->assertSame([], array_diff(array_keys($component->instance()->all()), ['paginators']));
+        // Seuls la pagination et les messages de la page (verrouillés) sont des propriétés publiques.
+        $this->assertSame([], array_diff(array_keys($component->instance()->all()), ['paginators', 'flashMessages']));
     }
 
     public function test_a_second_subscription_cannot_be_chosen_while_one_is_running(): void
@@ -172,6 +174,78 @@ class CreditsPageTest extends TestCase
     public function test_a_visitor_is_sent_to_the_login_page(): void
     {
         $this->get(route('credits.index'))->assertRedirect(route('login'));
+    }
+
+    public function test_a_page_past_the_end_shows_the_last_page_instead_of_an_empty_history(): void
+    {
+        $user = User::factory()->create();
+        Purchase::factory()->count(11)->for($user)->create();
+
+        Livewire::withQueryParams(['page' => 999])
+            ->actingAs($user)
+            ->test(CreditsPage::class)
+            ->assertDontSee('Aucun achat pour le moment.')
+            ->assertViewHas('purchases', fn ($purchases): bool => $purchases->currentPage() === 2 && $purchases->count() === 1);
+    }
+
+    public function test_the_flash_message_survives_the_refresh_that_waits_for_an_invoice(): void
+    {
+        $user = User::factory()->create();
+        Purchase::factory()->for($user)->create();
+        session()->flash('status', 'Paiement accepté pour le test.');
+
+        $component = Livewire::actingAs($user)
+            ->test(CreditsPage::class)
+            ->assertSee('Paiement accepté pour le test.');
+
+        // Requête suivante (wire:poll) : le message flash n'est plus dans la session.
+        session()->forget('status');
+
+        $component->call('$refresh')
+            ->assertSee('Paiement accepté pour le test.');
+    }
+
+    public function test_the_flash_messages_cannot_be_changed_from_the_browser(): void
+    {
+        $this->expectException(CannotUpdateLockedPropertyException::class);
+
+        Livewire::actingAs(User::factory()->create())
+            ->test(CreditsPage::class)
+            ->set('flashMessages', [['type' => 'success', 'text' => 'Faux message']]);
+    }
+
+    public function test_an_offer_identifier_that_is_not_a_string_is_refused_without_a_server_error(): void
+    {
+        $user = User::factory()->create();
+
+        Livewire::actingAs($user)->test(CreditsPage::class)
+            ->call('choose', ['pack-50'])
+            ->assertHasErrors('offer')
+            ->assertNoRedirect();
+
+        $this->assertSame(0, Purchase::query()->count());
+    }
+
+    public function test_the_history_shows_when_the_purchase_was_paid(): void
+    {
+        $user = User::factory()->create();
+        $purchase = Purchase::factory()->for($user)->create(['paid_at' => '2026-12-23 12:15:00']);
+        $purchase->forceFill(['created_at' => '2026-12-23 12:12:00'])->save();
+
+        Livewire::actingAs($user)->test(CreditsPage::class)
+            ->assertSee('23/12/2026 à 13:15')
+            ->assertDontSee('23/12/2026 à 13:12');
+    }
+
+    public function test_the_pagination_buttons_are_44_pixels_high_below_the_large_breakpoint(): void
+    {
+        $user = User::factory()->create();
+        Purchase::factory()->count(11)->for($user)->create();
+
+        Livewire::actingAs($user)->test(CreditsPage::class)
+            ->assertSee('min-h-11 min-w-11', false)
+            ->assertSee('lg:min-h-10 lg:min-w-10', false)
+            ->assertDontSee('inline-flex min-h-10', false);
     }
 
     private function between(string $html, string $start, string $end): string

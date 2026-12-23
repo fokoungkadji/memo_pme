@@ -4,10 +4,8 @@
 @endphp
 
 <div>
-    @foreach (['status' => 'success', 'warning' => 'warning', 'info' => 'info'] as $flashKey => $flashType)
-        @if (session($flashKey))
-            <x-alert :type="$flashType" class="mb-4">{{ session($flashKey) }}</x-alert>
-        @endif
+    @foreach ($flashMessages as $flash)
+        <x-alert :type="$flash['type']" class="mb-4">{{ $flash['text'] }}</x-alert>
     @endforeach
 
     <x-page-header title="Crédits et achats" description="Chaque question posée à l’assistant consomme une requête : d’abord vos requêtes offertes, puis votre abonnement, puis vos crédits." />
@@ -118,7 +116,8 @@
                         <div class="min-w-0">
                             <p class="break-words font-medium text-ink">{{ $purchase->label }}</p>
                             <p class="mt-1 text-xs tabular-nums text-muted">
-                                <time datetime="{{ $purchase->created_at?->toIso8601String() }}">{{ $purchase->created_at?->timezone($displayTimezone)->format('d/m/Y à H:i') }}</time>
+                                @php($purchaseDate = $purchase->paid_at ?? $purchase->created_at)
+                                <time datetime="{{ $purchaseDate?->toIso8601String() }}">{{ $purchaseDate?->timezone($displayTimezone)->format('d/m/Y à H:i') }}</time>
                                 · {{ \App\Support\NumberFormat::integer($purchase->credits) }} {{ $purchase->credits > 1 ? 'requêtes' : 'requête' }}
                             </p>
                         </div>

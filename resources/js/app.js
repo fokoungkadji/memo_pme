@@ -310,12 +310,48 @@ const fileInput = () => ({
  * Liens de pagination : après un changement de page, ramène en haut de la liste
  * (la section qui contient la pagination), ou en haut de la page à défaut.
  */
+/**
+ * Liens de pagination : remonte en haut de la liste, puis, une fois la nouvelle page
+ * affichée, place le focus sur son titre (le bouton cliqué a disparu avec l'ancienne page :
+ * sans cela, le focus retombait sur <body>). Titre : celui de la section de la liste, sinon
+ * celui de la page.
+ */
 const paginationLinks = () => ({
     scrollUp() {
-        const target = this.$el.closest('section') ?? document.body;
+        const section = this.$el.closest('section');
+        const target = section ?? document.getElementById('contenu') ?? document.body;
         target.scrollIntoView({ block: 'start' });
+
+        const heading = section?.querySelector('h2') ?? document.querySelector('#contenu h1');
+        const componentRoot = this.$el.closest('[wire\\:id]');
+
+        if (!heading || !componentRoot) {
+            return;
+        }
+
+        const stopListening = Livewire.hook('commit', ({ component, succeed }) => {
+            if (component.el !== componentRoot) {
+                return;
+            }
+
+            stopListening();
+            succeed(() => requestAnimationFrame(() => focusHeading(heading)));
+        });
     },
 });
+
+/** Focus sur un titre (rendu focusable par programme seulement, hors de l'ordre de tabulation). */
+const focusHeading = (heading) => {
+    if (!heading.isConnected) {
+        return;
+    }
+
+    if (!heading.hasAttribute('tabindex')) {
+        heading.setAttribute('tabindex', '-1');
+    }
+
+    heading.focus({ preventScroll: true });
+};
 
 /** Largeur à partir de laquelle la barre latérale est une colonne fixe (lg de Tailwind). */
 const DESKTOP_QUERY = '(min-width: 64rem)';
