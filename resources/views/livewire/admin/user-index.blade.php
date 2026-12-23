@@ -1,9 +1,9 @@
 <div>
-    @if (session('status'))
-        <x-alert type="success" class="mb-4">{{ session('status') }}</x-alert>
-    @endif
-
     <x-page-header title="Utilisateurs" description="Tous les comptes de la plateforme : consultez une fiche pour désactiver ou supprimer un compte." />
+
+    @if (session('status'))
+        <x-focus-notice class="mt-4"><x-alert type="success">{{ session('status') }}</x-alert></x-focus-notice>
+    @endif
 
     <x-admin-nav current="users" class="mt-6" />
 

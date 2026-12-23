@@ -28,7 +28,7 @@ class NumberFormattingTest extends TestCase
             ->get(route('credits.index'))
             ->assertOk()
             ->assertSeeInOrder(['Requêtes disponibles', '1'.self::THOUSANDS.'960'])
-            ->assertSeeInOrder(['Crédits achetés', '1'.self::THOUSANDS.'950']);
+            ->assertSeeInOrder(['Requêtes achetées', '1'.self::THOUSANDS.'950']);
     }
 
     public function test_the_admin_account_page_groups_the_thousands_of_the_credits(): void

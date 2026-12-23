@@ -1,9 +1,9 @@
 <div>
-    @if (session('status'))
-        <x-alert type="success" class="mb-4">{{ session('status') }}</x-alert>
-    @endif
-
     <x-page-header title="Mes documents" description="Déposez vos documents : vous pourrez ensuite les interroger en langage naturel." />
+
+    @if (session('status'))
+        <x-focus-notice class="mt-4"><x-alert type="success">{{ session('status') }}</x-alert></x-focus-notice>
+    @endif
 
     {{-- grid-cols-1 = minmax(0, 1fr) et enfants min-w-0 : un nom de fichier tronqué ne peut pas élargir la page. --}}
     <div class="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">

@@ -1,7 +1,7 @@
 <?php
 
 return [
-    'insufficient' => 'Vous n’avez plus de requêtes disponibles. Achetez des crédits ou un abonnement pour continuer.',
+    'insufficient' => 'Vous n’avez plus de requêtes disponibles. Achetez un pack de requêtes ou un abonnement pour continuer.',
     'invalid_offer' => 'Cette offre n’existe pas.',
     'subscription_already_active' => 'Vous avez déjà un abonnement en cours.',
     'payment_succeeded' => 'Paiement simulé réussi : vos requêtes ont été ajoutées.',

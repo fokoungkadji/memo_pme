@@ -232,6 +232,28 @@ const headerName = () => ({
 });
 
 /**
+ * Pastille de la barre repliée : initiale du nom (lien vers le profil) et infobulle avec le
+ * nom. Même principe que headerName : le nom de départ est lu dans le texte échappé par Blade.
+ */
+const userBadge = () => ({
+    name: '',
+
+    init() {
+        this.name = this.$refs.name.textContent.trim();
+    },
+
+    rename(event) {
+        this.name = event.detail.name;
+    },
+
+    get initial() {
+        const [first = ''] = Array.from(this.name.trim());
+
+        return first.toLocaleUpperCase('fr');
+    },
+});
+
+/**
  * Copie du jeton d'API tout juste créé (page Profil). Le jeton est lu dans le champ
  * (x-ref="token"), jamais écrit dans un attribut JavaScript. Si le presse-papiers est
  * refusé (page non sécurisée, permission), le texte est sélectionné pour une copie manuelle.
@@ -741,6 +763,7 @@ document.addEventListener('alpine:init', () => {
     Alpine.data('adminDeleteAccount', adminDeleteAccount);
     Alpine.data('focusOnShow', focusOnShow);
     Alpine.data('headerName', headerName);
+    Alpine.data('userBadge', userBadge);
     Alpine.data('uploadProgress', uploadProgress);
     Alpine.data('fileInput', fileInput);
     Alpine.data('confirmDialog', confirmDialog);

@@ -73,7 +73,7 @@ class SidebarTest extends TestCase
         $sidebar = $this->between($html, 'id="sidebar"', '</aside>');
 
         $this->assertStringContainsString('Alice Martin', $sidebar);
-        $this->assertStringContainsString('12 crédits', $sidebar);
+        $this->assertStringContainsString('12 requêtes achetées', $sidebar);
         $this->assertStringContainsString('1 requête offerte', $sidebar);
         $this->assertStringContainsString('action="'.route('logout').'"', $sidebar);
         $this->assertStringContainsString('name="_token"', $sidebar);
@@ -87,7 +87,7 @@ class SidebarTest extends TestCase
         $html = (string) $this->actingAs($user)->get(route('documents.index'))->getContent();
         $sidebar = $this->between($html, 'id="sidebar"', '</aside>');
 
-        $this->assertStringContainsString("1\u{202F}650 crédits", $sidebar);
+        $this->assertStringContainsString("1\u{202F}650 requêtes achetées", $sidebar);
         $this->assertStringContainsString('2 requêtes offertes', $sidebar);
         $this->assertStringNotContainsString('question', $sidebar);
     }

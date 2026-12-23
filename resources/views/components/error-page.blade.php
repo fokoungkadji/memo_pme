@@ -3,7 +3,7 @@
 {{--
     Page d'erreur HTTP (resources/views/errors/*) : même mise en page que les pages invités, texte
     français sans détail technique. url('/') et non route('home') : certaines erreurs (404, 500, 503)
-    sont rendues avant que les routes existent. Mode « page d'erreur » du layout : ni base, ni session
+    sont rendues avant que les routes existent. Mode « page d'erreur » du layout : ni base, ni session
     (une 500 peut venir d'une base injoignable).
 --}}
 <x-layouts.guest :title="$title" error-page>

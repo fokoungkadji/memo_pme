@@ -14,8 +14,8 @@
                 <dd class="text-right font-medium text-ink">{{ $purchase->label }}</dd>
             </div>
             <div class="flex justify-between gap-4 py-2">
-                <dt class="text-muted">Requêtes</dt>
-                <dd class="tabular-nums text-ink">{{ \App\Support\NumberFormat::integer($purchase->credits) }}{{ $purchase->type === \App\Enums\PurchaseType::Subscription ? ' par mois' : '' }}</dd>
+                <dt class="text-muted">Quantité</dt>
+                <dd class="tabular-nums text-ink">{{ \App\Support\NumberFormat::integer($purchase->credits) }} {{ $purchase->credits > 1 ? 'requêtes' : 'requête' }}{{ $purchase->type === \App\Enums\PurchaseType::Subscription ? ' par mois' : '' }}</dd>
             </div>
             <div class="flex justify-between gap-4 py-2">
                 <dt class="text-muted">Montant</dt>
@@ -24,7 +24,7 @@
         </dl>
 
         @error('payment')
-            <x-alert type="error" class="mt-4">{{ $message }}</x-alert>
+            <x-focus-notice class="mt-4"><x-alert type="error">{{ $message }}</x-alert></x-focus-notice>
         @enderror
 
         @if ($isPending)
@@ -45,7 +45,7 @@
         @endif
 
         <p class="mt-6">
-            <a href="{{ route('credits.index') }}" class="link text-sm">Retour à mes crédits</a>
+            <a href="{{ route('credits.index') }}" class="link text-sm">Retour à Crédits et achats</a>
         </p>
     </x-card>
 </div>

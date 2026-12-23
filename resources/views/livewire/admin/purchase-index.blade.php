@@ -23,7 +23,7 @@
         <x-field for="purchase_type" label="Type">
             <x-input as="select" wire:model.live="type">
                 <option value="">Tous</option>
-                <option value="{{ \App\Enums\PurchaseType::CreditPack->value }}">Pack de crédits</option>
+                <option value="{{ \App\Enums\PurchaseType::CreditPack->value }}">Pack de requêtes</option>
                 <option value="{{ \App\Enums\PurchaseType::Subscription->value }}">Abonnement</option>
             </x-input>
         </x-field>

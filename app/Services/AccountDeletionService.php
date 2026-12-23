@@ -78,7 +78,7 @@ class AccountDeletionService
     }
 
     /**
-     * Le titre d'un document peut être personnel (« Bilan médical… ») : il disparaît des lignes
+     * Le titre d'un document peut être personnel (« Bilan médical… ») : il disparaît des lignes
      * du compte et de celles qui visent ses documents (consultation par un administrateur).
      */
     private function anonymizeDocumentTitles(User $account): void

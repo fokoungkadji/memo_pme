@@ -188,6 +188,28 @@ class CreditsPageTest extends TestCase
             ->assertViewHas('purchases', fn ($purchases): bool => $purchases->currentPage() === 2 && $purchases->count() === 1);
     }
 
+    public function test_an_address_past_the_last_page_is_corrected_to_the_last_page(): void
+    {
+        $user = User::factory()->create();
+        Purchase::factory()->count(11)->for($user)->create();
+
+        $this->actingAs($user)->get(route('credits.index', ['page' => 999]))
+            ->assertRedirect(route('credits.index', ['page' => 2]));
+
+        $this->actingAs($user)->get(route('credits.index', ['page' => 2]))->assertOk();
+    }
+
+    public function test_an_address_past_the_end_of_a_single_page_history_drops_the_page_number(): void
+    {
+        $user = User::factory()->create();
+        Purchase::factory()->for($user)->create();
+        session()->flash('status', 'Paiement accepté pour le test.');
+
+        $this->actingAs($user)->get(route('credits.index', ['page' => 999]))
+            ->assertRedirect(route('credits.index'))
+            ->assertSessionHas('status', 'Paiement accepté pour le test.');
+    }
+
     public function test_the_flash_message_survives_the_refresh_that_waits_for_an_invoice(): void
     {
         $user = User::factory()->create();

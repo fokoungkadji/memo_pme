@@ -24,7 +24,7 @@
     </x-field>
 
     @if ($saved)
-        <x-alert type="success">{{ __('documents.uploaded') }}</x-alert>
+        <x-focus-notice><x-alert type="success">{{ __('documents.uploaded') }}</x-alert></x-focus-notice>
     @endif
 
     <x-button type="submit" wire:loading.attr="disabled" wire:target="file,save" x-bind:disabled="uploading" class="w-full sm:w-auto">

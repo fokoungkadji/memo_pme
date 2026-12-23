@@ -16,9 +16,9 @@
         <div class="space-y-6 lg:col-span-2">
             @if ($notice !== null)
                 {{-- Le bouton cliqué disparaît avec l'action : le focus passe au message (focusOnShow). --}}
-                <div wire:key="status-notice-{{ $noticeCount }}" x-data="focusOnShow" tabindex="-1" class="rounded-card">
+                <x-focus-notice wire:key="status-notice-{{ $noticeCount }}">
                     <x-alert type="success">{{ $notice }}</x-alert>
-                </div>
+                </x-focus-notice>
             @endif
 
             @error('action')
@@ -44,9 +44,9 @@
                         @endif
                     </dd>
 
-                    <dt class="font-medium text-muted">Inscrit le</dt>
+                    <dt class="font-medium text-muted">Inscription</dt>
                     <dd class="tabular-nums sm:col-span-2">
-                        <time datetime="{{ $account->created_at?->toIso8601String() }}">{{ $account->created_at?->timezone($timezone)->format('d/m/Y à H:i') }}</time>
+                        le <time datetime="{{ $account->created_at?->toIso8601String() }}">{{ $account->created_at?->timezone($timezone)->format('d/m/Y à H:i') }}</time>
                     </dd>
 
                     <dt class="font-medium text-muted">Documents</dt>
@@ -57,10 +57,10 @@
                         @endif
                     </dd>
 
-                    <dt class="font-medium text-muted">Crédits</dt>
+                    <dt class="font-medium text-muted">Requêtes achetées</dt>
                     <dd class="tabular-nums sm:col-span-2">{{ \App\Support\NumberFormat::integer($account->credits_balance) }}</dd>
 
-                    <dt class="font-medium text-muted">Requêtes gratuites restantes</dt>
+                    <dt class="font-medium text-muted">Requêtes offertes</dt>
                     <dd class="tabular-nums sm:col-span-2">{{ \App\Support\NumberFormat::integer($account->free_requests_left) }}</dd>
 
                     <dt class="font-medium text-muted">Abonnement</dt>

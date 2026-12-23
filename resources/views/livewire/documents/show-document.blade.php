@@ -91,7 +91,7 @@
                     </x-field>
 
                     @if ($saved)
-                        <x-alert type="success">{{ __('documents.saved') }}</x-alert>
+                        <x-focus-notice><x-alert type="success">{{ __('documents.saved') }}</x-alert></x-focus-notice>
                     @endif
 
                     <x-button type="submit" wire:loading.attr="disabled" class="w-full sm:w-auto">

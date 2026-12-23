@@ -29,7 +29,7 @@
     @endunless
 
     @if ($saved)
-        <x-alert type="success">{{ __('profile.saved') }}</x-alert>
+        <x-focus-notice><x-alert type="success">{{ __('profile.saved') }}</x-alert></x-focus-notice>
     @endif
 
     <x-button type="submit" wire:loading.attr="disabled" class="w-full sm:w-auto">

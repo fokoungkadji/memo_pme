@@ -15,11 +15,11 @@
     <p class="mt-2 text-sm leading-relaxed text-muted">Vous ne le trouvez pas ? Regardez dans vos courriers indésirables, ou demandez un nouvel email.</p>
 
     @if ($resent)
-        <x-alert type="success" class="mt-4">{{ __('auth.verification_resent') }}</x-alert>
+        <x-focus-notice class="mt-4"><x-alert type="success">{{ __('auth.verification_resent') }}</x-alert></x-focus-notice>
     @endif
 
     @error('resend')
-        <x-alert type="error" class="mt-4">{{ $message }}</x-alert>
+        <x-focus-notice class="mt-4"><x-alert type="error">{{ $message }}</x-alert></x-focus-notice>
     @enderror
 
     <x-button wire:click="resend" wire:loading.attr="disabled" class="mt-6 w-full">

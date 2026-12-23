@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Documents;
 
+use App\Livewire\Concerns\StaysWithinLastPage;
 use App\Models\Document;
 use App\Models\User;
 use Illuminate\Contracts\View\View;
@@ -22,6 +23,7 @@ use Livewire\WithPagination;
 #[Title('Mes documents')]
 class DocumentIndex extends Component
 {
+    use StaysWithinLastPage;
     use WithPagination;
 
     public const SORT_NEWEST = 'recent';
@@ -64,11 +66,7 @@ class DocumentIndex extends Component
         $perPage = (int) config('documents.per_page');
         $documents = $this->filteredDocuments($user, $search)->paginate($perPage);
 
-        // Page au-delà de la dernière (vieux lien, document supprimé ailleurs) : on affiche la dernière.
-        if ($documents->isEmpty() && $documents->currentPage() > 1) {
-            $this->setPage(max(1, $documents->lastPage()));
-            $documents = $this->filteredDocuments($user, $search)->paginate($perPage);
-        }
+        $documents = $this->withinLastPage($documents, fn () => $this->filteredDocuments($user, $search)->paginate($perPage));
 
         return view('livewire.documents.document-index', [
             'documents' => $documents,

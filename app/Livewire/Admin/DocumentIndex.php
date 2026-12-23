@@ -6,6 +6,7 @@ use App\Enums\DocumentType;
 use App\Enums\ExtractionStatus;
 use App\Livewire\Concerns\AuthorizesAdmin;
 use App\Livewire\Concerns\KeepsTextQueryParameters;
+use App\Livewire\Concerns\StaysWithinLastPage;
 use App\Models\Document;
 use App\Models\User;
 use App\Support\LikePattern;
@@ -28,6 +29,7 @@ class DocumentIndex extends Component
 {
     use AuthorizesAdmin;
     use KeepsTextQueryParameters;
+    use StaysWithinLastPage;
     use WithPagination;
 
     public const PER_PAGE = 20;
@@ -70,10 +72,7 @@ class DocumentIndex extends Component
     {
         $documents = $this->filteredDocuments()->paginate(self::PER_PAGE);
 
-        if ($documents->isEmpty() && $documents->currentPage() > 1) {
-            $this->setPage(max(1, $documents->lastPage()));
-            $documents = $this->filteredDocuments()->paginate(self::PER_PAGE);
-        }
+        $documents = $this->withinLastPage($documents, fn () => $this->filteredDocuments()->paginate(self::PER_PAGE));
 
         return view('livewire.admin.document-index', [
             'documents' => $documents,

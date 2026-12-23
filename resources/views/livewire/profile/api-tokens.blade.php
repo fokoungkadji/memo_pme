@@ -5,11 +5,11 @@
     </p>
 
     @if ($revokedTokenName !== null)
-        <x-alert type="success">Le jeton « {{ $revokedTokenName }} » a été révoqué.</x-alert>
+        <x-focus-notice><x-alert type="success">Le jeton « {{ $revokedTokenName }} » a été révoqué.</x-alert></x-focus-notice>
     @endif
 
     @if ($plainTextToken !== null)
-        <div class="space-y-3 rounded-card border border-line p-4">
+        <div x-data="focusOnShow" tabindex="-1" class="space-y-3 rounded-card border border-line p-4">
             <x-alert type="warning">Copiez ce jeton maintenant : il ne sera plus jamais affiché. Si vous le perdez, révoquez-le et créez-en un autre.</x-alert>
 
             <div x-data="copyToken" class="flex flex-col gap-2 sm:flex-row sm:items-center">
