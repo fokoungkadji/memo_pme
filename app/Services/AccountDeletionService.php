@@ -3,7 +3,9 @@
 namespace App\Services;
 
 use App\Enums\ActivityAction;
+use App\Enums\ActivitySubject;
 use App\Exceptions\LastAdminException;
+use App\Models\ActivityLog;
 use App\Models\User;
 use App\Support\AccountSessions;
 use Illuminate\Support\Facades\DB;
@@ -13,7 +15,8 @@ use Illuminate\Support\Facades\DB;
  *
  * Les documents, morceaux, conversations et messages disparaissent par cascade en
  * base ; les fichiers stockés, les sessions et les jetons de l'API sont supprimés ici.
- * Le journal est gardé : ses lignes passent à `user_id` null (clé étrangère).
+ * Le journal est gardé : ses lignes passent à `user_id` null (clé étrangère), et le titre
+ * de ses documents y est remplacé par un texte neutre (docs/security.md, § 10).
  * Les droits sont contrôlés avant l'appel (mot de passe ou UserPolicy).
  */
 class AccountDeletionService
@@ -67,9 +70,27 @@ class AccountDeletionService
         return DB::transaction(function () use ($account): array {
             /** @var list<string> $filePaths */
             $filePaths = $account->documents()->pluck('file_path')->all();
+            $this->anonymizeDocumentTitles($account);
             $account->delete();
 
             return $filePaths;
         }, self::TRANSACTION_ATTEMPTS);
+    }
+
+    /**
+     * Le titre d'un document peut être personnel (« Bilan médical… ») : il disparaît des lignes
+     * du compte et de celles qui visent ses documents (consultation par un administrateur).
+     */
+    private function anonymizeDocumentTitles(User $account): void
+    {
+        ActivityLog::query()
+            ->whereNotNull('subject_label')
+            ->where(function ($query) use ($account): void {
+                $query->where('user_id', $account->id)
+                    ->orWhere(fn ($query) => $query
+                        ->where('subject_type', ActivitySubject::Document)
+                        ->whereIn('subject_id', $account->documents()->select('id')));
+            })
+            ->update(['subject_label' => ActivityLog::ANONYMIZED_DOCUMENT_LABEL]);
     }
 }

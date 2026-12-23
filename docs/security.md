@@ -305,6 +305,28 @@ L'en-tête `X-Powered-By` (version de PHP) est retiré. En développement, quand
   qui pourrait appartenir à un tiers.
 - Le journal d'activité (`app/Services/ActivityLogger.php`) enregistre la date,
   l'utilisateur, l'action et l'adresse IP, sans aucun texte libre ni secret.
+
+### Conservation des données personnelles
+
+- **Journal : 12 mois.** Une ligne du journal (date, adresse IP, action, cible) est supprimée
+  12 mois après sa création : `ActivityLog::prunable()` (`MassPrunable`), lancé chaque jour à
+  3 h par `model:prune` (`routes/console.php`). Douze mois suffisent pour enquêter sur un
+  incident de sécurité ; au-delà, l'adresse IP n'a plus d'utilité.
+- **Suppression d'un compte** (par son titulaire ou par un administrateur,
+  `AccountDeletionService`) : le compte, ses documents, leurs fichiers, ses sessions et ses
+  jetons disparaissent. Ses lignes du journal sont gardées (traçabilité de la sécurité) mais
+  ne le désignent plus (`user_id` vide) ; le titre de ses documents, qui peut être personnel
+  (« Bilan médical… »), y est remplacé par « Document supprimé », dans ses lignes comme dans
+  celles des administrateurs qui les ont consultés. L'adresse IP reste jusqu'à la purge des
+  12 mois. Limite : le titre d'un document qu'un administrateur avait déjà supprimé avant la
+  suppression du compte reste dans la ligne de cet administrateur (le document n'existe plus,
+  rien ne le relie au compte) ; il disparaît avec la purge des 12 mois.
+- **Factures : 10 ans.** Les achats et les factures (base et PDF) sont gardés après la
+  suppression du compte, avec le nom et l'email du client figés dans la facture : le Code de
+  commerce (article L123-22) impose de conserver les pièces comptables 10 ans. Ils ne sont plus
+  rattachés au compte (`user_id` vide). Aucune suppression automatique n'est en place : les
+  factures de plus de 10 ans seront à retirer à la main (procédure à écrire avant 2036).
+- Tests : `ActivityLogPrivacyTest`.
 - La route Sanctum `sanctum/csrf-cookie` est coupée (`config/sanctum.php`) : l'API
   utilise des jetons Bearer, pas l'authentification par cookie.
 

@@ -2,6 +2,7 @@
     Cible d'une action du journal (compte, document ou facture) : lien si elle existe
     encore, sinon son numéro et « supprimé ». Un document est nommé par son titre au
     moment de l'action (`subject_label`), ou par son titre actuel pour une ligne plus ancienne.
+    Compte supprimé : le titre a été remplacé par un texte neutre, affiché tel quel.
 --}}
 @if ($log->subject_type === \App\Enums\ActivitySubject::User)
     @if (isset($subjects['user'][$log->subject_id]))
@@ -12,6 +13,8 @@
 @elseif ($log->subject_type === \App\Enums\ActivitySubject::Document)
     @if (isset($subjects['document'][$log->subject_id]))
         <a href="{{ route('admin.documents.show', $log->subject_id) }}" class="link wrap-anywhere">{{ $log->subject_label ?? $subjects['document'][$log->subject_id]->title }}</a>
+    @elseif ($log->subject_label === \App\Models\ActivityLog::ANONYMIZED_DOCUMENT_LABEL)
+        <span class="text-muted">{{ $log->subject_label }}</span>
     @elseif ($log->subject_label !== null)
         <span class="wrap-anywhere text-muted">« {{ $log->subject_label }} » (supprimé)</span>
     @else

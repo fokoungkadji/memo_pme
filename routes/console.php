@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\ActivityLog;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -19,3 +20,6 @@ Schedule::command('billing:renew-subscriptions')->hourly()->withoutOverlapping()
 
 // Jetons d'API expirés depuis plus de 7 jours : retirés de la base (et de la page Profil).
 Schedule::command('sanctum:prune-expired', ['--hours' => 168])->daily();
+
+// Journal d'activité : les lignes de plus de 12 mois sont supprimées (vie privée, docs/security.md § 10).
+Schedule::command('model:prune', ['--model' => [ActivityLog::class]])->dailyAt('03:00');
