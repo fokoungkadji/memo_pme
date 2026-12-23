@@ -16,7 +16,7 @@ use Tests\TestCase;
  */
 class CreditServiceConcurrencyTest extends TestCase
 {
-    use DatabaseTruncation;
+    use DatabaseTruncation, TruncatesTablesAfterEach;
 
     public function test_a_second_consumption_waits_for_the_lock_held_on_the_user_row(): void
     {

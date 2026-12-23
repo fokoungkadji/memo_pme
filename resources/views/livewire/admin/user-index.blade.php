@@ -7,8 +7,8 @@
 
     <x-admin-nav current="users" class="mt-6" />
 
-    <div class="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <x-field for="user_search" label="Rechercher (nom, email)" class="sm:col-span-2 lg:col-span-1">
+    <div class="mt-6 flex flex-wrap gap-3 *:min-w-0 *:grow">
+        <x-field for="user_search" label="Rechercher (nom, email)" class="basis-64">
             <x-input type="search" wire:model.live.debounce.300ms="search" maxlength="255" placeholder="Ex. : martin" />
         </x-field>
         <x-field for="user_role" label="Rôle">

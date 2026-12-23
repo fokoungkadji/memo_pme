@@ -7,8 +7,8 @@
 
     <x-admin-nav current="documents" class="mt-6" />
 
-    <div class="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <x-field for="document_search" label="Rechercher (titre, propriétaire)" class="sm:col-span-2">
+    <div class="mt-6 flex flex-wrap gap-3 *:min-w-0 *:grow">
+        <x-field for="document_search" label="Rechercher (titre, propriétaire)" class="basis-64">
             <x-input type="search" wire:model.live.debounce.300ms="search" maxlength="255" placeholder="Ex. : contrat ou martin" />
         </x-field>
         <x-field for="document_type" label="Format">

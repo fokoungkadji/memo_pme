@@ -4,6 +4,7 @@ namespace Tests\Feature\Security;
 
 use App\Models\Document;
 use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
@@ -12,6 +13,8 @@ use Tests\TestCase;
  */
 class PrivatePagesCachingTest extends TestCase
 {
+    use RefreshDatabase;
+
     public function test_connected_pages_forbid_caching(): void
     {
         $user = User::factory()->create();

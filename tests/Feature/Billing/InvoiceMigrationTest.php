@@ -9,6 +9,7 @@ use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Tests\Feature\TruncatesTablesAfterEach;
 use Tests\TestCase;
 
 /**
@@ -17,29 +18,19 @@ use Tests\TestCase;
  */
 class InvoiceMigrationTest extends TestCase
 {
-    use DatabaseTruncation;
+    use DatabaseTruncation, TruncatesTablesAfterEach;
 
     private const SNAPSHOT_MIGRATION = 'database/migrations/2026_12_23_004436_add_snapshot_and_sequence_to_invoices.php';
 
     private const SUBJECT_MIGRATION = 'database/migrations/2026_12_23_005147_allow_invoice_subjects_in_activity_logs.php';
 
     /**
-     * Remet la base à jour même si le test a échoué en route, puis la vide : les tests suivants
-     * s'appuient sur une transaction annulée et ne doivent trouver aucune ligne.
+     * Remet la base à jour même si le test a échoué en route ; TruncatesTablesAfterEach la vide
+     * ensuite (les tests suivants s'appuient sur une transaction annulée).
      */
     protected function tearDown(): void
     {
         Artisan::call('migrate', ['--force' => true]);
-
-        Schema::disableForeignKeyConstraints();
-
-        foreach (Schema::getTableListing(schemaQualified: false) as $table) {
-            if ($table !== 'migrations') {
-                DB::table($table)->truncate();
-            }
-        }
-
-        Schema::enableForeignKeyConstraints();
 
         parent::tearDown();
     }
