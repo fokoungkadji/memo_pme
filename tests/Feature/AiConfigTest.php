@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use Illuminate\Support\Env;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class AiConfigTest extends TestCase
@@ -10,26 +11,103 @@ class AiConfigTest extends TestCase
     public function test_the_llm_block_is_defined(): void
     {
         $this->assertIsArray(config('ai.llm'));
-        $this->assertSame(['provider', 'url', 'key', 'model'], array_keys(config('ai.llm')));
+        $this->assertSame(
+            ['provider', 'url', 'key', 'model', 'temperature', 'max_tokens', 'connect_timeout', 'timeout', 'keep_alive'],
+            array_keys(config('ai.llm')),
+        );
     }
 
     public function test_the_embeddings_block_is_defined(): void
     {
         $this->assertIsArray(config('ai.embeddings'));
-        $this->assertSame(['provider', 'url', 'key', 'model', 'dim'], array_keys(config('ai.embeddings')));
+        $this->assertSame(
+            ['provider', 'url', 'key', 'model', 'dim', 'connect_timeout', 'timeout', 'keep_alive', 'batch_size'],
+            array_keys(config('ai.embeddings')),
+        );
     }
 
-    public function test_top_k_defaults_to_five(): void
+    public function test_the_rag_block_is_defined(): void
     {
-        $config = $this->loadAiConfigWith('RAG_TOP_K', null);
-
-        $this->assertSame(5, $config['rag']['top_k']);
+        $this->assertSame(['top_k', 'chunk_characters'], array_keys(config('ai.rag')));
     }
 
-    public function test_negative_numbers_are_rejected(): void
+    /**
+     * Valeurs décidées à la tâche 18.1 (scripts/llm-bench/RAPPORT.md).
+     *
+     * @return array<string, array{string, string, int|float|null}>
+     */
+    public static function defaults(): array
     {
-        $this->assertSame(5, $this->loadAiConfigWith('RAG_TOP_K', '-1')['rag']['top_k']);
-        $this->assertNull($this->loadAiConfigWith('EMBED_DIM', '-1')['embeddings']['dim']);
+        return [
+            '4 extraits' => ['RAG_TOP_K', 'rag.top_k', 4],
+            'extraits de 500 caractères' => ['RAG_CHUNK_CHARACTERS', 'rag.chunk_characters', 500],
+            'réponse de 300 tokens' => ['LLM_MAX_TOKENS', 'llm.max_tokens', 300],
+            'température basse' => ['LLM_TEMPERATURE', 'llm.temperature', 0.2],
+            'connexion au LLM' => ['LLM_CONNECT_TIMEOUT', 'llm.connect_timeout', 10],
+            'réponse du LLM avant les 180 s du navigateur' => ['LLM_TIMEOUT', 'llm.timeout', 150],
+            'keep_alive du LLM laissé au serveur' => ['LLM_KEEP_ALIVE', 'llm.keep_alive', null],
+            'connexion aux embeddings' => ['EMBED_CONNECT_TIMEOUT', 'embeddings.connect_timeout', 10],
+            'réponse des embeddings' => ['EMBED_TIMEOUT', 'embeddings.timeout', 60],
+            'keep_alive des embeddings laissé au serveur' => ['EMBED_KEEP_ALIVE', 'embeddings.keep_alive', null],
+            'lots de 16 textes' => ['EMBED_BATCH_SIZE', 'embeddings.batch_size', 16],
+        ];
+    }
+
+    #[DataProvider('defaults')]
+    public function test_a_missing_variable_gives_the_default_value(string $variable, string $key, int|float|null $expected): void
+    {
+        $this->assertSame($expected, data_get($this->loadAiConfigWith($variable, null), $key));
+    }
+
+    /**
+     * @return array<string, array{string, string, string, int|float|string|null}>
+     */
+    public static function overrides(): array
+    {
+        return [
+            'nombre de tokens' => ['LLM_MAX_TOKENS', 'llm.max_tokens', '500', 500],
+            'température' => ['LLM_TEMPERATURE', 'llm.temperature', '0.7', 0.7],
+            'température nulle' => ['LLM_TEMPERATURE', 'llm.temperature', '0', 0.0],
+            'keep_alive' => ['LLM_KEEP_ALIVE', 'llm.keep_alive', '10m', '10m'],
+            'keep_alive zéro (décharger aussitôt)' => ['EMBED_KEEP_ALIVE', 'embeddings.keep_alive', '0', '0'],
+            'keep_alive vide' => ['LLM_KEEP_ALIVE', 'llm.keep_alive', '', null],
+            'taille des lots' => ['EMBED_BATCH_SIZE', 'embeddings.batch_size', '32', 32],
+        ];
+    }
+
+    #[DataProvider('overrides')]
+    public function test_a_variable_replaces_the_default_value(string $variable, string $key, string $value, int|float|string|null $expected): void
+    {
+        $this->assertSame($expected, data_get($this->loadAiConfigWith($variable, $value), $key));
+    }
+
+    /**
+     * @return array<string, array{string, string, string, int|float|null}>
+     */
+    public static function invalidValues(): array
+    {
+        return [
+            'top_k négatif' => ['RAG_TOP_K', 'rag.top_k', '-1', 4],
+            'dimension négative' => ['EMBED_DIM', 'embeddings.dim', '-1', null],
+            'tokens négatifs' => ['LLM_MAX_TOKENS', 'llm.max_tokens', '-5', 300],
+            'délai nul' => ['LLM_TIMEOUT', 'llm.timeout', '0', 150],
+            'température négative' => ['LLM_TEMPERATURE', 'llm.temperature', '-0.5', 0.2],
+            'température trop haute' => ['LLM_TEMPERATURE', 'llm.temperature', '3', 0.2],
+            'température illisible' => ['LLM_TEMPERATURE', 'llm.temperature', 'basse', 0.2],
+            'taille de lot illisible' => ['EMBED_BATCH_SIZE', 'embeddings.batch_size', 'beaucoup', 16],
+        ];
+    }
+
+    #[DataProvider('invalidValues')]
+    public function test_an_invalid_value_gives_the_default_value(string $variable, string $key, string $value, int|float|null $expected): void
+    {
+        $this->assertSame($expected, data_get($this->loadAiConfigWith($variable, $value), $key));
+    }
+
+    public function test_the_test_suite_never_uses_a_real_provider(): void
+    {
+        $this->assertSame('fake', config('ai.llm.provider'));
+        $this->assertSame('fake', config('ai.embeddings.provider'));
     }
 
     /**

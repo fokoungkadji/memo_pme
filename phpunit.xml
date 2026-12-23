@@ -32,6 +32,13 @@
         <env name="DB_DATABASE" value="test_memo_pme"/>
         <env name="DB_URL" value=""/>
         <env name="EMBED_DIM" value="768"/>
+        <!-- Faux fournisseurs d'IA : la suite de tests n'appelle jamais une vraie IA. -->
+        <env name="LLM_PROVIDER" value="fake"/>
+        <env name="LLM_API_URL" value=""/>
+        <env name="LLM_MODEL" value="fake-llm"/>
+        <env name="EMBED_PROVIDER" value="fake"/>
+        <env name="EMBED_API_URL" value=""/>
+        <env name="EMBED_MODEL" value="fake-embed"/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
