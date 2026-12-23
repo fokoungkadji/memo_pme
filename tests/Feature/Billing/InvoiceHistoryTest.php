@@ -105,4 +105,13 @@ class InvoiceHistoryTest extends TestCase
             ->assertSee(route('admin.purchases.invoice', $invoice->purchase_id), false)
             ->assertDontSee(route('credits.invoice', $invoice->purchase_id), false);
     }
+
+    public function test_each_download_link_names_its_invoice_for_screen_readers(): void
+    {
+        $user = User::factory()->create();
+        $invoice = $this->readyInvoice($user);
+
+        $this->actingAs($user)->get(route('credits.index'))
+            ->assertSee('Télécharger la facture<span class="sr-only"> '.$invoice->number.'</span>', false);
+    }
 }

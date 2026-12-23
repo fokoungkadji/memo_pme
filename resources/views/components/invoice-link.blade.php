@@ -19,7 +19,7 @@
             <p class="text-xs text-muted">Facture <span class="font-medium tabular-nums text-ink">{{ $invoice->number }}</span></p>
             <x-button size="sm" variant="secondary" :href="$url">
                 <x-icon name="arrow-down-tray" size="size-4" />
-                Télécharger la facture
+                Télécharger la facture<span class="sr-only"> {{ $invoice->number }}</span>
             </x-button>
         </div>
     @else

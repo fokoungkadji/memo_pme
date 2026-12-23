@@ -316,4 +316,25 @@ class UiComponentsTest extends TestCase
         $this->blade('<x-email-address address="a<b>@example.com" />')
             ->assertSee('a&lt;b&gt;<wbr>@example<wbr>.com', false);
     }
+
+    public function test_a_button_carries_a_spinner_shown_while_its_livewire_request_runs(): void
+    {
+        $this->blade('<x-button wire:click="save">Enregistrer</x-button>')
+            ->assertSee('<span class="button-spinner" aria-hidden="true"></span>', false);
+
+        $this->assertStringContainsString('[data-loading] > .button-spinner', (string) file_get_contents(resource_path('css/app.css')));
+        $this->assertStringContainsString('form[data-loading] button[type=\'submit\'] > .button-spinner', (string) file_get_contents(resource_path('css/app.css')));
+    }
+
+    public function test_a_link_button_has_no_spinner(): void
+    {
+        $this->blade('<x-button href="/documents">Documents</x-button>')
+            ->assertDontSee('button-spinner', false);
+    }
+
+    public function test_the_skip_link_is_44_pixels_high(): void
+    {
+        $this->blade('<x-skip-link />')
+            ->assertSee('inline-flex min-h-11 items-center', false);
+    }
 }

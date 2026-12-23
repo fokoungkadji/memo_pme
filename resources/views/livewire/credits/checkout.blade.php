@@ -1,7 +1,8 @@
 <div class="mx-auto max-w-xl">
     <x-page-header title="Paiement simulé" />
 
-    <x-alert type="warning" class="mt-4">
+    {{-- Mention permanente, pas un événement : role="note" (une alerte serait annoncée à chaque ouverture). --}}
+    <x-alert type="warning" role="note" class="mt-4">
         <strong class="font-semibold">Simulation de démonstration.</strong>
         Aucun argent n’est prélevé et aucune carte bancaire n’est demandée : vous choisissez vous-même le résultat du paiement.
     </x-alert>

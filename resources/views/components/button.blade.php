@@ -8,6 +8,9 @@
     Les attributs reçus (wire:*, x-*, aria-*, class) sont transmis tels quels.
     Taille : md (par défaut) ou sm (en-tête). Passer `size` plutôt que des classes de
     hauteur ou de marge : deux classes Tailwind concurrentes ne se remplacent pas.
+    Chargement : Livewire pose `data-loading` sur l'élément qui a lancé la requête (le
+    bouton, ou le formulaire pour un envoi) ; le petit cercle `.button-spinner` (app.css)
+    s'affiche alors dans le bouton, en plus de l'opacité réduite des boutons désactivés.
 --}}
 @php
     $sizes = [
@@ -31,5 +34,5 @@
 @if ($href !== null)
     <a href="{{ $href }}" {{ $attributes->class($classes) }}>{{ $slot }}</a>
 @else
-    <button type="{{ $type }}" {{ $attributes->class($classes) }}>{{ $slot }}</button>
+    <button type="{{ $type }}" {{ $attributes->class($classes) }}>{{ $slot }}<span class="button-spinner" aria-hidden="true"></span></button>
 @endif
