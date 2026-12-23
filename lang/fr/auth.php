@@ -4,6 +4,7 @@ return [
     'failed' => 'Ces identifiants ne correspondent à aucun compte. Vérifiez votre adresse email et votre mot de passe.',
     'password' => 'Le mot de passe saisi est incorrect.',
     'password_throttle' => 'Trop de tentatives. Réessayez dans :delay.',
+    'session_expired' => 'Votre session a expiré. Reconnectez-vous pour continuer.',
     'throttle' => 'Trop de tentatives de connexion. Réessayez dans :delay.',
     'inactive' => 'Votre compte est désactivé. Contactez l’administrateur pour le réactiver.',
     'register_throttle' => 'Trop de créations de compte depuis cette connexion. Réessayez dans :delay.',

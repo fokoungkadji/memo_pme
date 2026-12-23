@@ -5,6 +5,10 @@
         <a href="{{ route('register') }}" class="link" wire:navigate>Créer un compte</a>
     </p>
 
+    @if ($sessionExpired)
+        <x-alert type="warning" class="mt-4">{{ __('auth.session_expired') }}</x-alert>
+    @endif
+
     @if (session('status'))
         <x-alert type="success" class="mt-4">{{ session('status') }}</x-alert>
     @endif

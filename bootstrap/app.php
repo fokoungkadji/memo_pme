@@ -8,6 +8,7 @@ use App\Http\Middleware\LimitApiRequestsByIp;
 use App\Http\Middleware\PreventPrivatePageCaching;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetNoReferrerPolicy;
+use App\Livewire\Auth\Login;
 use App\Livewire\Auth\VerifyEmail;
 use App\Support\ThemePreference;
 use Illuminate\Contracts\Auth\Middleware\AuthenticatesRequests;
@@ -63,7 +64,14 @@ return Application::configure(basePath: dirname(__DIR__))
         // Limite par IP de l'API : avant l'authentification, sinon un jeton faux n'est jamais compté.
         $middleware->prependToPriorityList(before: AuthenticatesRequests::class, prepend: LimitApiRequestsByIp::class);
 
-        $middleware->redirectGuestsTo(fn () => route('login'));
+        // Un invité qui lance une action (formulaire, requête Livewire) avait une session : elle a expiré
+        // ou a été fermée dans un autre onglet. La page de connexion le lui dit (paramètre d'adresse,
+        // qui survit au suivi de la redirection par fetch puis au rechargement par Livewire).
+        // request() et non la requête reçue : Livewire rejoue les middlewares de la page sur une
+        // copie en GET de son adresse, alors que la vraie requête est l'envoi (POST) de l'action.
+        $middleware->redirectGuestsTo(fn () => in_array(request()->method(), ['GET', 'HEAD'], true)
+            ? route('login')
+            : route('login', ['session' => Login::SESSION_EXPIRED]));
         $middleware->redirectUsersTo(fn () => route('dashboard'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
