@@ -7,6 +7,7 @@ use App\Livewire\Admin\ActivityLogIndex;
 use App\Models\ActivityLog;
 use App\Models\Document;
 use App\Models\User;
+use App\Services\ActivityLogger;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Livewire\Livewire;
@@ -290,5 +291,23 @@ class ActivityLogIndexTest extends TestCase
             ->test(ActivityLogIndex::class)
             ->assertDontSee('ce filtre est ignoré')
             ->assertDontSee('est après la date de fin');
+    }
+
+    public function test_a_document_action_shows_the_title_it_had_then_and_says_when_it_is_gone(): void
+    {
+        $owner = User::factory()->create();
+        $kept = Document::factory()->for($owner)->create(['title' => 'Nouveau titre']);
+        $logger = app(ActivityLogger::class);
+        $logger->record(ActivityAction::DocumentUpload, $owner, $kept);
+        $kept->forceFill(['title' => 'Titre changé ensuite'])->save();
+        $gone = Document::factory()->for($owner)->create(['title' => 'Ancien devis']);
+        $logger->record(ActivityAction::DocumentDelete, $owner, $gone);
+        $gone->delete();
+
+        Livewire::actingAs($this->admin)
+            ->test(ActivityLogIndex::class)
+            ->assertSee('Nouveau titre')
+            ->assertSee(route('admin.documents.show', $kept->id), false)
+            ->assertSee('« Ancien devis » (supprimé)');
     }
 }

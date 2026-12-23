@@ -231,6 +231,6 @@ class PurchaseServiceTest extends TestCase
             ActivityAction::SubscriptionStarted,
             ActivityAction::PurchaseCompleted,
         ], $actions);
-        $this->assertSame(['id', 'user_id', 'action', 'subject_type', 'subject_id', 'channel', 'ip_address', 'created_at'], array_keys(ActivityLog::query()->firstOrFail()->getAttributes()));
+        $this->assertSame(['id', 'user_id', 'action', 'subject_type', 'subject_id', 'subject_label', 'channel', 'ip_address', 'created_at'], array_keys(ActivityLog::query()->firstOrFail()->getAttributes()));
     }
 }

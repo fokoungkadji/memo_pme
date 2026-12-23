@@ -18,6 +18,7 @@ use Illuminate\Support\Carbon;
  * @property ActivityAction $action
  * @property ActivitySubject|null $subject_type
  * @property int|null $subject_id
+ * @property string|null $subject_label
  * @property ActivityChannel|null $channel
  * @property Carbon|null $created_at
  */

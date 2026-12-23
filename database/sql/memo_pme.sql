@@ -24,6 +24,7 @@ CREATE TABLE `activity_logs` (
   `action` varchar(255) NOT NULL,
   `subject_type` enum('user','document','invoice') DEFAULT NULL,
   `subject_id` bigint(20) unsigned DEFAULT NULL,
+  `subject_label` varchar(255) DEFAULT NULL,
   `channel` enum('web','api') DEFAULT NULL,
   `ip_address` varchar(45) DEFAULT NULL,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
@@ -403,6 +404,7 @@ INSERT INTO `migrations` VALUES
 (20,'2026_12_22_235820_create_subscriptions_table',1),
 (21,'2026_12_23_004436_add_snapshot_and_sequence_to_invoices',1),
 (22,'2026_12_23_005147_allow_invoice_subjects_in_activity_logs',1),
-(23,'2026_12_23_015345_add_channel_to_activity_logs_table',1);
+(23,'2026_12_23_015345_add_channel_to_activity_logs_table',1),
+(24,'2026_12_23_152524_add_subject_label_to_activity_logs_table',1);
 COMMIT;
 SET AUTOCOMMIT=@OLD_AUTOCOMMIT;

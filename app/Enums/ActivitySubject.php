@@ -4,7 +4,8 @@ namespace App\Enums;
 
 /**
  * Type de la cible d'une action du journal (`activity_logs.subject_type`) : le compte
- * désactivé ou supprimé, le document consulté ou supprimé par un administrateur.
+ * désactivé ou supprimé, le document déposé, supprimé ou consulté (avec son titre du moment
+ * dans `subject_label`), la facture téléchargée.
  *
  * La colonne `subject_id` n'a pas de clé étrangère : la ligne garde l'identifiant de
  * la cible après sa suppression (« utilisateur n° 12 »).

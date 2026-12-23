@@ -3,6 +3,7 @@
 namespace Tests\Feature\Documents;
 
 use App\Enums\ActivityAction;
+use App\Enums\ActivitySubject;
 use App\Livewire\Documents\ShowDocument;
 use App\Models\ActivityLog;
 use App\Models\Document;
@@ -153,5 +154,21 @@ class DeleteDocumentTest extends TestCase
         Storage::disk('documents')->put($document->file_path, 'contenu');
 
         return $document;
+    }
+
+    public function test_the_deletion_log_keeps_the_title_of_the_deleted_document(): void
+    {
+        $user = User::factory()->create();
+        $document = $this->storedDocumentFor($user);
+        $document->forceFill(['title' => 'Bilan annuel'])->save();
+
+        Livewire::actingAs($user)
+            ->test(ShowDocument::class, ['document' => $document->id])
+            ->call('delete');
+
+        $log = ActivityLog::query()->sole();
+        $this->assertSame(ActivitySubject::Document, $log->subject_type);
+        $this->assertSame($document->id, $log->subject_id);
+        $this->assertSame('Bilan annuel', $log->subject_label);
     }
 }

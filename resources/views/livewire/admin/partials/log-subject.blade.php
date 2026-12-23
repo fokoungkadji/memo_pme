@@ -1,6 +1,7 @@
 {{--
-    Cible d'une action du journal (compte ou document visé par un administrateur) :
-    lien si elle existe encore, sinon son numéro et « supprimé ».
+    Cible d'une action du journal (compte, document ou facture) : lien si elle existe
+    encore, sinon son numéro et « supprimé ». Un document est nommé par son titre au
+    moment de l'action (`subject_label`), ou par son titre actuel pour une ligne plus ancienne.
 --}}
 @if ($log->subject_type === \App\Enums\ActivitySubject::User)
     @if (isset($subjects['user'][$log->subject_id]))
@@ -10,7 +11,9 @@
     @endif
 @elseif ($log->subject_type === \App\Enums\ActivitySubject::Document)
     @if (isset($subjects['document'][$log->subject_id]))
-        <a href="{{ route('admin.documents.show', $log->subject_id) }}" class="link break-words">{{ $subjects['document'][$log->subject_id]->title }}</a>
+        <a href="{{ route('admin.documents.show', $log->subject_id) }}" class="link break-words">{{ $log->subject_label ?? $subjects['document'][$log->subject_id]->title }}</a>
+    @elseif ($log->subject_label !== null)
+        <span class="break-words text-muted">« {{ $log->subject_label }} » (supprimé)</span>
     @else
         <span class="text-muted">Document n° {{ $log->subject_id }} (supprimé)</span>
     @endif
