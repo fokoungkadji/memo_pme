@@ -78,12 +78,21 @@ class CreditServiceTest extends TestCase
     {
         $user = $this->userWith(free: 0, credits: 0);
         Subscription::factory()->for($user)->expired()->create(['requests_left' => 50]);
-        Subscription::factory()->for($user)->create(['requests_left' => 50, 'current_period_ends_at' => now()->subSecond()]);
+        Subscription::factory()->for($user)->cancelled()->create(['requests_left' => 50, 'current_period_ends_at' => now()->subSecond()]);
 
         $this->assertFalse($this->service()->canMakeRequest($user));
         $this->expectException(InsufficientCreditsException::class);
 
         $this->service()->consumeRequest($user);
+    }
+
+    public function test_an_active_subscription_stays_usable_until_the_renewal_has_run(): void
+    {
+        $user = $this->userWith(free: 0, credits: 5);
+        Subscription::factory()->for($user)->create(['requests_left' => 2, 'current_period_ends_at' => now()->subMinutes(10)]);
+
+        $this->assertSame(CreditSource::Subscription, $this->service()->consumeRequest($user));
+        $this->assertSame(5, $user->fresh()->credits_balance);
     }
 
     public function test_a_cancelled_subscription_is_usable_until_the_end_of_its_period(): void
@@ -159,6 +168,17 @@ class CreditServiceTest extends TestCase
         $this->assertSame(1, $user->fresh()->free_requests_left);
         $this->assertSame(1, $user->fresh()->credits_balance);
         $this->assertSame(1, Subscription::query()->firstOrFail()->requests_left);
+    }
+
+    public function test_a_refund_cannot_push_the_subscription_above_its_quota(): void
+    {
+        $user = $this->userWith(free: 0, credits: 0);
+        Subscription::factory()->for($user)->create(['requests_per_period' => 300, 'requests_left' => 300]);
+
+        $this->service()->refundRequest($user, CreditSource::Subscription);
+
+        $this->assertSame(300, Subscription::query()->firstOrFail()->requests_left);
+        $this->assertSame(0, $user->fresh()->credits_balance);
     }
 
     public function test_a_refund_of_a_vanished_subscription_becomes_a_credit(): void

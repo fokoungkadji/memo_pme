@@ -69,7 +69,6 @@ class SubscriptionService
             $subscription = Subscription::query()
                 ->where('user_id', $user->getKey())
                 ->where('status', SubscriptionStatus::Active->value)
-                ->where('current_period_ends_at', '>', now())
                 ->lockForUpdate()
                 ->first();
 
@@ -121,13 +120,20 @@ class SubscriptionService
     }
 
     /**
-     * Passe à « expiré » les abonnements résiliés dont la période payée est terminée.
+     * Passe à « expiré » les abonnements dont la période est terminée et qui ne seront
+     * pas renouvelés : résiliés, ou actifs mais d'un compte désactivé (on ne débite pas
+     * un compte désactivé, et un compte réactivé des mois plus tard n'est pas facturé à
+     * son insu : il se réabonne s'il le souhaite).
      */
     public function expireEnded(): int
     {
         return Subscription::query()
-            ->where('status', SubscriptionStatus::Cancelled->value)
             ->where('current_period_ends_at', '<=', now())
+            ->where(fn ($query) => $query
+                ->where('status', SubscriptionStatus::Cancelled->value)
+                ->orWhere(fn ($active) => $active
+                    ->where('status', SubscriptionStatus::Active->value)
+                    ->whereHas('user', fn ($user) => $user->where('is_active', false))))
             ->update(['status' => SubscriptionStatus::Expired->value]);
     }
 
@@ -151,7 +157,13 @@ class SubscriptionService
             }
 
             $offer = $this->catalog->subscription();
-            $newEnd = $this->endOfPeriodFrom(now());
+            // La date de facturation reste celle de l'abonnement (fin précédente + une période) ;
+            // après une longue interruption du renouvellement, on repart d'aujourd'hui.
+            $newEnd = $this->endOfPeriodFrom($subscription->current_period_ends_at);
+
+            if ($newEnd->isPast()) {
+                $newEnd = $this->endOfPeriodFrom(now());
+            }
 
             $purchase = new Purchase([
                 'type' => PurchaseType::Subscription,

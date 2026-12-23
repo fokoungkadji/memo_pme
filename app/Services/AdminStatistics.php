@@ -68,7 +68,6 @@ class AdminStatistics
             'pending' => (int) ($row->pending ?? 0),
             'activeSubscriptions' => Subscription::query()
                 ->where('status', SubscriptionStatus::Active->value)
-                ->where('current_period_ends_at', '>', now())
                 ->count(),
         ];
     }

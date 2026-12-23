@@ -18,7 +18,8 @@
 </head>
 @php
     $user = auth()->user();
-    $balance = $user === null ? null : app(\App\Services\CreditService::class)->balance($user);
+    // Soldes déjà dans le modèle de l'utilisateur ; seul le quota d'abonnement demande une requête.
+    $subscriptionRequests = $user === null ? 0 : (int) \App\Models\Subscription::query()->usable()->where('user_id', $user->id)->value('requests_left');
     // Barre repliée sur ordinateur : cookie `sidebar` écrit par le navigateur (non chiffré,
     // bootstrap/app.php). Seule la valeur '1' la replie ; le cookie n'est jamais affiché.
     $sidebarCollapsed = request()->cookie('sidebar') === '1';
@@ -112,14 +113,14 @@
                               x-text="name">{{ $user?->name }}</span>
                     </a>
                     <p class="mt-0.5 text-xs text-muted tabular-nums">
-                        {{ trans_choice(':count crédit|:count crédits', $balance?->credits ?? 0) }}
+                        {{ trans_choice(':count crédit|:count crédits', $user?->credits_balance ?? 0) }}
                     </p>
                     <p class="text-xs text-muted tabular-nums">
-                        {{ trans_choice(':count question offerte|:count questions offertes', $balance?->freeRequests ?? 0) }}
+                        {{ trans_choice(':count question offerte|:count questions offertes', $user?->free_requests_left ?? 0) }}
                     </p>
-                    @if (($balance?->subscriptionRequests ?? 0) > 0)
+                    @if ($subscriptionRequests > 0)
                         <p class="text-xs text-muted tabular-nums">
-                            {{ trans_choice(':count requête d’abonnement|:count requêtes d’abonnement', $balance->subscriptionRequests) }}
+                            {{ trans_choice(':count requête d’abonnement|:count requêtes d’abonnement', $subscriptionRequests) }}
                         </p>
                     @endif
                 </div>

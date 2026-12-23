@@ -40,17 +40,23 @@ class Subscription extends Model
     }
 
     /**
-     * Abonnement dont on peut encore consommer le quota : actif, ou résilié mais
-     * dont la période payée n'est pas terminée.
+     * Abonnement dont on peut encore consommer le quota : actif (même si sa période vient
+     * de finir : le renouvellement horaire ne l'a pas encore traité, le quota payé ne
+     * disparaît pas et un second abonnement reste refusé), ou résilié mais dont la période
+     * payée n'est pas terminée. Un abonnement actif dont le renouvellement est impossible
+     * (compte désactivé) est expiré par `SubscriptionService::expireEnded()`.
      *
      * @param  Builder<Subscription>  $query
      * @return Builder<Subscription>
      */
     public function scopeUsable(Builder $query): Builder
     {
-        return $query
-            ->whereIn('status', [SubscriptionStatus::Active->value, SubscriptionStatus::Cancelled->value])
-            ->where('current_period_ends_at', '>', now());
+        return $query->where(function (Builder $query): void {
+            $query->where('status', SubscriptionStatus::Active->value)
+                ->orWhere(fn (Builder $cancelled) => $cancelled
+                    ->where('status', SubscriptionStatus::Cancelled->value)
+                    ->where('current_period_ends_at', '>', now()));
+        });
     }
 
     /**

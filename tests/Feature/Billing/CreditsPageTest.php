@@ -155,11 +155,11 @@ class CreditsPageTest extends TestCase
         $component = Livewire::actingAs($user)->test(CreditsPage::class);
 
         for ($i = 0; $i < (int) config('billing.actions_per_minute'); $i++) {
-            $component->call('choose', 'pack-50');
+            $component->call('choose', 'pack-50')->assertHasNoErrors();
         }
 
         $component->call('choose', 'pack-50')->assertHasErrors('offer');
-        $this->assertSame((int) config('billing.actions_per_minute'), Purchase::query()->count());
+        $this->assertSame(1, Purchase::query()->count());
     }
 
     public function test_an_unverified_account_cannot_open_the_page(): void

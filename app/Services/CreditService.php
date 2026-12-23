@@ -121,7 +121,11 @@ class CreditService
             $subscription = $source === CreditSource::Subscription ? $this->lockUsableSubscription($user) : null;
 
             if ($subscription !== null) {
-                $subscription->increment('requests_left');
+                // Plafonné au quota : si la période a été renouvelée entre-temps, le quota est
+                // déjà plein et la requête rendue ne doit pas le dépasser.
+                if ($subscription->requests_left < $subscription->requests_per_period) {
+                    $subscription->increment('requests_left');
+                }
 
                 return;
             }

@@ -51,6 +51,42 @@ class PurchaseServiceTest extends TestCase
         $this->assertStringStartsWith('sim_', $purchase->payment_reference);
     }
 
+    public function test_choosing_the_same_offer_again_resumes_the_pending_purchase(): void
+    {
+        $user = User::factory()->create();
+
+        $first = $this->service()->start($user, 'pack-50');
+        $second = $this->service()->start($user, 'pack-50');
+        $other = $this->service()->start($user, 'pack-200');
+
+        $this->assertSame($first->id, $second->id);
+        $this->assertNotSame($first->id, $other->id);
+        $this->assertSame(2, Purchase::query()->count());
+    }
+
+    public function test_a_paid_or_failed_purchase_is_not_resumed(): void
+    {
+        $user = User::factory()->create();
+        $first = $this->service()->start($user, 'pack-50');
+        $this->service()->fail($first);
+
+        $second = $this->service()->start($user, 'pack-50');
+
+        $this->assertNotSame($first->id, $second->id);
+    }
+
+    public function test_a_pending_purchase_at_an_old_price_is_not_resumed(): void
+    {
+        $user = User::factory()->create();
+        $old = $this->service()->start($user, 'pack-50');
+        config(['billing.packs.pack-50.price_cents' => 590]);
+
+        $new = $this->service()->start($user, 'pack-50');
+
+        $this->assertNotSame($old->id, $new->id);
+        $this->assertSame(590, $new->amount_cents);
+    }
+
     public function test_an_unknown_offer_is_refused_and_creates_nothing(): void
     {
         $user = User::factory()->create();

@@ -48,6 +48,22 @@ class PurchaseService
                 throw new SubscriptionAlreadyActiveException;
             }
 
+            // Un clic répété (retour arrière, double clic) reprend l'achat en attente de la même
+            // offre au même prix au lieu d'en créer un autre.
+            $existing = Purchase::query()
+                ->where('user_id', $user->getKey())
+                ->where('status', PaymentStatus::Pending->value)
+                ->where('type', $offer->type->value)
+                ->where('label', $offer->label)
+                ->where('credits', $offer->requests)
+                ->where('amount_cents', $offer->priceCents)
+                ->latest('id')
+                ->first();
+
+            if ($existing !== null) {
+                return $existing;
+            }
+
             $purchase = new Purchase([
                 'type' => $offer->type,
                 'label' => $offer->label,

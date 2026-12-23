@@ -7,10 +7,12 @@ use App\Enums\PaymentStatus;
 use App\Enums\PurchaseType;
 use App\Enums\SubscriptionStatus;
 use App\Events\PurchaseCompleted;
+use App\Exceptions\SubscriptionAlreadyActiveException;
 use App\Models\ActivityLog;
 use App\Models\Purchase;
 use App\Models\Subscription;
 use App\Models\User;
+use App\Services\PurchaseService;
 use App\Services\SubscriptionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
@@ -129,13 +131,56 @@ class SubscriptionServiceTest extends TestCase
         $this->assertSame(9, $cancelled->fresh()->requests_left);
     }
 
-    public function test_a_deactivated_account_is_not_charged(): void
+    public function test_a_deactivated_account_is_not_charged_and_its_subscription_lapses(): void
     {
         $user = User::factory()->inactive()->create();
-        Subscription::factory()->due()->for($user)->create();
+        $subscription = Subscription::factory()->due()->for($user)->create();
 
         $this->assertSame(0, $this->service()->renewDue());
         $this->assertSame(0, Purchase::query()->count());
+        $this->assertSame(SubscriptionStatus::Expired, $subscription->fresh()->status);
+
+        $user->forceFill(['is_active' => true])->save();
+        $this->assertSame(0, $this->service()->renewDue());
+    }
+
+    public function test_the_billing_date_follows_the_previous_end_not_the_moment_of_the_job(): void
+    {
+        $this->travelTo(now()->startOfDay()->addHours(11));
+        $end = now()->subMinutes(55);
+        $subscription = Subscription::factory()->create(['started_at' => $end->copy()->subMonth(), 'current_period_ends_at' => $end]);
+
+        $this->service()->renewDue();
+
+        $this->assertTrue($subscription->fresh()->current_period_ends_at->equalTo($end->copy()->addMonthNoOverflow()));
+    }
+
+    public function test_after_a_long_interruption_the_period_restarts_from_today(): void
+    {
+        $subscription = Subscription::factory()->create(['started_at' => now()->subMonths(5), 'current_period_ends_at' => now()->subMonths(3)]);
+
+        $this->service()->renewDue();
+
+        $this->assertTrue($subscription->fresh()->current_period_ends_at->isFuture());
+        $this->assertSame(1, Purchase::query()->count());
+    }
+
+    public function test_an_active_subscription_cannot_be_bought_again_while_it_waits_for_its_renewal(): void
+    {
+        $user = User::factory()->create();
+        Subscription::factory()->due()->for($user)->create();
+
+        $this->expectException(SubscriptionAlreadyActiveException::class);
+
+        app(PurchaseService::class)->start($user, 'monthly');
+    }
+
+    public function test_an_active_subscription_waiting_for_its_renewal_can_still_be_cancelled(): void
+    {
+        $user = User::factory()->create();
+        Subscription::factory()->due()->for($user)->create();
+
+        $this->assertTrue($this->service()->cancel($user));
     }
 
     public function test_the_command_renews_and_reports(): void
