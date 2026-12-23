@@ -7,7 +7,7 @@
 
     <x-admin-nav current="activity" class="mt-6" />
 
-    <div class="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+    <div class="mt-6 flex flex-wrap gap-3 *:min-w-0 *:grow">
         <x-field for="log_action" label="Action">
             <x-input as="select" wire:model.live="action">
                 <option value="">Toutes</option>
@@ -16,7 +16,7 @@
                 @endforeach
             </x-input>
         </x-field>
-        <x-field for="log_user" label="Email de l’utilisateur">
+        <x-field for="log_user" label="Email de l’utilisateur" class="basis-64">
             <x-input type="search" wire:model.live.debounce.300ms="user" maxlength="255" placeholder="Ex. : alice@" />
         </x-field>
         <x-field for="log_from" label="Du">
