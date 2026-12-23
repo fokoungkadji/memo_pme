@@ -47,6 +47,44 @@ return [
     ],
 
     /*
+    | TVA appliquée aux ventes, en points de base (2000 = 20 %) : un entier, pour que les
+    | montants restent des centimes sans erreur d'arrondi. Les prix ci-dessous (packs et
+    | abonnement) sont des prix TTC : la facture en déduit le HT et la TVA.
+    */
+    'vat_rate_bp' => 2000,
+
+    /*
+    | Vendeur imprimé sur les factures. Valeurs fictives de démonstration : aucune société
+    | ni aucun identifiant réel. Une facture en garde une copie à sa création.
+    */
+    'seller' => [
+        'name' => 'Mémo_PME',
+        'address_lines' => ['12 rue de l\'Exemple', '75000 Paris', 'France'],
+        'siren' => '000 000 000',
+        'vat_number' => 'FR00 000000000',
+        'email' => 'facturation@example.test',
+    ],
+
+    /*
+    | Factures : préfixe du numéro (MEMO-2026-000001), disque privé des PDF, mention imprimée
+    | en haut de chaque facture, et libellé du mode de paiement.
+    */
+    'invoices' => [
+        'prefix' => 'MEMO',
+        'disk' => 'invoices',
+        'demo_notice' => 'Document de démonstration, paiement simulé, sans valeur comptable',
+        'payment_method' => 'Paiement simulé (démonstration)',
+
+        // La commande de rattrapage ne reprend un achat que cinq minutes après son paiement : le
+        // job normal (trois essais espacés de 10 et 60 s) a eu le temps de finir.
+        'retry_grace_minutes' => 5,
+
+        // Après ce nombre d'envois ratés (jobs et rattrapage compris), l'email est abandonné : erreur
+        // dans les logs et dans le journal de l'administration, la facture reste téléchargeable.
+        'email_max_attempts' => 5,
+    ],
+
+    /*
     | Abonnement mensuel : un quota de requêtes remis à zéro à chaque renouvellement.
     */
     'subscription' => [

@@ -102,7 +102,9 @@
         @endif
     </x-card>
 
-    <section class="mt-8" aria-labelledby="history-title">
+    {{-- Rafraîchi toutes les 5 s seulement tant qu'une facture payée n'a pas son PDF. --}}
+    <section class="mt-8" aria-labelledby="history-title"
+        @if ($purchases->contains(fn ($purchase): bool => $purchase->status === \App\Enums\PaymentStatus::Paid && $purchase->invoice?->pdf_path === null)) wire:poll.5s @endif>
         <h2 id="history-title" class="text-lg font-semibold text-ink">Historique de mes achats</h2>
 
         @if ($purchases->isEmpty())
@@ -127,6 +129,7 @@
                                 <x-button size="sm" variant="secondary" :href="route('credits.checkout', $purchase)">Reprendre</x-button>
                             @endif
                         </div>
+                        <x-invoice-link :purchase="$purchase" class="basis-full border-t border-line pt-3" />
                     </li>
                 @endforeach
             </ul>

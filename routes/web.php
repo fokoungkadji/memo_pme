@@ -1,8 +1,10 @@
 <?php
 
+use App\Http\Controllers\AdminDownloadInvoiceController;
 use App\Http\Controllers\Auth\LogoutController;
 use App\Http\Controllers\Auth\VerifyEmailController;
 use App\Http\Controllers\DownloadDocumentController;
+use App\Http\Controllers\DownloadInvoiceController;
 use App\Http\Controllers\ThemeController;
 use App\Livewire\Admin;
 use App\Livewire\Auth\ForgotPassword;
@@ -64,6 +66,9 @@ Route::middleware(['throttle:60,1', 'auth', 'auth.session', 'active'])->group(fu
         Route::get('/credits/paiement/{purchase}', Credits\Checkout::class)
             ->where('purchase', $documentId)
             ->name('credits.checkout');
+        Route::get('/credits/factures/{purchase}', DownloadInvoiceController::class)
+            ->where('purchase', $documentId)
+            ->name('credits.invoice');
 
         // Pages de la barre latérale pas encore construites : « Bientôt disponible ».
         Route::view('/assistant', 'coming-soon', ['title' => 'Assistant'])->name('assistant');
@@ -81,6 +86,9 @@ Route::middleware(['throttle:60,1', 'auth', 'auth.session', 'active'])->group(fu
                 ->where('document', $documentId)
                 ->name('documents.show');
             Route::get('/achats', Admin\PurchaseIndex::class)->name('purchases.index');
+            Route::get('/achats/{purchase}/facture', AdminDownloadInvoiceController::class)
+                ->where('purchase', $documentId)
+                ->name('purchases.invoice');
             Route::get('/journal', Admin\ActivityLogIndex::class)->name('activity.index');
         });
     });

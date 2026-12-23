@@ -4,7 +4,6 @@
 
 CREATE DATABASE IF NOT EXISTS `memo_pme` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE `memo_pme`;
-
 /*M!999999\- enable the sandbox mode */ 
 
 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT;
@@ -23,7 +22,7 @@ CREATE TABLE `activity_logs` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `user_id` bigint(20) unsigned DEFAULT NULL,
   `action` varchar(255) NOT NULL,
-  `subject_type` enum('user','document') DEFAULT NULL,
+  `subject_type` enum('user','document','invoice') DEFAULT NULL,
   `subject_id` bigint(20) unsigned DEFAULT NULL,
   `ip_address` varchar(45) DEFAULT NULL,
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
@@ -162,13 +161,29 @@ CREATE TABLE `failed_jobs` (
 SET character_set_client = @saved_cs_client;
 SET @saved_cs_client     = @@character_set_client;
 SET character_set_client = utf8mb4;
+CREATE TABLE `invoice_sequences` (
+  `year` smallint(5) unsigned NOT NULL,
+  `last_number` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`year`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+SET character_set_client = @saved_cs_client;
+SET @saved_cs_client     = @@character_set_client;
+SET character_set_client = utf8mb4;
 CREATE TABLE `invoices` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `purchase_id` bigint(20) unsigned NOT NULL,
   `number` varchar(255) NOT NULL,
   `issued_at` timestamp NOT NULL,
+  `subtotal_cents` int(10) unsigned NOT NULL,
+  `vat_cents` int(10) unsigned NOT NULL,
+  `total_cents` int(10) unsigned NOT NULL,
+  `vat_rate_bp` smallint(5) unsigned NOT NULL,
+  `currency` char(3) NOT NULL DEFAULT 'EUR',
+  `data` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL CHECK (json_valid(`data`)),
   `pdf_path` varchar(255) DEFAULT NULL,
   `xml_path` varchar(255) DEFAULT NULL,
+  `emailed_at` timestamp NULL DEFAULT NULL,
+  `email_attempts` tinyint(3) unsigned NOT NULL DEFAULT 0,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
@@ -241,7 +256,7 @@ CREATE TABLE `migrations` (
   `migration` varchar(255) NOT NULL,
   `batch` int(11) NOT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=20 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=23 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 SET character_set_client = @saved_cs_client;
 SET @saved_cs_client     = @@character_set_client;
 SET character_set_client = utf8mb4;
@@ -360,11 +375,10 @@ SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS;
 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION;
 /*M!100616 SET NOTE_VERBOSITY=@OLD_NOTE_VERBOSITY */;
 
-
--- Migrations déjà appliquées : 'php artisan migrate' n'a rien à rejouer après ce script.
-
 /*M!999999\- enable the sandbox mode */ 
 SET @OLD_AUTOCOMMIT=@@AUTOCOMMIT, @@AUTOCOMMIT=0;
+-- Migrations déjà appliquées : 'php artisan migrate' n'a rien à rejouer après ce script.
+
 INSERT INTO `migrations` VALUES
 (1,'0001_01_01_000000_create_users_table',1),
 (2,'0001_01_01_000001_create_cache_table',1),
@@ -385,6 +399,8 @@ INSERT INTO `migrations` VALUES
 (17,'2026_12_22_114553_add_theme_to_users_table',1),
 (18,'2026_12_22_225445_add_subject_columns_to_activity_logs_table',1),
 (19,'2026_12_22_225446_add_size_bytes_to_documents_table',1),
-(20,'2026_12_22_235820_create_subscriptions_table',1);
+(20,'2026_12_22_235820_create_subscriptions_table',1),
+(21,'2026_12_23_004436_add_snapshot_and_sequence_to_invoices',1),
+(22,'2026_12_23_005147_allow_invoice_subjects_in_activity_logs',1);
 COMMIT;
 SET AUTOCOMMIT=@OLD_AUTOCOMMIT;

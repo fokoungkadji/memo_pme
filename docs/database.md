@@ -91,16 +91,29 @@ erDiagram
     }
     invoices {
         bigint id PK
-        bigint purchase_id FK
-        string number UK
-        string pdf_path
-        string xml_path
+        bigint purchase_id FK "unique : une facture par achat"
+        string number UK "MEMO-2026-000001"
+        timestamp issued_at
+        int subtotal_cents "HT, copie figée"
+        int vat_cents "TVA, copie figée"
+        int total_cents "TTC, copie figée"
+        smallint vat_rate_bp "2000 = 20 %"
+        char currency
+        json data "copie figée : vendeur, client, ligne, totaux"
+        string pdf_path "nullable, disque privé invoices"
+        string xml_path "nullable, tâche 23"
+        timestamp emailed_at "nullable"
+        tinyint email_attempts "essais d'envoi ratés, abandon au maximum"
+    }
+    invoice_sequences {
+        smallint year PK
+        int last_number
     }
     activity_logs {
         bigint id PK
         bigint user_id FK "nullable"
         string action
-        enum subject_type "user, document, nullable"
+        enum subject_type "user, document, invoice, nullable"
         bigint subject_id "nullable, sans clé étrangère"
         string ip_address
     }
