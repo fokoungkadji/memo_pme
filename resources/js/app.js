@@ -265,6 +265,41 @@ const uploadProgress = () => ({
 });
 
 /**
+ * Choix d'un fichier (composant <x-file-input>) : affiche le nom du fichier choisi, ou
+ * « Aucun fichier choisi ». Quand le serveur abandonne le fichier (refusé, déposé, envoi en
+ * échec), la propriété Livewire repasse à null : le champ est vidé pour que l'écran ne montre
+ * pas un fichier qui ne partira plus.
+ */
+const fileInput = () => ({
+    name: '',
+
+    init() {
+        const model = this.$el.dataset.model;
+
+        if (model && this.$wire) {
+            this.$wire.$watch(model, (value) => {
+                if (!value) {
+                    this.clear();
+                }
+            });
+        }
+    },
+
+    get label() {
+        return this.name === '' ? 'Aucun fichier choisi' : this.name;
+    },
+
+    sync() {
+        this.name = this.$refs.input.files?.[0]?.name ?? '';
+    },
+
+    clear() {
+        this.$refs.input.value = '';
+        this.name = '';
+    },
+});
+
+/**
  * Liens de pagination : après un changement de page, ramène en haut de la liste
  * (la section qui contient la pagination), ou en haut de la page à défaut.
  */
@@ -607,6 +642,7 @@ document.addEventListener('alpine:init', () => {
     Alpine.data('adminDeleteAccount', adminDeleteAccount);
     Alpine.data('headerName', headerName);
     Alpine.data('uploadProgress', uploadProgress);
+    Alpine.data('fileInput', fileInput);
     Alpine.data('confirmDialog', confirmDialog);
     Alpine.data('copyToken', copyToken);
     Alpine.data('connectionAlert', connectionAlert);

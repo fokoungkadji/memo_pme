@@ -110,6 +110,42 @@ class UiComponentsTest extends TestCase
             ->assertSee('rows="3"', false);
     }
 
+    public function test_a_file_input_keeps_a_real_focusable_file_control_linked_to_its_label(): void
+    {
+        $view = $this->blade('<x-field for="doc" label="Fichier" help="TXT ou PDF."><x-file-input wire:model="file" accept=".txt" /></x-field>');
+
+        $view->assertSee('<label for="doc"', false)
+            ->assertSee('type="file"', false)
+            ->assertSee('id="doc"', false)
+            ->assertSee('aria-describedby="doc-help"', false)
+            ->assertSee('wire:model="file"', false)
+            ->assertSee('accept=".txt"', false)
+            // Transparent mais présent : le clavier et les lecteurs d'écran l'atteignent (pas de hidden ni de display: none).
+            ->assertSee('opacity-0', false)
+            ->assertDontSee('sr-only', false)
+            ->assertDontSee(' hidden', false);
+    }
+
+    public function test_a_file_input_shows_its_button_and_the_chosen_file_name_without_cutting_it(): void
+    {
+        $this->blade('<x-field for="doc" label="Fichier"><x-file-input /></x-field>')
+            ->assertSee('Choisir un fichier')
+            ->assertSee('Aucun fichier choisi')
+            ->assertSee('x-data="fileInput"', false)
+            ->assertSee('border-line-strong', false)
+            ->assertSee('[overflow-wrap:anywhere]', false)
+            ->assertDontSee('truncate', false)
+            ->assertDontSee('file:', false);
+    }
+
+    public function test_a_file_input_with_an_error_is_marked_invalid(): void
+    {
+        $this->withViewErrors(['file' => 'Ce format n’est pas autorisé.'])
+            ->blade('<x-field for="doc" label="Fichier" error="file"><x-file-input /></x-field>')
+            ->assertSee('aria-invalid="true"', false)
+            ->assertSee('aria-describedby="doc-error"', false);
+    }
+
     public function test_an_input_can_be_a_select_with_its_options(): void
     {
         $this->blade('<x-field for="sort" label="Trier"><x-input as="select"><option value="newest">Plus récents</option></x-input></x-field>')
