@@ -46,11 +46,6 @@ class AiConfigurationException extends RuntimeException
         return new self('EMBED_DIM est vide : indiquer la taille des vecteurs du modèle d’embeddings (768 pour nomic-embed-text).');
     }
 
-    public static function adapterNotAvailable(AiProvider $provider, string $variable): self
-    {
-        return new self("L’adaptateur « {$provider->value} » n’est pas encore disponible ({$variable}) : il arrive avec la tâche 18.3.");
-    }
-
     public static function fakeInProduction(string $variable): self
     {
         return new self("{$variable}=fake est interdit en production : le faux fournisseur ne sert qu’aux tests.");
