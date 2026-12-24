@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Services\Rag\TextChunker;
 use Illuminate\Support\Env;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -36,7 +37,23 @@ class AiConfigTest extends TestCase
 
     public function test_the_rag_block_is_defined(): void
     {
-        $this->assertSame(['top_k', 'chunk_characters'], array_keys(config('ai.rag')));
+        $this->assertSame(
+            ['top_k', 'chunk_characters', 'chunk_max_characters', 'chunk_overlap_characters'],
+            array_keys(config('ai.rag')),
+        );
+    }
+
+    public function test_the_chunker_reads_its_sizes_from_the_configuration(): void
+    {
+        config([
+            'ai.rag.chunk_characters' => 300,
+            'ai.rag.chunk_max_characters' => 450,
+            'ai.rag.chunk_overlap_characters' => 30,
+        ]);
+
+        $chunker = $this->app->make(TextChunker::class);
+
+        $this->assertSame([300, 450, 30], [$chunker->targetCharacters, $chunker->maxCharacters, $chunker->overlapCharacters]);
     }
 
     /**
@@ -49,6 +66,8 @@ class AiConfigTest extends TestCase
         return [
             '4 extraits' => ['RAG_TOP_K', 'rag.top_k', 4],
             'extraits de 500 caractères' => ['RAG_CHUNK_CHARACTERS', 'rag.chunk_characters', 500],
+            'maximum strict de 1000 caractères' => ['RAG_CHUNK_MAX_CHARACTERS', 'rag.chunk_max_characters', 1000],
+            'chevauchement de 80 caractères' => ['RAG_CHUNK_OVERLAP', 'rag.chunk_overlap_characters', 80],
             'réponse de 300 tokens' => ['LLM_MAX_TOKENS', 'llm.max_tokens', 300],
             'température basse' => ['LLM_TEMPERATURE', 'llm.temperature', 0.2],
             'connexion au LLM' => ['LLM_CONNECT_TIMEOUT', 'llm.connect_timeout', 10],
@@ -80,6 +99,8 @@ class AiConfigTest extends TestCase
             'keep_alive zéro (décharger aussitôt)' => ['EMBED_KEEP_ALIVE', 'embeddings.keep_alive', '0', '0'],
             'keep_alive vide' => ['LLM_KEEP_ALIVE', 'llm.keep_alive', '', null],
             'taille des lots' => ['EMBED_BATCH_SIZE', 'embeddings.batch_size', '32', 32],
+            'maximum suivant la taille visée' => ['RAG_CHUNK_CHARACTERS', 'rag.chunk_max_characters', '300', 600],
+            'chevauchement' => ['RAG_CHUNK_OVERLAP', 'rag.chunk_overlap_characters', '40', 40],
         ];
     }
 
