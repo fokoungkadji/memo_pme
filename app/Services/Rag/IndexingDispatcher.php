@@ -11,11 +11,11 @@ use Illuminate\Support\Str;
 use Throwable;
 
 /**
- * Lance un nouveau passage d'indexation pour un document déjà extrait : « Réessayer
- * l'indexation », commandes `documents:index-pending` et `documents:reindex`, bouton de
+ * Lance un nouveau passage d'indexation pour un document déjà extrait : « Réessayer
+ * l'indexation », commandes `documents:index-pending` et `documents:reindex`, bouton de
  * l'espace admin.
  *
- * Le passage est réservé tout de suite (mise à jour conditionnelle) : la page montre « en cours »
+ * Le passage est réservé tout de suite (mise à jour conditionnelle) : la page montre « en cours »
  * sans attendre le worker, et deux lancements simultanés ne partent qu'une fois. Les morceaux déjà
  * publiés restent cherchables jusqu'au remplacement.
  */

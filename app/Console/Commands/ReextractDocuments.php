@@ -59,7 +59,7 @@ class ReextractDocuments extends Command
     }
 
     /**
-     * Remise « en attente » conditionnelle : un document déjà repris par un autre lancement est ignoré.
+     * Remise « en attente » conditionnelle : un document déjà repris par un autre lancement est ignoré.
      */
     private function queueExtraction(Document $document): bool
     {

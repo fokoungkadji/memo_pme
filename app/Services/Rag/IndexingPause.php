@@ -19,8 +19,8 @@ use Throwable;
  *
  * L'instant du début de la pause est gardé en cache, par passage (`run`) : un `release()` rejoue
  * le message d'origine, une propriété du job ne survivrait pas. `isPaused()` ne lit que ce cache,
- * donc la page peut le demander à chaque `wire:poll` (tâche 19.5 : « Indexation en pause pendant
- * qu'une question est traitée »).
+ * donc la page peut le demander à chaque `wire:poll` (tâche 19.5 : « Indexation en pause pendant
+ * qu'une question est traitée »).
  */
 class IndexingPause
 {

@@ -11,8 +11,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * Récupération après un arrêt brutal du worker (commande planifiée `documents:recover-indexing`).
  *
- * - Un passage « en cours » sans signe de vie passe en échec (cause : délai dépassé) : la page
- *   montre alors « Réessayer l'indexation ». Les signes de vie sont `documents.updated_at`,
+ * - Un passage « en cours » sans signe de vie passe en échec (cause : délai dépassé) : la page
+ *   montre alors « Réessayer l'indexation ». Les signes de vie sont `documents.updated_at`,
  *   écrit à chaque lot et à chaque pause (IndexingPause).
  * - Les brouillons dont le passage n'est plus le passage courant de leur document sont effacés.
  *   Un document supprimé n'en laisse jamais : la clé étrangère composite les supprime en cascade.
@@ -63,7 +63,7 @@ class IndexingRecovery
     {
         return DB::delete(
             'DELETE d FROM document_chunk_drafts d JOIN documents doc ON doc.id = d.document_id '
-            .'WHERE doc.indexing_status <> ? OR doc.indexing_run IS NULL OR doc.indexing_run <> d.run_id',
+            .'WHERE NOT (doc.indexing_status = ?) OR doc.indexing_run IS NULL OR doc.indexing_run <> d.run_id',
             [IndexingStatus::Processing->value],
         );
     }

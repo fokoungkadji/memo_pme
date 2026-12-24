@@ -94,7 +94,7 @@ class AiCheckCommandTest extends TestCase
 
             $this->assertSame(0, $output['code']);
             $this->assertStringContainsString(
-                'INFO Indexation des documents'.self::NBSP.': 1 en attente, 1 en cours, 2 en échec ; 1 morceau(x) d’un ancien modèle',
+                'INFO Indexation des documents'.self::NBSP.': 1 en attente, 1 en cours, 2 en échec'.self::NBSP.'; 1 morceau(x) d’un ancien modèle',
                 $output['text'],
             );
             $this->assertStringNotContainsString('Contrat secret', $output['text']);

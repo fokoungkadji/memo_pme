@@ -349,3 +349,23 @@ Il coûte 1 à 1,5 ms par morceau écrit (négligeable devant le calcul des embe
 **Essai réel** (Ollama local, livret fictif de 6 sections) : 3 questions sur 4 trouvent la bonne section en premier
 (recherche en 4 à 6 ms) ; « déjeuner avec un client » ne trouve pas « repas d'affaires » parmi les 3 premiers,
 limite de `nomic-embed-text` en français à suivre à la tâche 20.
+
+## 12. Maintenance de l'indexation (tâche 19.4)
+
+**Pause pendant le chat.** Avant chaque lot, `EmbedDocumentChunks` demande à `IndexingPause` si une question est en cours ou en attente (`GenerationQueue::snapshot()`). Si oui, le job se remet en file après 10 s (`release()`, sans erreur ni tentative comptée : `$tries = 0`). Au-delà de la pause maximale (600 s), l'indexation reprend jusqu'à la fin du passage. Le début de la pause est gardé en cache (`rag:index-pause:<run>`) ; `IndexingPause::isPaused($run)` donne l'état à l'interface (tâche 19.5) sans appeler la file. Seuls les lots d'embeddings sont retardés : `StartDocumentIndexing` (découpage, sans IA) passe toujours.
+
+| Variable (facultative) | Défaut | Rôle |
+|---|---|---|
+| `RAG_INDEX_PAUSE` | actif | `false` désactive la pause |
+| `RAG_INDEX_PAUSE_DELAY_SECONDS` | 10 | attente avant de revérifier le chat |
+| `RAG_INDEX_PAUSE_MAX_SECONDS` | 600 (plafond 1800) | pause maximale avant reprise forcée |
+
+**Commandes** (toutes : `--dry-run`, `--concurrency=3` documents à la fois, `--max-wait=900` s avant d'abandonner si aucune place ne se libère) :
+
+- `documents:index-pending` : documents extraits, jamais indexés.
+- `documents:reindex --document=ID | --user=ID | --all` (+ `--stale` : seulement les documents ayant un morceau d'un autre `embedding_model` que `EMBED_MODEL`). Les anciens morceaux restent cherchables jusqu'à la publication.
+- `documents:reextract --document=ID | --user=ID | --all` (+ `--type=pdf`) : réextrait puis réindexe (la fin de l'extraction déclenche l'indexation).
+
+**Récupération.** `documents:recover-indexing` (toutes les 10 min) passe en échec (cause « délai dépassé », bouton « Réessayer ») un passage sans signe de vie depuis plus de 300 + 55 + 90 + 120 s, et efface les brouillons dont le passage n'est plus celui de leur document. Signes de vie : `documents.updated_at`, écrit à chaque lot et à chaque pause.
+
+**Suivi.** `ai:check` affiche une ligne d'information (en attente / en cours / en échec, morceaux d'un ancien modèle). L'espace admin montre le statut et le nombre de morceaux de chaque document, un filtre d'indexation et, pour un document en échec ou jamais indexé, un bouton « Relancer l'indexation » (journal `admin.document_reindexed`).

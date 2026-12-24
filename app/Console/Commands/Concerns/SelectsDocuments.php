@@ -23,7 +23,7 @@ trait SelectsDocuments
         $all = (bool) $this->option('all');
 
         if (((int) ($document !== null) + (int) ($user !== null) + (int) $all) !== 1) {
-            $this->error('Choisissez exactement une cible : --document=ID, --user=ID ou --all.');
+            $this->error('Choisissez exactement une cible : --document=ID, --user=ID ou --all.');
 
             return null;
         }

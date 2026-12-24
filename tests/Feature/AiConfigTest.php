@@ -38,7 +38,7 @@ class AiConfigTest extends TestCase
     public function test_the_rag_block_is_defined(): void
     {
         $this->assertSame(
-            ['top_k', 'chunk_characters', 'chunk_max_characters', 'chunk_overlap_characters', 'index_chunks_per_job', 'index_queue', 'index_job_timeout'],
+            ['top_k', 'chunk_characters', 'chunk_max_characters', 'chunk_overlap_characters', 'index_chunks_per_job', 'index_queue', 'index_job_timeout', 'index_pause'],
             array_keys(config('ai.rag')),
         );
     }
@@ -47,6 +47,7 @@ class AiConfigTest extends TestCase
     {
         $this->assertSame(4, config('ai.rag.index_chunks_per_job'));
         $this->assertSame('default', config('ai.rag.index_queue'));
+        $this->assertSame(['enabled' => true, 'delay_seconds' => 10, 'max_seconds' => 600], config('ai.rag.index_pause'));
         $this->assertSame('search_document:', config('ai.embeddings.document_prefix'));
         $this->assertSame('search_query:', config('ai.embeddings.query_prefix'));
     }

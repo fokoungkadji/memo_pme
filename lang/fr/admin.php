@@ -7,7 +7,7 @@ return [
     'user_deleted' => 'Le compte « :name » et ses documents ont été supprimés.',
     'document_deleted' => 'Le document a été supprimé.',
     'document_reindex_started' => 'L’indexation du document a été relancée.',
-    'document_reindex_refused' => 'L’indexation ne peut pas être relancée : le document n’est pas extrait, déjà indexé ou en cours d’indexation.',
+    'document_reindex_refused' => 'L’indexation ne peut pas être relancée : le document n’est pas extrait, déjà indexé ou en cours d’indexation.',
     'email_mismatch' => 'L’adresse saisie ne correspond pas à celle du compte.',
     // Filtres du journal refusés : signalés au lieu d'être ignorés en silence.
     'filters' => [
@@ -47,6 +47,7 @@ return [
         'AdminUserDeleted' => 'Admin : compte supprimé',
         'AdminDocumentViewed' => 'Admin : document consulté',
         'AdminDocumentDeleted' => 'Admin : document supprimé',
+        'AdminDocumentReindexed' => 'Admin : indexation relancée',
         'AdminInvoiceDownloaded' => 'Admin : facture téléchargée',
         'InvoiceEmailAbandoned' => 'Facture : email abandonné',
         'AdminUserPromoted' => 'Rôle administrateur donné',

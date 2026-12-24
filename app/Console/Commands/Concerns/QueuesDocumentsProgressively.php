@@ -37,7 +37,7 @@ trait QueuesDocumentsProgressively
 
         if ($this->option('dry-run')) {
             $this->info("[simulation] {$total} document(s) seraient {$verb} (aucune écriture).");
-            $this->line($ids === [] ? '' : 'Identifiants : '.implode(', ', array_slice($ids, 0, 20)).($total > 20 ? ', …' : ''));
+            $this->line($ids === [] ? '' : 'Identifiants : '.implode(', ', array_slice($ids, 0, 20)).($total > 20 ? ', …' : ''));
 
             return self::SUCCESS;
         }
@@ -55,7 +55,7 @@ trait QueuesDocumentsProgressively
         foreach ($ids as $position => $id) {
             if (! $this->waitForFreeSlot($inFlight, $concurrency, $maxWait)) {
                 $bar->clear();
-                $this->error('Aucune place ne se libère (worker arrêté ou file bloquée) : '.($total - $position).' document(s) restent à traiter. Relancez la commande plus tard.');
+                $this->error('Aucune place ne se libère (worker arrêté ou file bloquée) : '.($total - $position).' document(s) restent à traiter. Relancez la commande plus tard.');
 
                 return self::FAILURE;
             }

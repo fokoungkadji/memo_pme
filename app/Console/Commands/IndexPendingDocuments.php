@@ -13,7 +13,7 @@ use Illuminate\Console\Command;
 
 /**
  * Indexe les documents extraits mais jamais indexés (déposés avant la tâche 19.2, ou dont la
- * mise en file a échoué). Les documents en échec d'indexation restent à « Réessayer » ou à
+ * mise en file a échoué). Les documents en échec d'indexation restent à « Réessayer » ou à
  * `documents:reindex`.
  */
 #[Signature('documents:index-pending {--dry-run : Affiche ce qui serait fait, sans rien écrire} {--concurrency=3 : Documents indexés en même temps} {--max-wait=900 : Secondes d’attente d’une place avant d’abandonner}')]

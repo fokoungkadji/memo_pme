@@ -11,6 +11,6 @@
 @endphp
 
 <x-badge :tone="$tone" :pulse="$status === \App\Enums\IndexingStatus::Processing" {{ $attributes }}>
-    <span class="sr-only">Indexation :</span>
+    <span class="sr-only">Indexation :</span>
     {{ $status->label() }}
 </x-badge>

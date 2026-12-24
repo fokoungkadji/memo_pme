@@ -142,7 +142,7 @@ class CheckAi extends Command
             return;
         }
 
-        $this->note($label, "{$summary['pending']} en attente, {$summary['processing']} en cours, {$summary['failed']} en échec ; {$summary['staleChunks']} morceau(x) d’un ancien modèle");
+        $this->note($label, "{$summary['pending']} en attente, {$summary['processing']} en cours, {$summary['failed']} en échec ; {$summary['staleChunks']} morceau(x) d’un ancien modèle");
     }
 
     private function checkEmbeddings(AiProvider $provider): void
