@@ -114,6 +114,9 @@ jobs:
           RAG_CHUNK_OVERLAP=
           RAG_INDEX_CHUNKS_PER_JOB=
           RAG_INDEX_QUEUE=
+          RAG_INDEX_PAUSE=
+          RAG_INDEX_PAUSE_DELAY_SECONDS=
+          RAG_INDEX_PAUSE_MAX_SECONDS=
           DOCUMENT_DISK=documents
           DOCUMENT_MAX_SIZE_KB=10240
           BILLING_GATEWAY=simulated

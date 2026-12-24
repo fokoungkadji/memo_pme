@@ -8,6 +8,7 @@ use App\Ai\Exceptions\AiProviderUnavailableException;
 use App\Enums\AiRetry;
 use App\Enums\IndexingFailure;
 use App\Services\Rag\DocumentIndexer;
+use App\Services\Rag\IndexingPause;
 use DateTimeInterface;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -35,6 +36,9 @@ class EmbedDocumentChunks implements ShouldQueue
 
     public int $maxExceptions = 3;
 
+    /** Plus longue attente entre deux essais (voir backoff()) ; la récupération des indexations bloquées s'en sert. */
+    public const int MAX_BACKOFF_SECONDS = 300;
+
     public int $timeout;
 
     public bool $failOnTimeout = true;
@@ -45,8 +49,15 @@ class EmbedDocumentChunks implements ShouldQueue
         $this->onQueue((string) config('ai.rag.index_queue'));
     }
 
-    public function handle(DocumentIndexer $indexer, EmbeddingGenerator $embeddings): void
+    public function handle(DocumentIndexer $indexer, EmbeddingGenerator $embeddings, IndexingPause $pause): void
     {
+        // Le chat passe avant : reprendre un peu plus tard, sans erreur ni tentative comptée.
+        if ($pause->shouldPause($this->run)) {
+            $this->release($pause->delaySeconds());
+
+            return;
+        }
+
         try {
             $remaining = $indexer->embedBatch(
                 $this->documentId,
@@ -61,6 +72,8 @@ class EmbedDocumentChunks implements ShouldQueue
         }
 
         if ($remaining === null) {
+            $pause->clear($this->run);
+
             return;
         }
 
@@ -69,6 +82,8 @@ class EmbedDocumentChunks implements ShouldQueue
 
             return;
         }
+
+        $pause->clear($this->run);
 
         // Faux : des morceaux sans vecteur sont réapparus entre le calcul et la publication ; un lot de plus les reprend.
         if ($indexer->publish($this->documentId, $this->run) === false) {
@@ -81,7 +96,7 @@ class EmbedDocumentChunks implements ShouldQueue
      */
     public function backoff(): array
     {
-        return [30, 120, 300];
+        return [30, 120, self::MAX_BACKOFF_SECONDS];
     }
 
     public function retryUntil(): DateTimeInterface
@@ -92,6 +107,7 @@ class EmbedDocumentChunks implements ShouldQueue
     public function failed(?Throwable $exception): void
     {
         app(DocumentIndexer::class)->fail($this->documentId, $this->run, IndexingFailure::fromException($exception), $exception);
+        app(IndexingPause::class)->clear($this->run);
     }
 
     private function handleProviderError(AiProviderException $exception, DocumentIndexer $indexer): void
@@ -108,5 +124,6 @@ class EmbedDocumentChunks implements ShouldQueue
         }
 
         $indexer->fail($this->documentId, $this->run, IndexingFailure::fromException($exception), $exception);
+        app(IndexingPause::class)->clear($this->run);
     }
 }

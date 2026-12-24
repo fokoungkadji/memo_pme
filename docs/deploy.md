@@ -255,3 +255,13 @@ Surveiller : `journalctl -u memo-queue -f` (une ligne `EmbedDocumentChunks` par 
 `SELECT id, indexing_status, indexing_processed, indexing_total FROM documents;`. Un échec se lit dans
 `documents.indexing_failure` et dans `storage/logs/laravel.log` (« Indexation du document impossible. », sans contenu).
 
+
+**Maintenance (tâche 19.4)** : indexer les documents déjà présents après une mise en production, avec la file qui travaille :
+```bash
+cd /var/www/memo_pme/current
+sudo -u www-data env HOME=/tmp php artisan documents:index-pending --dry-run   # nombre de documents, aucun contenu
+sudo -u www-data env HOME=/tmp php artisan documents:index-pending             # barre de progression, 3 documents à la fois
+```
+`documents:reindex` (`--document=`, `--user=`, `--all`, `--stale`) et `documents:reextract` s'utilisent de la même façon (voir `docs/ai.md` § 12).
+La commande planifiée `documents:recover-indexing` (cron `schedule:run`, toutes les 10 minutes) passe en échec les indexations bloquées.
+Aucune variable obligatoire : `RAG_INDEX_PAUSE*` sont facultatives (pause de l'indexation pendant le chat, actives par défaut).

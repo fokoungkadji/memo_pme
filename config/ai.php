@@ -29,6 +29,11 @@ $taskPrefix = static function (string $variable, string $default): string {
     return $value === null ? $default : trim((string) $value);
 };
 
+// Pause de l'indexation pendant les questions du chat : active sauf si RAG_INDEX_PAUSE vaut « false » (ou 0, off, no).
+$indexPauseSetting = env('RAG_INDEX_PAUSE');
+$indexPauseEnabled = $indexPauseSetting === null || $indexPauseSetting === ''
+    || filter_var($indexPauseSetting, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) !== false;
+
 $temperature = env('LLM_TEMPERATURE');
 $chunkCharacters = $positiveInt('RAG_CHUNK_CHARACTERS', 500);
 // Seul le chevauchement accepte 0 (aucun chevauchement) ; une valeur absente ou illisible donne 80.
@@ -172,6 +177,13 @@ return [
         'index_chunks_per_job' => $positiveInt('RAG_INDEX_CHUNKS_PER_JOB', 4),
         'index_queue' => (string) (env('RAG_INDEX_QUEUE') ?: 'default'),
         'index_job_timeout' => 55,
+        'index_pause' => [
+            'enabled' => $indexPauseEnabled,
+            // Bornée à 2 min : la récupération des indexations bloquées compte sur un signe de vie à chaque reprise.
+            'delay_seconds' => min($positiveInt('RAG_INDEX_PAUSE_DELAY_SECONDS', 10), 120),
+            // Bornée à 30 min : le job d'indexation expire au bout d'une heure (retryUntil).
+            'max_seconds' => min($positiveInt('RAG_INDEX_PAUSE_MAX_SECONDS', 600), 1800),
+        ],
     ],
 
 ];

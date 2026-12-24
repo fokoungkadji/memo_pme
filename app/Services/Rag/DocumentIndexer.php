@@ -143,8 +143,8 @@ class DocumentIndexer
                 }
 
                 $updated = DB::update(
-                    'UPDATE documents SET indexing_processed = (SELECT COUNT(*) FROM document_chunk_drafts WHERE run_id = ? AND embedding IS NOT NULL) WHERE id = ? AND indexing_run = ?',
-                    [$run, $documentId, $run],
+                    'UPDATE documents SET indexing_processed = (SELECT COUNT(*) FROM document_chunk_drafts WHERE run_id = ? AND embedding IS NOT NULL), updated_at = ? WHERE id = ? AND indexing_run = ?',
+                    [$run, now()->toDateTimeString(), $documentId, $run],
                 );
 
                 // Document supprimé ou passage remplacé pendant le calcul : on abandonne.
