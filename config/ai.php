@@ -31,6 +31,12 @@ return [
     | "url" est l'adresse de base du serveur, sans /v1 ni /api
     | (par exemple http://localhost:11434 pour Ollama).
     |
+    | "retry" : nouvelles tentatives, seulement pour les erreurs passagères qui arrivent
+    | AVANT le premier octet de la réponse (connexion refusée, 429, 503) ; "max_attempts"
+    | compte tous les appels (1 = aucune nouvelle tentative), l'attente double à chaque
+    | essai (base_delay_ms, plafonnée par max_delay_ms). Jamais après un délai de
+    | génération dépassé, une réponse invalide ou le début d'un flux.
+    |
     | "timeout" (secondes) : la réponse doit arriver avant que le navigateur
     | abandonne (180 s, resources/js/app.js) ; le pire cas mesuré est de 64 s.
     |
@@ -46,6 +52,11 @@ return [
         'connect_timeout' => $positiveInt('LLM_CONNECT_TIMEOUT', 10),
         'timeout' => $positiveInt('LLM_TIMEOUT', 150),
         'keep_alive' => $keepAlive('LLM_KEEP_ALIVE'),
+        'retry' => [
+            'max_attempts' => $positiveInt('LLM_RETRY_MAX_ATTEMPTS', 2),
+            'base_delay_ms' => $positiveInt('LLM_RETRY_BASE_DELAY_MS', 500),
+            'max_delay_ms' => $positiveInt('LLM_RETRY_MAX_DELAY_MS', 2000),
+        ],
     ],
 
     /*
@@ -70,6 +81,11 @@ return [
         'timeout' => $positiveInt('EMBED_TIMEOUT', 60),
         'keep_alive' => $keepAlive('EMBED_KEEP_ALIVE'),
         'batch_size' => $positiveInt('EMBED_BATCH_SIZE', 16),
+        'retry' => [
+            'max_attempts' => $positiveInt('EMBED_RETRY_MAX_ATTEMPTS', 3),
+            'base_delay_ms' => $positiveInt('EMBED_RETRY_BASE_DELAY_MS', 300),
+            'max_delay_ms' => $positiveInt('EMBED_RETRY_MAX_DELAY_MS', 2000),
+        ],
     ],
 
     /*

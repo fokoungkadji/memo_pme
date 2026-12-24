@@ -8,6 +8,8 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Sleep;
 use Throwable;
 
 /**
@@ -19,7 +21,12 @@ final class OllamaClient
 {
     public const string PROVIDER = 'ollama';
 
+    private const int MICROSECONDS_PER_MILLISECOND = 1000;
+
     public function __construct(
+        private readonly string $section,
+        private readonly string $model,
+        private readonly RetryPolicy $retryPolicy,
         private readonly string $baseUrl,
         private readonly ?string $apiKey,
         private readonly int $connectTimeoutSeconds,
@@ -35,6 +42,9 @@ final class OllamaClient
         $apiKey = trim((string) config("ai.{$section}.key"));
 
         return new self(
+            section: $section,
+            model: (string) config("ai.{$section}.model"),
+            retryPolicy: RetryPolicy::fromConfig($section),
             baseUrl: rtrim((string) config("ai.{$section}.url"), '/'),
             apiKey: $apiKey === '' ? null : $apiKey,
             connectTimeoutSeconds: (int) config("ai.{$section}.connect_timeout"),
@@ -117,9 +127,53 @@ final class OllamaClient
     }
 
     /**
+     * Envoie la requête, en la retentant tant que l'erreur est passagère et que la
+     * politique le permet. Seul le début de l'échange est retenté : une fois la réponse
+     * ouverte, plus aucun appel n'est refait (les erreurs de lecture sont levées plus loin).
+     *
      * @param  array<string, mixed>  $payload
      */
     private function send(PendingRequest $request, string $path, array $payload): Response
+    {
+        $attempt = 0;
+
+        while (true) {
+            $attempt++;
+
+            try {
+                return $this->sendOnce($request, $path, $payload);
+            } catch (AiProviderException $exception) {
+                $exception->recordAttempts($attempt);
+
+                if (! $this->retryPolicy->allows($exception, $attempt)) {
+                    throw $exception;
+                }
+
+                $delayMs = $this->retryPolicy->delayMs($attempt, $exception->retryAfterSeconds);
+                $this->logRetry($exception, $attempt, $delayMs);
+                Sleep::usleep($delayMs * self::MICROSECONDS_PER_MILLISECOND);
+            }
+        }
+    }
+
+    private function logRetry(AiProviderException $exception, int $attempt, int $delayMs): void
+    {
+        Log::warning('Appel au fournisseur d’IA retenté.', [
+            'provider' => self::PROVIDER,
+            'model' => $this->model,
+            'operation' => $this->section,
+            'error' => $exception->kind(),
+            'status' => $exception->status,
+            'attempt' => $attempt,
+            'max_attempts' => $this->retryPolicy->maxAttempts,
+            'delay_ms' => $delayMs,
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function sendOnce(PendingRequest $request, string $path, array $payload): Response
     {
         try {
             $response = $request->post($path, $payload);

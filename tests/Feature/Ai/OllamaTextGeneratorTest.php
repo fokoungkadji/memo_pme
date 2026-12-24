@@ -338,7 +338,7 @@ class OllamaTextGeneratorTest extends TestCase
     #[DataProvider('httpErrors')]
     public function test_an_http_error_is_a_provider_error_that_does_not_quote_the_response(int $status, string $message): void
     {
-        Http::fake(['*' => Http::response(['error' => 'cannot process: '.self::SECRET], $status)]);
+        Http::fake(fn () => Http::response(['error' => 'cannot process: '.self::SECRET], $status));
 
         $exception = $this->catchProviderError(fn () => $this->generator()->generate($this->messages()));
 
