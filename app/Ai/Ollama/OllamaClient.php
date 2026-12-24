@@ -8,35 +8,53 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Sleep;
+use RuntimeException;
 
 /**
- * Seul endroit qui parle HTTP au serveur Ollama (API native : /api/chat,
- * /api/embed) et qui traduit ses échecs en AiProviderException. La tâche 18.5
- * enrichira la gestion des erreurs ici, sans toucher aux adaptateurs.
+ * Seul endroit qui parle HTTP au serveur Ollama (API native : /api/chat,
+ * /api/embed) et qui traduit ses échecs en AiProviderException, une sous-classe par
+ * cas (OllamaErrorClassifier).
  */
 final class OllamaClient
 {
     public const string PROVIDER = 'ollama';
 
+    private const int MICROSECONDS_PER_MILLISECOND = 1000;
+
+    /** Appels faits par le dernier envoi réussi : les erreurs qui suivent (flux, champ « error ») le reprennent. */
+    private int $lastAttempts = 1;
+
     public function __construct(
+        private readonly string $section,
+        private readonly string $model,
+        private readonly RetryPolicy $retryPolicy,
+        private readonly OllamaCircuitBreaker $circuit,
         private readonly string $baseUrl,
         private readonly ?string $apiKey,
         private readonly int $connectTimeoutSeconds,
         private readonly int $timeoutSeconds,
+        private readonly OllamaErrorClassifier $classifier = new OllamaErrorClassifier,
     ) {}
 
     /**
-     * Réglages d'une section de config/ai.php : « llm » ou « embeddings ».
+     * Réglages d'une section de config/ai.php : « llm » ou « embeddings ».
      */
     public static function fromConfig(string $section): self
     {
         $apiKey = trim((string) config("ai.{$section}.key"));
 
         return new self(
+            section: $section,
+            model: (string) config("ai.{$section}.model"),
+            retryPolicy: RetryPolicy::fromConfig($section),
+            circuit: OllamaCircuitBreaker::fromConfig($section),
             baseUrl: rtrim((string) config("ai.{$section}.url"), '/'),
             apiKey: $apiKey === '' ? null : $apiKey,
             connectTimeoutSeconds: (int) config("ai.{$section}.connect_timeout"),
             timeoutSeconds: (int) config("ai.{$section}.timeout"),
+            classifier: new OllamaErrorClassifier($apiKey === '' ? null : $apiKey),
         );
     }
 
@@ -50,16 +68,22 @@ final class OllamaClient
     {
         $response = $this->send($this->request(), $path, $payload);
 
-        return NdjsonReader::decode($response->body(), self::PROVIDER);
+        $data = NdjsonReader::decode($response->body(), self::PROVIDER);
+
+        if (array_key_exists('error', $data)) {
+            throw $this->classifier->fromErrorField($data)->recordAttempts($this->lastAttempts);
+        }
+
+        return $data;
     }
 
     /**
-     * Réponse en flux : la requête part tout de suite (une erreur HTTP est levée
+     * Réponse en flux : la requête part tout de suite (une erreur HTTP est levée
      * ici), les lignes sont lues à la demande.
      *
      * En flux, Guzzle coupe une réponse muette après 60 s si read_timeout n'est pas
-     * fixé : une demande qui attend son tour derrière une autre (OLLAMA_NUM_PARALLEL=1)
-     * serait abandonnée trop tôt. Le délai de réponse vaut donc aussi pour le silence ;
+     * fixé : une demande qui attend son tour derrière une autre (OLLAMA_NUM_PARALLEL=1)
+     * serait abandonnée trop tôt. Le délai de réponse vaut donc aussi pour le silence ;
      * Guzzle n'appliquant pas de durée totale en flux, NdjsonReader la limite au même délai.
      *
      * @param  array<string, mixed>  $payload
@@ -70,7 +94,37 @@ final class OllamaClient
         $request = $this->request()->withOptions(['stream' => true, 'read_timeout' => $this->timeoutSeconds]);
         $response = $this->send($request, $path, $payload);
 
-        return NdjsonReader::lines($response->toPsrResponse()->getBody(), self::PROVIDER, $this->timeoutSeconds);
+        return $this->guardStream(
+            NdjsonReader::lines($response->toPsrResponse()->getBody(), self::PROVIDER, $this->timeoutSeconds),
+            $this->lastAttempts,
+        );
+    }
+
+    /**
+     * Les échecs de lecture du flux (silence, coupure, durée totale) deviennent des
+     * AiProviderException du bon cas, et une ligne « error » du serveur aussi. Quand
+     * l'appelant arrête de lire, le flux est détruit et sa connexion fermée.
+     *
+     * Seules les erreurs de transport (RuntimeException : Guzzle, PSR-7, durée totale) sont classées :
+     * une vraie erreur de programmation traverse sans être déguisée en coupure réseau.
+     *
+     * @param  Generator<int, array<string, mixed>>  $lines
+     * @param  int  $attempts  Appels faits avant l'ouverture du flux (pour les journaux).
+     * @return Generator<int, array<string, mixed>>
+     */
+    private function guardStream(Generator $lines, int $attempts): Generator
+    {
+        try {
+            foreach ($lines as $line) {
+                if (array_key_exists('error', $line)) {
+                    throw $this->classifier->fromErrorField($line);
+                }
+
+                yield $line;
+            }
+        } catch (RuntimeException $exception) {
+            throw $this->classifier->fromStream($exception)->recordAttempts($attempts);
+        }
     }
 
     private function request(): PendingRequest
@@ -85,20 +139,88 @@ final class OllamaClient
     }
 
     /**
+     * Envoie la requête, en la retentant tant que l'erreur est passagère et que la
+     * politique le permet. Seul le début de l'échange est retenté : une fois la réponse
+     * ouverte, plus aucun appel n'est refait (les erreurs de lecture sont levées plus loin).
+     *
      * @param  array<string, mixed>  $payload
      */
     private function send(PendingRequest $request, string $path, array $payload): Response
     {
+        $this->circuit->assertClosed();
+
+        try {
+            $response = $this->sendWithRetries($request, $path, $payload);
+        } catch (AiProviderException $exception) {
+            $this->circuit->recordFailure($exception);
+
+            throw $exception;
+        }
+
+        $this->circuit->recordSuccess();
+
+        return $response;
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function sendWithRetries(PendingRequest $request, string $path, array $payload): Response
+    {
+        $attempt = 0;
+
+        while (true) {
+            $attempt++;
+
+            try {
+                $response = $this->sendOnce($request, $path, $payload);
+                $this->lastAttempts = $attempt;
+
+                return $response;
+            } catch (AiProviderException $exception) {
+                $exception->recordAttempts($attempt);
+
+                if (! $this->retryPolicy->allows($exception, $attempt)) {
+                    throw $exception;
+                }
+
+                $delayMs = $this->retryPolicy->delayMs($attempt, $exception->retryAfterSeconds);
+                $this->logRetry($exception, $attempt, $delayMs);
+                Sleep::usleep($delayMs * self::MICROSECONDS_PER_MILLISECOND);
+            }
+        }
+    }
+
+    private function logRetry(AiProviderException $exception, int $attempt, int $delayMs): void
+    {
+        Log::warning('Appel au fournisseur d’IA retenté.', [
+            'provider' => self::PROVIDER,
+            'model' => $this->model,
+            'operation' => $this->section,
+            'error' => $exception->kind(),
+            'status' => $exception->status,
+            'attempt' => $attempt,
+            'max_attempts' => $this->retryPolicy->maxAttempts,
+            'delay_ms' => $delayMs,
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function sendOnce(PendingRequest $request, string $path, array $payload): Response
+    {
         try {
             $response = $request->post($path, $payload);
         } catch (ConnectionException $exception) {
-            throw AiProviderException::connectionFailed(self::PROVIDER, $exception);
+            throw $this->classifier->fromConnection($exception);
         }
 
         if ($response->failed()) {
+            $exception = $this->classifier->fromResponse($response);
             $response->toPsrResponse()->getBody()->close();
 
-            throw AiProviderException::httpError(self::PROVIDER, $response->status());
+            throw $exception;
         }
 
         return $response;

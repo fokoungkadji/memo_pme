@@ -4,7 +4,7 @@ namespace App\Ai\Ollama;
 
 use App\Ai\Contracts\EmbeddingGenerator;
 use App\Ai\Data\EmbeddingResult;
-use App\Ai\Exceptions\AiProviderException;
+use App\Ai\Exceptions\AiInvalidResponseException;
 use InvalidArgumentException;
 
 /**
@@ -46,8 +46,6 @@ final class OllamaEmbeddingGenerator implements EmbeddingGenerator
         foreach (array_chunk($texts, $this->batchSize) as $batch) {
             $startedAt = hrtime(true);
             $data = $this->client->postJson(self::PATH, ['model' => $this->model, 'input' => $batch] + OllamaPayload::keepAlive($this->keepAlive));
-
-            OllamaPayload::assertNoError($data);
             array_push($vectors, ...$this->vectors($data, count($batch)));
 
             $tokens = OllamaPayload::counter($data, 'prompt_eval_count');
@@ -67,11 +65,11 @@ final class OllamaEmbeddingGenerator implements EmbeddingGenerator
         $embeddings = $data['embeddings'] ?? null;
 
         if (! is_array($embeddings) || ! array_is_list($embeddings)) {
-            throw AiProviderException::missingField(OllamaClient::PROVIDER, 'embeddings');
+            throw AiInvalidResponseException::missingField(OllamaClient::PROVIDER, 'embeddings');
         }
 
         if (count($embeddings) !== $expectedCount) {
-            throw AiProviderException::vectorCountMismatch(OllamaClient::PROVIDER, $expectedCount, count($embeddings));
+            throw AiInvalidResponseException::vectorCountMismatch(OllamaClient::PROVIDER, $expectedCount, count($embeddings));
         }
 
         return array_map($this->vector(...), $embeddings);
@@ -83,16 +81,16 @@ final class OllamaEmbeddingGenerator implements EmbeddingGenerator
     private function vector(mixed $embedding): array
     {
         if (! is_array($embedding) || ! array_is_list($embedding)) {
-            throw AiProviderException::missingField(OllamaClient::PROVIDER, 'embeddings');
+            throw AiInvalidResponseException::missingField(OllamaClient::PROVIDER, 'embeddings');
         }
 
         if (count($embedding) !== $this->dimensions) {
-            throw AiProviderException::wrongDimension(OllamaClient::PROVIDER, $this->dimensions, count($embedding));
+            throw AiInvalidResponseException::wrongDimension(OllamaClient::PROVIDER, $this->dimensions, count($embedding));
         }
 
         return array_map(function (mixed $value): float {
             if (! is_int($value) && ! is_float($value)) {
-                throw AiProviderException::missingField(OllamaClient::PROVIDER, 'embeddings');
+                throw AiInvalidResponseException::missingField(OllamaClient::PROVIDER, 'embeddings');
             }
 
             return (float) $value;

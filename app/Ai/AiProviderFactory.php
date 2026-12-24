@@ -15,6 +15,8 @@ use App\Enums\AiProvider;
  * Seul endroit qui connaît les fournisseurs : construit l'implémentation choisie
  * par LLM_PROVIDER et EMBED_PROVIDER. AppServiceProvider lie les contrats à ces
  * méthodes ; le code métier ne demande que TextGenerator ou EmbeddingGenerator.
+ * Les adaptateurs réels sont enveloppés (journal des erreurs, texte partiel d'un flux
+ * interrompu) ; les faux fournisseurs de test ne le sont pas.
  */
 final class AiProviderFactory
 {
@@ -27,10 +29,14 @@ final class AiProviderFactory
     {
         return match ($this->configuration->textGenerationProvider()) {
             AiProvider::Fake => new FakeTextGenerator(model: $this->model('ai.llm.model', FakeTextGenerator::DEFAULT_MODEL)),
-            AiProvider::Ollama => new OllamaTextGenerator(
-                OllamaClient::fromConfig('llm'),
+            AiProvider::Ollama => new ObservedTextGenerator(
+                new OllamaTextGenerator(
+                    OllamaClient::fromConfig('llm'),
+                    $this->model('ai.llm.model'),
+                    $this->keepAlive('ai.llm.keep_alive'),
+                ),
                 $this->model('ai.llm.model'),
-                $this->keepAlive('ai.llm.keep_alive'),
+                new AiFailureLogger,
             ),
         };
     }
@@ -43,12 +49,16 @@ final class AiProviderFactory
 
         return match ($provider) {
             AiProvider::Fake => new FakeEmbeddingGenerator($dimensions, $this->model('ai.embeddings.model', FakeEmbeddingGenerator::DEFAULT_MODEL)),
-            AiProvider::Ollama => new OllamaEmbeddingGenerator(
-                OllamaClient::fromConfig('embeddings'),
+            AiProvider::Ollama => new ObservedEmbeddingGenerator(
+                new OllamaEmbeddingGenerator(
+                    OllamaClient::fromConfig('embeddings'),
+                    $this->model('ai.embeddings.model'),
+                    $dimensions,
+                    (int) config('ai.embeddings.batch_size'),
+                    $this->keepAlive('ai.embeddings.keep_alive'),
+                ),
                 $this->model('ai.embeddings.model'),
-                $dimensions,
-                (int) config('ai.embeddings.batch_size'),
-                $this->keepAlive('ai.embeddings.keep_alive'),
+                new AiFailureLogger,
             ),
         };
     }

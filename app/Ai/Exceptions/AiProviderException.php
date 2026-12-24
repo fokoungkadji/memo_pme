@@ -2,60 +2,55 @@
 
 namespace App\Ai\Exceptions;
 
+use App\Enums\AiRetry;
 use RuntimeException;
 use Throwable;
 
 /**
- * Le fournisseur d'IA n'a pas donné de réponse utilisable (serveur injoignable,
- * erreur HTTP, réponse illisible ou incomplète). Tous les adaptateurs passent par
- * ces constructeurs : la tâche 18.5 les enrichira (cas distincts, nouvelles
- * tentatives, message pour l'utilisateur).
+ * Le fournisseur d'IA n'a pas donné de réponse utilisable. Une sous-classe par cas
+ * (quota, délai, indisponibilité, réseau, réponse invalide, flux interrompu, file
+ * d'attente) : App\Ai\AiErrorMessage en tire le message français pour l'utilisateur.
  *
- * Les messages ne citent jamais le prompt, les textes envoyés ni le corps de la
- * réponse : ils peuvent contenir le contenu des documents des utilisateurs.
+ * Le message de l'exception est technique : il ne va que dans les journaux. Il ne cite
+ * jamais le prompt, les textes envoyés ni le corps de la réponse (ils peuvent contenir
+ * le contenu des documents des utilisateurs). Seul `$providerError` reprend le champ
+ * « error » du serveur, filtré et tronqué : pour les journaux, jamais pour l'écran.
  */
-class AiProviderException extends RuntimeException
+abstract class AiProviderException extends RuntimeException
 {
-    public static function connectionFailed(string $provider, ?Throwable $previous = null): self
-    {
-        return new self("Le serveur d’IA « {$provider} » ne répond pas (connexion impossible ou délai dépassé).", previous: $previous);
+    /** Nombre d'appels faits au fournisseur avant d'abandonner (1 = aucune nouvelle tentative). */
+    public private(set) int $attempts = 1;
+
+    public function __construct(
+        string $message,
+        public readonly string $provider,
+        public readonly ?int $status = null,
+        public readonly AiRetry $retry = AiRetry::Never,
+        public readonly ?string $providerError = null,
+        public readonly ?int $retryAfterSeconds = null,
+        ?Throwable $previous = null,
+    ) {
+        parent::__construct($message, 0, $previous);
     }
 
-    public static function httpError(string $provider, int $status): self
+    /**
+     * Le type d'erreur, tel qu'il est écrit dans les journaux.
+     */
+    abstract public function kind(): string;
+
+    /**
+     * Le serveur semble en panne ou injoignable (et non mal réglé ou seulement lent) :
+     * seules ces erreurs comptent pour le disjoncteur.
+     */
+    public function isOutage(): bool
     {
-        return new self("Le serveur d’IA « {$provider} » a répondu par une erreur HTTP {$status}.");
+        return false;
     }
 
-    public static function unreadableResponse(string $provider): self
+    public function recordAttempts(int $attempts): static
     {
-        return new self("La réponse du serveur d’IA « {$provider} » est illisible (JSON attendu).");
-    }
+        $this->attempts = max(1, $attempts);
 
-    public static function missingField(string $provider, string $field): self
-    {
-        return new self("La réponse du serveur d’IA « {$provider} » ne contient pas le champ « {$field} » attendu.");
-    }
-
-    public static function providerError(string $provider): self
-    {
-        return new self("Le serveur d’IA « {$provider} » a signalé une erreur pendant la réponse.");
-    }
-
-    public static function incompleteStream(string $provider): self
-    {
-        return new self("La réponse du serveur d’IA « {$provider} » s’est arrêtée avant la fin.");
-    }
-
-    public static function vectorCountMismatch(string $provider, int $expected, int $received): self
-    {
-        return new self("Le serveur d’IA « {$provider} » a renvoyé {$received} vecteurs pour {$expected} textes.");
-    }
-
-    public static function wrongDimension(string $provider, int $expected, int $received): self
-    {
-        return new self(
-            "Le serveur d’IA « {$provider} » a renvoyé un vecteur de {$received} dimensions au lieu de {$expected} (EMBED_DIM) : "
-            .'vérifier EMBED_MODEL.',
-        );
+        return $this;
     }
 }

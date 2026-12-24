@@ -2,7 +2,7 @@
 
 namespace App\Ai\Ollama;
 
-use App\Ai\Exceptions\AiProviderException;
+use App\Ai\Exceptions\AiInvalidResponseException;
 
 /**
  * Lecture des champs d'une réponse d'Ollama : un champ obligatoire absent ou du
@@ -20,7 +20,7 @@ final class OllamaPayload
         $value = data_get($data, $path);
 
         if (! is_string($value)) {
-            throw AiProviderException::missingField(OllamaClient::PROVIDER, $path);
+            throw AiInvalidResponseException::missingField(OllamaClient::PROVIDER, $path);
         }
 
         return $value;
@@ -65,18 +65,5 @@ final class OllamaPayload
         }
 
         return ['keep_alive' => preg_match('/^-?\d+$/', $keepAlive) === 1 ? (int) $keepAlive : $keepAlive];
-    }
-
-    /**
-     * Ollama signale certaines erreurs par un champ « error » dans une réponse
-     * (ou une ligne du flux) au code 200. Son texte n'est jamais repris.
-     *
-     * @param  array<string, mixed>  $data
-     */
-    public static function assertNoError(array $data): void
-    {
-        if (array_key_exists('error', $data)) {
-            throw AiProviderException::providerError(OllamaClient::PROVIDER);
-        }
     }
 }

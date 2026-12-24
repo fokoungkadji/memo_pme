@@ -4,6 +4,7 @@ namespace Tests\Unit\Ai;
 
 use App\Ai\Exceptions\AiProviderException;
 use App\Ai\Ollama\NdjsonReader;
+use App\Ai\Ollama\StreamDeadlineExceeded;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
@@ -87,16 +88,15 @@ class NdjsonReaderTest extends TestCase
         iterator_to_array(NdjsonReader::lines(new ChunkedStream(["\"texte\"\n"]), 'ollama'), false);
     }
 
-    public function test_a_network_failure_while_reading_becomes_a_connection_error(): void
+    public function test_a_network_failure_while_reading_is_left_to_the_client_to_classify(): void
     {
         $stream = new ChunkedStream(["{\"n\":1}\n", new RuntimeException('timed out')]);
 
         try {
             iterator_to_array(NdjsonReader::lines($stream, 'ollama'), false);
             $this->fail('Une coupure réseau aurait dû être signalée.');
-        } catch (AiProviderException $exception) {
-            $this->assertStringContainsString('ne répond pas', $exception->getMessage());
-            $this->assertInstanceOf(RuntimeException::class, $exception->getPrevious());
+        } catch (RuntimeException $exception) {
+            $this->assertSame('timed out', $exception->getMessage());
         }
 
         $this->assertTrue($stream->closed);
@@ -121,8 +121,7 @@ class NdjsonReaderTest extends TestCase
                 $lines[] = $line;
             }
             $this->fail('Un flux trop long aurait dû être arrêté.');
-        } catch (AiProviderException $exception) {
-            $this->assertStringContainsString('délai dépassé', $exception->getMessage());
+        } catch (StreamDeadlineExceeded) {
         }
 
         $this->assertCount(2, $lines);

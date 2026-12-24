@@ -6,7 +6,9 @@ use App\Ai\Data\ChatMessage;
 use App\Ai\Data\GenerationOptions;
 use App\Ai\Data\GenerationResult;
 use App\Ai\Data\TextChunk;
+use App\Ai\Exceptions\AiNetworkException;
 use App\Ai\Exceptions\AiProviderException;
+use App\Ai\Exceptions\AiProviderUnavailableException;
 use App\Ai\Ollama\OllamaClient;
 use App\Ai\Ollama\OllamaTextGenerator;
 use Generator;
@@ -306,7 +308,7 @@ class OllamaTextGeneratorTest extends TestCase
 
         $exception = $this->catchProviderError(fn () => iterator_to_array($this->generator()->stream($this->messages()), false));
 
-        $this->assertStringContainsString('ne répond pas', $exception->getMessage());
+        $this->assertInstanceOf(AiNetworkException::class, $exception);
         $this->assertTrue($body->closed);
     }
 
@@ -317,7 +319,7 @@ class OllamaTextGeneratorTest extends TestCase
 
         $exception = $this->catchProviderError(fn () => $this->generator()->stream($this->messages()));
 
-        $this->assertStringContainsString('erreur HTTP 404', $exception->getMessage());
+        $this->assertStringContainsString('introuvable', $exception->getMessage());
         $this->assertTrue($body->closed);
     }
 
@@ -327,7 +329,7 @@ class OllamaTextGeneratorTest extends TestCase
     public static function httpErrors(): array
     {
         return [
-            'modèle introuvable' => [404, 'erreur HTTP 404'],
+            'modèle introuvable' => [404, 'introuvable'],
             'erreur du serveur' => [500, 'erreur HTTP 500'],
             'surcharge' => [503, 'erreur HTTP 503'],
         ];
@@ -336,7 +338,7 @@ class OllamaTextGeneratorTest extends TestCase
     #[DataProvider('httpErrors')]
     public function test_an_http_error_is_a_provider_error_that_does_not_quote_the_response(int $status, string $message): void
     {
-        Http::fake(['*' => Http::response(['error' => 'cannot process: '.self::SECRET], $status)]);
+        Http::fake(fn () => Http::response(['error' => 'cannot process: '.self::SECRET], $status));
 
         $exception = $this->catchProviderError(fn () => $this->generator()->generate($this->messages()));
 
@@ -349,7 +351,7 @@ class OllamaTextGeneratorTest extends TestCase
 
         $exception = $this->catchProviderError(fn () => $this->generator()->generate($this->messages()));
 
-        $this->assertStringContainsString('ne répond pas', $exception->getMessage());
+        $this->assertInstanceOf(AiProviderUnavailableException::class, $exception);
     }
 
     /**
