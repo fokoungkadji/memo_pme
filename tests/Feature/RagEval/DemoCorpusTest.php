@@ -1,0 +1,155 @@
+<?php
+
+namespace Tests\Feature\RagEval;
+
+use App\Enums\DocumentType;
+use App\Enums\ExtractionFailure;
+use App\Services\TextExtraction\ExtractionException;
+use App\Services\TextExtraction\TextExtractionService;
+use Scripts\RagEval\Question;
+use Scripts\RagEval\QuestionSet;
+use Tests\TestCase;
+
+require_once __DIR__.'/../../../scripts/rag-eval/autoload.php';
+
+/**
+ * Le corpus de démonstration (demo/corpus) doit rester lisible par les extracteurs de l'application
+ * et cohérent avec son jeu de questions.
+ */
+class DemoCorpusTest extends TestCase
+{
+    private const string FOLDER = __DIR__.'/../../../demo/corpus/';
+
+    private const string SCAN = '24-courrier-scanne-reclamation.pdf';
+
+    /** Noms inventés : chaque mention doit être suivie de « (fictif) » ou « (fictive) ». */
+    private const array COMPANIES = [
+        'Ébénisterie Marnavelle',
+        'Boisenval Négoce',
+        'Quincaillerie Ostrelle',
+        'Transports Calvéran',
+        'SCI Vallombrelle',
+        'Maintech Orvalis',
+    ];
+
+    /**
+     * @return list<string>
+     */
+    private function documentFiles(): array
+    {
+        $files = glob(self::FOLDER.'documents/*') ?: [];
+        sort($files);
+
+        return $files;
+    }
+
+    private function extract(string $path): string
+    {
+        $type = DocumentType::from(strtolower(pathinfo($path, PATHINFO_EXTENSION)));
+
+        return app(TextExtractionService::class)->extract($type, $path)->text;
+    }
+
+    public function test_the_corpus_has_at_least_twenty_documents_in_the_three_formats(): void
+    {
+        $files = $this->documentFiles();
+        $extensions = array_unique(array_map(fn (string $path): string => pathinfo($path, PATHINFO_EXTENSION), $files));
+        sort($extensions);
+
+        $this->assertGreaterThanOrEqual(20, count($files));
+        $this->assertSame(['docx', 'pdf', 'txt'], $extensions);
+    }
+
+    public function test_every_readable_document_extracts_and_says_it_is_fictional(): void
+    {
+        foreach ($this->documentFiles() as $path) {
+            if (basename($path) === self::SCAN) {
+                continue;
+            }
+
+            $text = $this->extract($path);
+
+            $this->assertStringContainsString('Document fictif de démonstration', $text, basename($path));
+        }
+    }
+
+    public function test_the_scanned_pdf_has_no_readable_text(): void
+    {
+        try {
+            $this->extract(self::FOLDER.'documents/'.self::SCAN);
+            $this->fail('Le PDF scanné ne doit pas contenir de texte.');
+        } catch (ExtractionException $exception) {
+            $this->assertSame(ExtractionFailure::ScannedPdf, $exception->failure);
+        }
+    }
+
+    public function test_every_company_name_is_marked_fictional(): void
+    {
+        foreach ($this->documentFiles() as $path) {
+            if (basename($path) === self::SCAN) {
+                continue;
+            }
+
+            $text = $this->extract($path);
+
+            foreach (self::COMPANIES as $company) {
+                $pattern = '/'.preg_quote($company, '/').'(?! \((fictif|fictive)\))/u';
+
+                $this->assertSame(0, preg_match($pattern, $text), basename($path)." cite « {$company} » sans « (fictif) » ou « (fictive) ».");
+            }
+        }
+    }
+
+    public function test_the_question_set_is_complete_and_has_the_three_defense_questions(): void
+    {
+        $set = QuestionSet::load(self::FOLDER.'questions.json');
+        $defense = array_values(array_filter(array_map(fn (Question $question): ?string => $question->defense, $set->questions)));
+        sort($defense);
+
+        $this->assertGreaterThanOrEqual(30, count($set->questions));
+        $this->assertSame(['absent', 'multi', 'simple'], $defense);
+
+        foreach (['simple', 'multi', 'synonym', 'table', 'absent'] as $category) {
+            $this->assertNotEmpty($set->inCategory($category), "Aucune question « {$category} ».");
+        }
+    }
+
+    public function test_every_expected_anchor_exists_in_the_text_of_its_document(): void
+    {
+        $set = QuestionSet::load(self::FOLDER.'questions.json');
+        $texts = [];
+        $missing = [];
+
+        foreach ($set->answerable() as $question) {
+            foreach ($question->expected as $passage) {
+                $path = self::FOLDER.'documents/'.$passage['document'];
+                $this->assertFileExists($path, "{$question->id} : document inconnu.");
+                $texts[$passage['document']] ??= Question::normalize($this->extract($path));
+
+                if (! str_contains($texts[$passage['document']], Question::normalize($passage['anchor']))) {
+                    $missing[] = "{$question->id} : « {$passage['anchor']} » dans {$passage['document']}";
+                }
+            }
+        }
+
+        $this->assertSame([], $missing);
+    }
+
+    public function test_the_questions_without_answer_do_not_match_any_document_by_their_key_words(): void
+    {
+        $set = QuestionSet::load(self::FOLDER.'questions.json');
+        $corpus = '';
+
+        foreach ($this->documentFiles() as $path) {
+            if (basename($path) !== self::SCAN) {
+                $corpus .= ' '.$this->extract($path);
+            }
+        }
+
+        foreach (['SIRET', 'sabbatique', 'Australie', 'samedi'] as $word) {
+            $this->assertStringNotContainsStringIgnoringCase($word, $corpus, "« {$word} » ne doit pas être dans le corpus.");
+        }
+
+        $this->assertNotEmpty($set->inCategory('absent'));
+    }
+}
