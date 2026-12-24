@@ -105,13 +105,17 @@ class AiCheckCommandTest extends TestCase
 
     public function test_a_variable_ignored_in_the_env_file_is_reported_without_its_written_value(): void
     {
-        $previous = getenv('LLM_MAX_TOKENS');
+        // env() lit $_SERVER et $_ENV avant getenv() : en CI, le .env y a déjà mis LLM_MAX_TOKENS=300.
+        $previous = [getenv('LLM_MAX_TOKENS'), $_ENV['LLM_MAX_TOKENS'] ?? null, $_SERVER['LLM_MAX_TOKENS'] ?? null];
         putenv('LLM_MAX_TOKENS=secret-colle-ici');
+        $_ENV['LLM_MAX_TOKENS'] = $_SERVER['LLM_MAX_TOKENS'] = 'secret-colle-ici';
 
         try {
             Config::set('ai', require config_path('ai.php'));
         } finally {
-            putenv($previous === false ? 'LLM_MAX_TOKENS' : "LLM_MAX_TOKENS={$previous}");
+            putenv($previous[0] === false ? 'LLM_MAX_TOKENS' : "LLM_MAX_TOKENS={$previous[0]}");
+            $this->restoreVariable($_ENV, $previous[1]);
+            $this->restoreVariable($_SERVER, $previous[2]);
         }
 
         Config::set('ai.embeddings.dim', 768);
@@ -631,6 +635,20 @@ class AiCheckCommandTest extends TestCase
         $code = Artisan::call('ai:check', $options);
 
         return ['code' => $code, 'text' => Artisan::output()];
+    }
+
+    /**
+     * @param  array<string, mixed>  $variables
+     */
+    private function restoreVariable(array &$variables, mixed $previous): void
+    {
+        if ($previous === null) {
+            unset($variables['LLM_MAX_TOKENS']);
+
+            return;
+        }
+
+        $variables['LLM_MAX_TOKENS'] = $previous;
     }
 
     private function ticket(bool $started): void
