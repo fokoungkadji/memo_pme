@@ -27,8 +27,8 @@ final class OllamaErrorClassifier
 
     private const int ERROR_BODY_BYTES = 2048;
 
-    /** Identifiants d'une adresse (« http://utilisateur:motdepasse@hôte ») : retirés avant tout. */
-    private const string URL_CREDENTIALS = '#\\b([a-z][a-z0-9+.-]*://)[^/\\s@]+@#i';
+    /** Identifiants d'une adresse, jusqu'au dernier « @ » du mot (« http://utilisateur:motdepasse@hôte ») : retirés avant tout. */
+    private const string URL_CREDENTIALS = '#\\b([a-z][a-z0-9+.-]*://)\\S*@#i';
 
     private const int CURL_COULDNT_CONNECT = 7;
 

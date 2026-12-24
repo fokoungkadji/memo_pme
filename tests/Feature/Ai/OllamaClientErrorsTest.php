@@ -273,6 +273,8 @@ class OllamaClientErrorsTest extends TestCase
             'utilisateur et mot de passe' => ['Post "http://admin:mot2passe@ollama:11434/api/chat": dial tcp', 'mot2passe'],
             'utilisateur seul' => ['upstream https://jeton-secret@proxy.local/api failed', 'jeton-secret'],
             'schéma en majuscules' => ['HTTP://u:p4ss@h/api refused', 'p4ss'],
+            'mot de passe avec une barre oblique' => ['dial http://user:pa/ss@proxy:3128 failed', 'pa/ss'],
+            'mot de passe avec un arobase' => ['dial http://user:p@ssw0rd@proxy:3128 failed', 'ssw0rd'],
         ];
     }
 
