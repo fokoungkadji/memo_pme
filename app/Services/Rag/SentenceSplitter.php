@@ -22,6 +22,12 @@ class SentenceSplitter
         'janv', 'févr', 'fevr', 'avr', 'juil', 'sept', 'oct', 'nov', 'déc', 'dec',
     ];
 
+    /**
+     * Numéro de titre seul (« Article 1. », « Chapitre IV. ») : son point ne finit pas la phrase quand
+     * le numéro ouvre la phrase. Cité en fin de phrase (« voir l’article 3. »), il la finit.
+     */
+    private const TITLE_NUMBER = '/^(?i:article|chapitre|section|annexe|titre|partie)\s+(?:\d+|[ivxlcIVXLC]+)\.$/u';
+
     private const BOUNDARY = '/([.!?…]+)([»"”’)\]]*)(\s+)(?=[\p{Lu}\p{N}«"“(\[–—•])/u';
 
     /**
@@ -56,6 +62,10 @@ class SentenceSplitter
 
             $sentenceEnd = $match[2][1] + strlen($match[2][0]);
 
+            if ($this->isTitleNumber(substr($text, $start, $sentenceEnd - $start))) {
+                continue;
+            }
+
             if ($sentenceEnd > $start) {
                 $sentences[] = [$start, $sentenceEnd];
             }
@@ -68,6 +78,11 @@ class SentenceSplitter
         }
 
         return $sentences;
+    }
+
+    private function isTitleNumber(string $sentence): bool
+    {
+        return preg_match(self::TITLE_NUMBER, $sentence) === 1;
     }
 
     private function endsAbbreviation(string $text, int $dotOffset): bool

@@ -316,6 +316,81 @@ class TextChunkerTest extends TestCase
         $this->assertPositionsMatch($text, $chunks);
     }
 
+    public function test_numbered_titles_inside_a_paragraph_are_recognised(): void
+    {
+        $text = "Charte informatique\nDocument fictif. Version du 6 octobre 2025.\n"
+            ."1. Champ d'application\nCette charte s'applique à tous les utilisateurs des ordinateurs.\n"
+            ."2. Mots de passe et accès\nLe mot de passe contient au moins 14 caractères.\n"
+            ."Article 3. Durée du contrat\nLe contrat dure trois ans à partir de sa signature.";
+
+        $chunks = $this->chunker(60, 120, 0)->chunk($text);
+
+        $this->assertSame("1. Champ d'application", $this->chunkContaining($chunks, 'Cette charte')->section);
+        $this->assertSame('2. Mots de passe et accès', $this->chunkContaining($chunks, 'Le mot de passe')->section);
+        $this->assertSame('Article 3. Durée du contrat', $this->chunkContaining($chunks, 'Le contrat dure')->section);
+        $this->assertNull($this->chunkContaining($chunks, 'Document fictif')->section);
+        $this->assertPositionsMatch($text, $chunks);
+    }
+
+    public function test_a_numbered_title_after_a_table_row_is_recognised(): void
+    {
+        $text = "Catégorie | Durée\nCadres | 4 mois\nArticle 3. Rémunération\nLe salaire est versé chaque mois.";
+
+        $chunks = $this->chunker(40, 80, 0)->chunk($text);
+
+        $this->assertSame('Article 3. Rémunération', $this->chunkContaining($chunks, 'Le salaire')->section);
+    }
+
+    public function test_a_numbered_list_inside_a_paragraph_is_not_taken_for_titles(): void
+    {
+        $text = "Pour commander, suivez ces étapes.\n1. Choisir le modèle\n2. Remplir le bon\n3. Envoyer le bon\nLa commande part ensuite.";
+
+        $chunks = $this->chunker(40, 80, 0)->chunk($text);
+
+        foreach ($chunks as $chunk) {
+            $this->assertNull($chunk->section);
+        }
+    }
+
+    public function test_a_line_starting_with_a_number_in_the_middle_of_a_sentence_is_not_a_title(): void
+    {
+        $text = "Le délai de préavis est fixé à\n3. Mois pleins comptés depuis la réception de la lettre.";
+
+        $chunks = $this->chunker(40, 80, 0)->chunk($text);
+
+        foreach ($chunks as $chunk) {
+            $this->assertNull($chunk->section);
+        }
+    }
+
+    public function test_an_article_number_never_ends_a_chunk(): void
+    {
+        $text = str_repeat("Le salarié respecte les consignes de l'atelier. ", 4)
+            ."\nArticle 6. Rupture du contrat\nChaque partie peut mettre fin au contrat en respectant le préavis prévu.";
+
+        foreach ([60, 80, 100, 120] as $target) {
+            $chunks = $this->chunker($target, $target * 2, 0)->chunk($text);
+
+            foreach ($chunks as $chunk) {
+                $this->assertDoesNotMatchRegularExpression('/Article \d+\.$/u', $chunk->content);
+            }
+        }
+    }
+
+    /**
+     * @param  list<DocumentChunk>  $chunks
+     */
+    private function chunkContaining(array $chunks, string $needle): DocumentChunk
+    {
+        foreach ($chunks as $chunk) {
+            if (str_contains($chunk->content, $needle)) {
+                return $chunk;
+            }
+        }
+
+        $this->fail("Aucun morceau ne contient {$needle}.");
+    }
+
     public function test_an_ordinary_short_sentence_is_not_a_title(): void
     {
         $chunks = $this->chunker()->chunk("Bonjour tout le monde\n\nVoici la suite du texte.");

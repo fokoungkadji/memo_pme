@@ -73,6 +73,18 @@ class SentenceSplitterTest extends TestCase
                 "Première phrase.\r\nDeuxième phrase.",
                 ['Première phrase.', 'Deuxième phrase.'],
             ],
+            'numéro d’article en tête de titre' => [
+                'Article 1. Engagement et fonction',
+                ['Article 1. Engagement et fonction'],
+            ],
+            'numéro de chapitre en chiffres romains' => [
+                'Chapitre IV. Les congés payés',
+                ['Chapitre IV. Les congés payés'],
+            ],
+            'article cité à la fin d’une phrase' => [
+                'Voir l’article 3. Le salarié accepte.',
+                ['Voir l’article 3.', 'Le salarié accepte.'],
+            ],
             'sans ponctuation' => [
                 'Un texte sans aucune ponctuation finale',
                 ['Un texte sans aucune ponctuation finale'],
