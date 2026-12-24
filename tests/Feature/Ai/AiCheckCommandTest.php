@@ -9,6 +9,9 @@ use App\Ai\Exceptions\AiProviderUnavailableException;
 use App\Ai\Testing\FakeEmbeddingGenerator;
 use App\Ai\Testing\FakeTextGenerator;
 use App\Ai\VectorColumnDimension;
+use App\Enums\IndexingStatus;
+use App\Models\Document;
+use App\Models\DocumentChunk;
 use Generator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
@@ -72,6 +75,30 @@ class AiCheckCommandTest extends TestCase
 
         $this->text->assertSentCount(1);
         $this->embeddings->assertEmbedded('Bonjour, ceci est un test de diagnostic.');
+    }
+
+    public function test_it_reports_the_indexing_state_as_information_only(): void
+    {
+        config(['ai.embeddings.model' => 'nomic-embed-text']);
+        Document::factory()->create();
+        Document::factory()->pending()->create();
+        Document::factory()->create(['indexing_status' => IndexingStatus::Processing]);
+        Document::factory()->create(['indexing_status' => IndexingStatus::Failed]);
+        Document::factory()->create(['indexing_status' => IndexingStatus::Failed]);
+        $document = Document::factory()->indexed()->create(['title' => 'Contrat secret']);
+        DocumentChunk::factory()->for($document)->create(['embedding_model' => 'nomic-embed-text']);
+        DocumentChunk::factory()->for($document)->create(['embedding_model' => 'old-model']);
+
+        foreach ([[], ['--quick' => true]] as $options) {
+            $output = $this->check($options);
+
+            $this->assertSame(0, $output['code']);
+            $this->assertStringContainsString(
+                'INFO Indexation des documents'.self::NBSP.': 1 en attente, 1 en cours, 2 en échec ; 1 morceau(x) d’un ancien modèle',
+                $output['text'],
+            );
+            $this->assertStringNotContainsString('Contrat secret', $output['text']);
+        }
     }
 
     public function test_the_generation_measure_is_short_and_unique(): void

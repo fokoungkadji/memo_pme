@@ -67,6 +67,55 @@
             @endif
         </x-card>
 
+        <x-card aria-labelledby="admin-document-indexing-title">
+            @if ($document->indexing_status === \App\Enums\IndexingStatus::Processing)
+                {{-- Met l’avancement à jour pendant l’indexation. --}}
+                <div wire:poll.5s></div>
+            @endif
+
+            <div class="flex items-start justify-between gap-3">
+                <h2 id="admin-document-indexing-title" class="text-lg font-semibold text-ink">Indexation</h2>
+                <x-indexing-status :status="$document->indexing_status" />
+            </div>
+
+            <dl class="mt-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
+                <dt class="font-medium text-muted">Morceaux</dt>
+                <dd class="tabular-nums sm:col-span-2">{{ \App\Support\NumberFormat::integer($chunkCount) }}</dd>
+
+                @if ($document->indexing_status === \App\Enums\IndexingStatus::Processing && $document->indexing_total)
+                    <dt class="font-medium text-muted">Avancement</dt>
+                    <dd class="tabular-nums sm:col-span-2">{{ \App\Support\NumberFormat::integer($document->indexing_processed) }} / {{ \App\Support\NumberFormat::integer($document->indexing_total) }}</dd>
+                @endif
+
+                <dt class="font-medium text-muted">Dernière indexation</dt>
+                <dd class="tabular-nums sm:col-span-2">
+                    @if ($document->indexed_at !== null)
+                        <time datetime="{{ $document->indexed_at->toIso8601String() }}">{{ $document->indexed_at->timezone($timezone)->format('d/m/Y à H:i') }}</time>
+                    @else
+                        Jamais
+                    @endif
+                </dd>
+            </dl>
+
+            @if ($document->indexing_status === \App\Enums\IndexingStatus::Failed)
+                <x-alert type="error" class="mt-4">{{ ($document->indexing_failure ?? \App\Enums\IndexingFailure::Unknown)->message() }}</x-alert>
+            @endif
+
+            @if ($notice !== '')
+                <x-alert type="success" class="mt-4">{{ $notice }}</x-alert>
+            @endif
+
+            @if ($document->extraction_status === \App\Enums\ExtractionStatus::Completed && in_array($document->indexing_status, [\App\Enums\IndexingStatus::Pending, \App\Enums\IndexingStatus::Failed], true))
+                @can('reindex', $document)
+                    <x-button wire:click="reindex" wire:loading.attr="disabled" class="mt-4 w-full sm:w-auto">
+                        <x-icon name="arrow-path" />
+                        <span wire:loading.remove wire:target="reindex">Relancer l’indexation</span>
+                        <span wire:loading wire:target="reindex">Relance…</span>
+                    </x-button>
+                @endcan
+            @endif
+        </x-card>
+
         @can('delete', $document)
             <x-card title="Supprimer le document" heading-id="admin-document-delete-title" tone="danger">
                 <p class="mt-2 text-sm text-muted">Le fichier et tout ce qui a été tiré de son contenu seront supprimés définitivement. La suppression est inscrite au journal.</p>

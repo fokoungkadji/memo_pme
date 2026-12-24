@@ -4,6 +4,7 @@ namespace App\Livewire\Admin;
 
 use App\Enums\DocumentType;
 use App\Enums\ExtractionStatus;
+use App\Enums\IndexingStatus;
 use App\Livewire\Concerns\AuthorizesAdmin;
 use App\Livewire\Concerns\KeepsTextQueryParameters;
 use App\Livewire\Concerns\StaysWithinLastPage;
@@ -20,7 +21,7 @@ use Livewire\WithPagination;
 
 /**
  * Liste de tous les documents, de tous les comptes : recherche par titre ou par
- * propriétaire (nom, email), filtres (format, état de l'extraction, propriétaire).
+ * propriétaire (nom, email), filtres (format, état de l'extraction, état de l'indexation, propriétaire).
  * Une valeur de filtre inconnue est ignorée. Le texte extrait n'est jamais chargé.
  */
 #[Layout('components.layouts.app')]
@@ -47,6 +48,9 @@ class DocumentIndex extends Component
     #[Url(as: 'statut', except: '')]
     public string $status = '';
 
+    #[Url(as: 'indexation', except: '')]
+    public string $indexing = '';
+
     #[Url(as: 'proprietaire', except: '')]
     public string $owner = '';
 
@@ -57,7 +61,7 @@ class DocumentIndex extends Component
 
     public function updated(string $property): void
     {
-        if (in_array($property, ['search', 'type', 'status', 'owner'], true)) {
+        if (in_array($property, ['search', 'type', 'status', 'indexing', 'owner'], true)) {
             $this->resetPage();
         }
     }
@@ -78,7 +82,7 @@ class DocumentIndex extends Component
             'documents' => $documents,
             'ownerId' => $this->ownerId(),
             'ownerFilter' => $this->ownerId() === null ? null : User::query()->select(['id', 'name'])->find($this->ownerId()),
-            'isFiltering' => $this->normalizedSearch() !== '' || $this->type !== '' || $this->status !== '' || $this->ownerId() !== null,
+            'isFiltering' => $this->normalizedSearch() !== '' || $this->type !== '' || $this->status !== '' || $this->indexing !== '' || $this->ownerId() !== null,
         ]);
     }
 
@@ -90,7 +94,8 @@ class DocumentIndex extends Component
         $search = $this->normalizedSearch();
 
         return Document::query()
-            ->select(['id', 'user_id', 'title', 'original_name', 'type', 'size_bytes', 'extraction_status', 'created_at'])
+            ->select(['id', 'user_id', 'title', 'original_name', 'type', 'size_bytes', 'extraction_status', 'indexing_status', 'created_at'])
+            ->withCount('chunks')
             ->with('user:id,name,email')
             ->when($search !== '', function (Builder $query) use ($search): void {
                 $pattern = LikePattern::contains($search);
@@ -100,6 +105,7 @@ class DocumentIndex extends Component
             })
             ->when(DocumentType::tryFrom($this->type), fn (Builder $query, DocumentType $type) => $query->where('type', $type->value))
             ->when(ExtractionStatus::tryFrom($this->status), fn (Builder $query, ExtractionStatus $status) => $query->where('extraction_status', $status->value))
+            ->when(IndexingStatus::tryFrom($this->indexing), fn (Builder $query, IndexingStatus $status) => $query->where('indexing_status', $status->value))
             ->when($this->ownerId(), fn (Builder $query, int $ownerId) => $query->where('user_id', $ownerId))
             ->latest('created_at')
             ->latest('id');

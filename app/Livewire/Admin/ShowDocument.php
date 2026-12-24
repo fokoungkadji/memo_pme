@@ -3,10 +3,12 @@
 namespace App\Livewire\Admin;
 
 use App\Enums\ActivityAction;
+use App\Enums\IndexingStatus;
 use App\Livewire\Concerns\AuthorizesAdmin;
 use App\Models\Document;
 use App\Services\ActivityLogger;
 use App\Services\DocumentService;
+use App\Services\Rag\IndexingDispatcher;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
@@ -32,10 +34,15 @@ class ShowDocument extends Component
     private const COLUMNS = [
         'id', 'user_id', 'title', 'description', 'original_name', 'file_path', 'type', 'size_bytes',
         'extraction_status', 'extraction_failure', 'word_count', 'extracted_at', 'created_at', 'updated_at',
+        'indexing_status', 'indexing_failure', 'indexing_processed', 'indexing_total', 'indexed_at',
     ];
 
     #[Locked]
     public int $documentId;
+
+    /** Confirmation affichée après la relance de l'indexation (texte fixe, écrit par le serveur). */
+    #[Locked]
+    public string $notice = '';
 
     public function mount(int $document, ActivityLogger $activityLogger): void
     {
@@ -62,12 +69,34 @@ class ShowDocument extends Component
         $this->skipRender();
     }
 
+    /**
+     * Relance l'indexation d'un document en échec ou jamais indexé. Un document déjà indexé ou
+     * en cours d'indexation n'est pas concerné : `documents:reindex` s'en charge.
+     */
+    public function reindex(IndexingDispatcher $dispatcher, ActivityLogger $activityLogger): void
+    {
+        $document = $this->document();
+        $this->authorize('reindex', $document);
+        $this->limitAdminAction();
+        $this->notice = '';
+
+        if (! $dispatcher->start($document, [IndexingStatus::Pending, IndexingStatus::Failed])) {
+            $this->addError('action', __('admin.document_reindex_refused'));
+
+            return;
+        }
+
+        $activityLogger->record(ActivityAction::AdminDocumentReindexed, $this->admin(), $document);
+        $this->notice = __('admin.document_reindex_started');
+    }
+
     public function render(): View
     {
         $document = $this->document();
 
         return view('livewire.admin.show-document', [
             'document' => $document,
+            'chunkCount' => $document->chunks()->count(),
             'preview' => app(DocumentService::class)->preview($document),
         ])->title($document->title);
     }

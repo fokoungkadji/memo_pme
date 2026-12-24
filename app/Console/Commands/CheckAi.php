@@ -17,6 +17,7 @@ use App\Ai\Ollama\OllamaLoadedModels;
 use App\Ai\Queue\GenerationQueue;
 use App\Ai\VectorColumnDimension;
 use App\Enums\AiProvider;
+use App\Services\Rag\IndexingStatistics;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
@@ -44,7 +45,7 @@ class CheckAi extends Command
 
     private int $koCount = 0;
 
-    public function handle(AiConfiguration $configuration, VectorColumnDimension $vectorColumn): int
+    public function handle(AiConfiguration $configuration, VectorColumnDimension $vectorColumn, IndexingStatistics $indexing): int
     {
         $this->koCount = 0;
         $this->newLine();
@@ -52,6 +53,7 @@ class CheckAi extends Command
         $textProvider = $this->checkConfiguration('Configuration de la génération', 'llm', fn (): AiProvider => $configuration->textGenerationProvider());
         $embeddingsProvider = $this->checkConfiguration('Configuration des embeddings', 'embeddings', fn (): AiProvider => $configuration->embeddingsProvider());
         $this->checkVectorColumn($vectorColumn, $embeddingsProvider !== null);
+        $this->checkIndexing($indexing);
 
         if (! $this->option('quick')) {
             if ($embeddingsProvider !== null) {
@@ -121,6 +123,26 @@ class CheckAi extends Command
         }
 
         $this->ok($label, config('ai.embeddings.dim').' dimensions, comme EMBED_DIM');
+    }
+
+    /**
+     * Indexation des documents (lecture seule, aucun appel à l'IA). Toujours une ligne
+     * d'information : des documents en attente ou en échec ne sont pas une panne de l'IA.
+     */
+    private function checkIndexing(IndexingStatistics $indexing): void
+    {
+        $label = 'Indexation des documents';
+
+        try {
+            $summary = $indexing->summary();
+        } catch (Throwable $exception) {
+            report($exception);
+            $this->note($label, 'illisible, base de données inaccessible (détail dans le journal)');
+
+            return;
+        }
+
+        $this->note($label, "{$summary['pending']} en attente, {$summary['processing']} en cours, {$summary['failed']} en échec ; {$summary['staleChunks']} morceau(x) d’un ancien modèle");
     }
 
     private function checkEmbeddings(AiProvider $provider): void

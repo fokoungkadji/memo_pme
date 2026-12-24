@@ -27,6 +27,14 @@
                 @endforeach
             </x-input>
         </x-field>
+        <x-field for="document_indexing" label="Indexation">
+            <x-input as="select" wire:model.live="indexing">
+                <option value="">Tous</option>
+                @foreach (\App\Enums\IndexingStatus::cases() as $indexingStatus)
+                    <option value="{{ $indexingStatus->value }}">{{ $indexingStatus === \App\Enums\IndexingStatus::Failed ? 'Échec d’indexation' : $indexingStatus->label() }}</option>
+                @endforeach
+            </x-input>
+        </x-field>
     </div>
 
     @if ($ownerId !== null)
@@ -55,7 +63,7 @@
             @endif
         </x-empty-state>
     @else
-        <div wire:loading.class="opacity-60" wire:target="search,type,status,owner,clearOwner,gotoPage,nextPage,previousPage">
+        <div wire:loading.class="opacity-60" wire:target="search,type,status,indexing,owner,clearOwner,gotoPage,nextPage,previousPage">
             {{-- Ordinateur : tableau. --}}
             <div class="mt-3 hidden overflow-x-auto rounded-card border border-line bg-surface md:block">
                 <table class="w-full text-left text-sm">
@@ -65,6 +73,8 @@
                             <th scope="col" class="px-4 py-3">Propriétaire</th>
                             <th scope="col" class="px-4 py-3">Format</th>
                             <th scope="col" class="px-4 py-3">Extraction</th>
+                            <th scope="col" class="px-4 py-3">Indexation</th>
+                            <th scope="col" class="px-4 py-3 text-right">Morceaux</th>
                             <th scope="col" class="px-4 py-3">Ajouté le</th>
                         </tr>
                     </thead>
@@ -82,6 +92,8 @@
                                 </td>
                                 <td class="px-4 py-3"><x-badge :dot="false">{{ __('documents.types.'.$document->type->value) }}</x-badge></td>
                                 <td class="px-4 py-3"><x-extraction-status :status="$document->extraction_status" /></td>
+                                <td class="px-4 py-3"><x-indexing-status :status="$document->indexing_status" /></td>
+                                <td class="px-4 py-3 text-right tabular-nums">{{ \App\Support\NumberFormat::integer($document->chunks_count) }}</td>
                                 <td class="whitespace-nowrap px-4 py-3 tabular-nums text-muted">
                                     <time datetime="{{ $document->created_at?->toIso8601String() }}">{{ $document->created_at?->timezone(config('app.display_timezone'))->format('d/m/Y à H:i') }}</time>
                                 </td>
@@ -101,7 +113,11 @@
                                 <x-badge :dot="false">{{ __('documents.types.'.$document->type->value) }}</x-badge>
                             </div>
                             <p class="mt-1 break-words text-sm text-ink-soft">{{ $document->user?->name }}</p>
-                            <x-extraction-status :status="$document->extraction_status" class="mt-2" />
+                            <div class="mt-2 flex flex-wrap items-center gap-2">
+                                <x-extraction-status :status="$document->extraction_status" />
+                                <x-indexing-status :status="$document->indexing_status" />
+                            </div>
+                            <p class="mt-2 text-xs tabular-nums text-muted">{{ \App\Support\NumberFormat::integer($document->chunks_count) }} {{ $document->chunks_count > 1 ? 'morceaux' : 'morceau' }}</p>
                             <p class="mt-2 text-xs tabular-nums text-muted">
                                 Ajouté le <time datetime="{{ $document->created_at?->toIso8601String() }}">{{ $document->created_at?->timezone(config('app.display_timezone'))->format('d/m/Y à H:i') }}</time>
                             </p>

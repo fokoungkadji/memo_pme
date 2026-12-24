@@ -53,6 +53,15 @@ class DocumentPolicy
         return $this->owns($user, $document) || $user->isActiveAdmin();
     }
 
+    /**
+     * Relancer l'indexation d'un document depuis l'espace d'administration (documents en échec
+     * ou jamais indexés). Le propriétaire a son propre bouton « Réessayer l'indexation ».
+     */
+    public function reindex(User $user, Document $document): bool
+    {
+        return $user->isActiveAdmin();
+    }
+
     private function owns(User $user, Document $document): bool
     {
         return $document->user_id === $user->id;
