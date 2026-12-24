@@ -59,9 +59,11 @@ class AiErrorMessageTest extends TestCase
     }
 
     #[DataProvider('messages')]
-    public function test_no_message_shows_a_technical_detail(AiProviderException $exception): void
+    public function test_no_message_shows_a_technical_detail(AiProviderException $exception, string $expected): void
     {
         $message = AiErrorMessage::for($exception);
+
+        $this->assertNotSame('', $expected);
 
         foreach (['ollama', 'llama', 'cle-secrete', 'HTTP', 'JSON', 'cURL', 'DNS', 'SSL', 'token', 'message.content', 'EMBED', 'LLM_', 'serveur d’IA'] as $forbidden) {
             $this->assertStringNotContainsString($forbidden, $message);

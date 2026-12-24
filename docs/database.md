@@ -11,6 +11,7 @@ erDiagram
     users ||--o{ document_chunks : "propriétaire"
     users ||--o{ conversations : "ouvre"
     users |o--o{ ai_requests : "consomme"
+    users |o--o{ ai_queue_tickets : "attend son tour"
     users |o--o{ purchases : "achète"
     users ||--o{ subscriptions : "s’abonne"
     purchases |o--o{ subscriptions : "paie"
@@ -123,6 +124,16 @@ erDiagram
 
 Tables techniques de Laravel (non dessinées) : `password_reset_tokens`, `sessions`, `cache`,
 `cache_locks`, `jobs`, `job_batches`, `failed_jobs`, `migrations`.
+
+## File d'attente des questions
+
+`ai_queue_tickets` (migration `create_ai_queue_tickets_table`, sans modèle Eloquent : le service
+`App\Ai\Queue\GenerationQueue` l'écrit directement) range les questions envoyées au modèle
+dans l'ordre d'arrivée, car Ollama n'en traite qu'une à la fois (`OLLAMA_NUM_PARALLEL=1`).
+Un ticket ne contient ni la question ni la réponse : `user_id` (mis à `NULL` si le compte est
+supprimé), `created_at`, `heartbeat_at` (signe de vie du processus qui attend ou génère) et
+`started_at` (rempli quand c'est son tour). Un ticket sans signe de vie est supprimé à la prise
+de place suivante. Le tableau est presque toujours vide.
 
 ## Suppression en cascade
 

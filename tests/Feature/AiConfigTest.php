@@ -12,7 +12,7 @@ class AiConfigTest extends TestCase
     {
         $this->assertIsArray(config('ai.llm'));
         $this->assertSame(
-            ['provider', 'url', 'key', 'model', 'temperature', 'max_tokens', 'connect_timeout', 'timeout', 'keep_alive'],
+            ['provider', 'url', 'key', 'model', 'temperature', 'max_tokens', 'connect_timeout', 'timeout', 'keep_alive', 'retry'],
             array_keys(config('ai.llm')),
         );
     }
@@ -21,9 +21,17 @@ class AiConfigTest extends TestCase
     {
         $this->assertIsArray(config('ai.embeddings'));
         $this->assertSame(
-            ['provider', 'url', 'key', 'model', 'dim', 'connect_timeout', 'timeout', 'keep_alive', 'batch_size'],
+            ['provider', 'url', 'key', 'model', 'dim', 'connect_timeout', 'timeout', 'keep_alive', 'batch_size', 'retry'],
             array_keys(config('ai.embeddings')),
         );
+    }
+
+    public function test_the_retry_circuit_and_queue_blocks_have_their_defaults(): void
+    {
+        $this->assertSame(['max_attempts' => 2, 'base_delay_ms' => 500, 'max_delay_ms' => 2000], config('ai.llm.retry'));
+        $this->assertSame(['max_attempts' => 3, 'base_delay_ms' => 300, 'max_delay_ms' => 2000], config('ai.embeddings.retry'));
+        $this->assertSame(['failure_threshold' => 3, 'open_seconds' => 15], config('ai.circuit'));
+        $this->assertSame(['max_waiting' => 2, 'max_wait_seconds' => 90, 'poll_ms' => 1000, 'stale_seconds' => 10], config('ai.queue'));
     }
 
     public function test_the_rag_block_is_defined(): void

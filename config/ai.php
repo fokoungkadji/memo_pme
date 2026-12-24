@@ -106,6 +106,27 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | File d'attente des questions
+    |--------------------------------------------------------------------------
+    |
+    | Ollama traite une question à la fois (OLLAMA_NUM_PARALLEL=1). La file
+    | (App\Ai\Queue\GenerationQueue) les sert dans l'ordre. Chaque personne qui
+    | attend occupe un processus PHP-FPM (6 sur la VM) : "max_waiting" (questions
+    | qui attendent derrière celle en cours) doit laisser au moins 3 processus
+    | libres pour le reste du site. "max_wait_seconds" : au-delà, la question est
+    | refusée. "poll_ms" et "stale_seconds" : réglages internes (tests).
+    |
+    */
+
+    'queue' => [
+        'max_waiting' => $positiveInt('AI_QUEUE_MAX_WAITING', 2),
+        'max_wait_seconds' => $positiveInt('AI_QUEUE_MAX_WAIT_SECONDS', 90),
+        'poll_ms' => 1000,
+        'stale_seconds' => 10,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Recherche (RAG)
     |--------------------------------------------------------------------------
     |

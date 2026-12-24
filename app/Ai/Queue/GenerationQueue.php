@@ -1,0 +1,204 @@
+<?php
+
+namespace App\Ai\Queue;
+
+use App\Ai\Exceptions\AiQueueTimeoutException;
+use Closure;
+use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Sleep;
+
+/**
+ * File d'attente des questions envoyées au modèle. Avec OLLAMA_NUM_PARALLEL=1, Ollama met
+ * lui-même les questions en attente, mais son attente est muette et compte dans le délai de
+ * 150 s du modèle. Cette file, en base de données, sert les questions une par une dans
+ * l'ordre d'arrivée, donne la position de chacune, et refuse tout de suite quand elle est
+ * pleine : chaque personne qui attend occupe un processus PHP-FPM (6 sur la VM).
+ *
+ * Usage : `$queue->run(fn () => $generator->stream(...), $user->id, onWaiting: fn (int $position) => …)`,
+ * ou `enter()` / `awaitTurn()` / `release()` quand le chat veut garder la main. Position 1 = la
+ * question est en cours ; 2 = une question la précède.
+ *
+ * Un ticket abandonné (processus mort) expire seul : 10 s sans signe de vie s'il attend, délai
+ * du modèle + 10 s s'il a commencé (`touch()` le prolonge). Aucun texte n'est stocké.
+ */
+final readonly class GenerationQueue
+{
+    private const int MICROSECONDS_PER_MILLISECOND = 1000;
+
+    private const int ENTER_LOCK_SECONDS = 10;
+
+    private const int ENTER_LOCK_WAIT_SECONDS = 5;
+
+    private const string TABLE = 'ai_queue_tickets';
+
+    public function __construct(
+        private int $maxWaiting,
+        private int $maxWaitSeconds,
+        private int $pollMilliseconds,
+        private int $staleSeconds,
+        private int $generationSeconds,
+    ) {}
+
+    public static function fromConfig(): self
+    {
+        return new self(
+            maxWaiting: max(1, (int) config('ai.queue.max_waiting', 2)),
+            maxWaitSeconds: max(1, (int) config('ai.queue.max_wait_seconds', 90)),
+            pollMilliseconds: max(1, (int) config('ai.queue.poll_ms', 1000)),
+            staleSeconds: max(1, (int) config('ai.queue.stale_seconds', 10)),
+            generationSeconds: max(1, (int) config('ai.llm.timeout', 150)),
+        );
+    }
+
+    /**
+     * Prend une place à la fin de la file.
+     *
+     * @throws AiQueueTimeoutException si la file est pleine
+     */
+    public function enter(?int $userId = null): GenerationTicket
+    {
+        try {
+            return Cache::lock('ai-queue:enter', self::ENTER_LOCK_SECONDS)
+                ->block(self::ENTER_LOCK_WAIT_SECONDS, fn (): GenerationTicket => $this->createTicket($userId));
+        } catch (LockTimeoutException) {
+            throw AiQueueTimeoutException::full($this->maxWaiting);
+        }
+    }
+
+    /**
+     * Attend son tour. Appelle `$onWaiting($position)` à chaque vérification tant qu'une
+     * autre question passe avant ; abandonne (et quitte la file) après `max_wait_seconds`.
+     *
+     * @param  (Closure(int): void)|null  $onWaiting
+     *
+     * @throws AiQueueTimeoutException si l'attente est trop longue
+     */
+    public function awaitTurn(GenerationTicket $ticket, ?Closure $onWaiting = null): void
+    {
+        $startedWaiting = now();
+        $deadline = $startedWaiting->copy()->addSeconds($this->maxWaitSeconds);
+
+        while (true) {
+            $position = $this->position($ticket);
+
+            if ($position === 1) {
+                $this->start($ticket);
+
+                return;
+            }
+
+            if (now()->greaterThanOrEqualTo($deadline) || ! $this->touch($ticket)) {
+                $this->release($ticket);
+
+                throw AiQueueTimeoutException::waitedTooLong($this->maxWaitSeconds);
+            }
+
+            $onWaiting?->__invoke($position);
+            Sleep::usleep($this->pollMilliseconds * self::MICROSECONDS_PER_MILLISECOND);
+        }
+    }
+
+    /**
+     * La place dans la file : 1 = en cours (ou prochaine, si personne ne passe avant).
+     */
+    public function position(GenerationTicket $ticket): int
+    {
+        return $this->liveTickets()->where('id', '<', $ticket->id)->count() + 1;
+    }
+
+    /**
+     * Signe de vie : à appeler pendant une longue génération. Faux si le ticket n'existe plus.
+     */
+    public function touch(GenerationTicket $ticket): bool
+    {
+        $updated = DB::table(self::TABLE)->where('id', $ticket->id)->update(['heartbeat_at' => now()]);
+
+        // MariaDB compte 0 ligne modifiée quand la valeur est identique (même seconde) : le ticket existe quand même.
+        return $updated > 0 || DB::table(self::TABLE)->where('id', $ticket->id)->exists();
+    }
+
+    /**
+     * Rend la place. Sans effet si elle est déjà rendue.
+     */
+    public function release(GenerationTicket $ticket): void
+    {
+        DB::table(self::TABLE)->where('id', $ticket->id)->delete();
+    }
+
+    /**
+     * Prend une place, attend son tour, exécute `$callback` et rend la place, même en cas d'erreur.
+     * Pour un flux, le callback doit lire le flux jusqu'au bout : la place est rendue à son retour.
+     *
+     * @template T
+     *
+     * @param  Closure(GenerationTicket): T  $callback
+     * @param  (Closure(int): void)|null  $onWaiting
+     * @return T
+     */
+    public function run(Closure $callback, ?int $userId = null, ?Closure $onWaiting = null): mixed
+    {
+        $ticket = $this->enter($userId);
+
+        try {
+            $this->awaitTurn($ticket, $onWaiting);
+
+            return $callback($ticket);
+        } finally {
+            $this->release($ticket);
+        }
+    }
+
+    private function createTicket(?int $userId): GenerationTicket
+    {
+        $this->deleteLostTickets();
+
+        if ($this->liveTickets()->count() > $this->maxWaiting) {
+            throw AiQueueTimeoutException::full($this->maxWaiting);
+        }
+
+        $id = DB::table(self::TABLE)->insertGetId([
+            'user_id' => $userId,
+            'created_at' => now(),
+            'heartbeat_at' => now(),
+        ]);
+
+        return new GenerationTicket($id);
+    }
+
+    private function start(GenerationTicket $ticket): void
+    {
+        DB::table(self::TABLE)->where('id', $ticket->id)->update(['started_at' => now(), 'heartbeat_at' => now()]);
+    }
+
+    private function deleteLostTickets(): void
+    {
+        DB::table(self::TABLE)->where(function (Builder $query): void {
+            $query->where(fn (Builder $waiting) => $waiting->whereNull('started_at')->where('heartbeat_at', '<', $this->waitingLimit()))
+                ->orWhere(fn (Builder $started) => $started->whereNotNull('started_at')->where('heartbeat_at', '<', $this->startedLimit()));
+        })->delete();
+    }
+
+    /**
+     * Les tickets dont le processus donne encore signe de vie.
+     */
+    private function liveTickets(): Builder
+    {
+        return DB::table(self::TABLE)->where(function (Builder $query): void {
+            $query->where(fn (Builder $waiting) => $waiting->whereNull('started_at')->where('heartbeat_at', '>=', $this->waitingLimit()))
+                ->orWhere(fn (Builder $started) => $started->whereNotNull('started_at')->where('heartbeat_at', '>=', $this->startedLimit()));
+        });
+    }
+
+    private function waitingLimit(): string
+    {
+        return now()->subSeconds($this->staleSeconds)->toDateTimeString();
+    }
+
+    private function startedLimit(): string
+    {
+        return now()->subSeconds($this->generationSeconds + $this->staleSeconds)->toDateTimeString();
+    }
+}

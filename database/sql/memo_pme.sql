@@ -52,6 +52,20 @@ CREATE TABLE `ai_pricing` (
 SET character_set_client = @saved_cs_client;
 SET @saved_cs_client     = @@character_set_client;
 SET character_set_client = utf8mb4;
+CREATE TABLE `ai_queue_tickets` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `user_id` bigint(20) unsigned DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `heartbeat_at` timestamp NOT NULL DEFAULT current_timestamp(),
+  `started_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `ai_queue_tickets_user_id_foreign` (`user_id`),
+  KEY `ai_queue_tickets_heartbeat_at_index` (`heartbeat_at`),
+  CONSTRAINT `ai_queue_tickets_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+SET character_set_client = @saved_cs_client;
+SET @saved_cs_client     = @@character_set_client;
+SET character_set_client = utf8mb4;
 CREATE TABLE `ai_requests` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `user_id` bigint(20) unsigned DEFAULT NULL,
@@ -405,6 +419,7 @@ INSERT INTO `migrations` VALUES
 (21,'2026_12_23_004436_add_snapshot_and_sequence_to_invoices',1),
 (22,'2026_12_23_005147_allow_invoice_subjects_in_activity_logs',1),
 (23,'2026_12_23_015345_add_channel_to_activity_logs_table',1),
-(24,'2026_12_23_152524_add_subject_label_to_activity_logs_table',1);
+(24,'2026_12_23_152524_add_subject_label_to_activity_logs_table',1),
+(25,'2026_12_24_005002_create_ai_queue_tickets_table',1);
 COMMIT;
 SET AUTOCOMMIT=@OLD_AUTOCOMMIT;
