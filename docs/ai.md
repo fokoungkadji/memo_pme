@@ -499,6 +499,29 @@ déjà en cours, crédits épuisés) ne coûte rien et n'appelle jamais l'IA. Me
 cours par compte, donc un double clic ne consomme qu'une requête (le second reçoit « Une question est déjà en cours »).
 Confirmer ou rendre passe par un `UPDATE … WHERE status = 'reserved'` : un remboursement ne peut pas avoir lieu deux fois.
 Si PHP s'arrête au milieu de la réponse (erreur fatale, durée maximale, navigateur fermé), une fonction d'arrêt
-règle la requête à la place du flux, une seule fois. Une réservation jamais réglée (processus tué par SIGKILL, flux jamais lu) est rendue par `php artisan ai:release-stale-reservations`
-(toutes les 10 minutes) après `CreditReservations::staleAfterSeconds()` : attente maximale dans la file + tous les essais
-de l'embedding et de la génération + 120 s (90 + 3 × 60 + 2 × 150 + 120 = 690 s avec les réglages par défaut).
+règle la requête à la place du flux, une seule fois.
+
+**Signe de vie (processus tué).** Un processus tué par SIGKILL (mémoire, arrêt du serveur) n'exécute ni le `finally`
+ni la fonction d'arrêt. La question donne donc des signes de vie à sa réservation (`CreditReservations::keepAlive()`,
+au plus un toutes les 5 s dans une même phase) ; chaque phase (`App\Enums\ReservationPhase`) repousse deux heures :
+`alive_until` (le compte ne peut pas poser d'autre question avant) et `abandon_after` (au-delà, la requête est rendue par
+`php artisan ai:release-stale-reservations`, chaque minute).
+
+| Phase | Signe de vie | Compte bloqué au plus | Requête rendue après (réglages par défaut) |
+|---|---|---|---|
+| Recherche (embedding, recherche, prompt) | à la réservation | 10 + 60 = 70 s (un essai d'embedding) | 3 × 70 + 2 × 2 + 30 = 244 s |
+| Attente dans la file | chaque vérification | 15 s | 45 s |
+| Tour arrivé, avant le premier mot | à l'arrivée du tour | 10 + 150 = 160 s (un essai) | 2 × 160 + 2 + 30 = 352 s |
+| Texte en cours | chaque morceau | 30 s | 150 + 30 = 180 s |
+
+Le blocage couvre un essai complet (connexion comprise) : une nouvelle tentative après un échec peut le dépasser et
+laisser passer une deuxième question, qui consomme sa propre requête (choix assumé : un processus mort ne bloque jamais
+un compte plusieurs minutes). Le remboursement, lui, attend le pire cas (tous les essais + 30 s) et revérifie l'abandon
+dans son `UPDATE` : un signe de vie arrivé entre-temps l'empêche. Une réservation écrite sans signe de vie (ancien code,
+entre la migration et la bascule d'un déploiement) suit l'ancienne règle (création + 690 s).
+
+Le ticket de la file d'un processus tué expire lui aussi : 60 s après son dernier morceau une fois le texte arrivé
+(colonne `streaming_at`), sinon après le délai du modèle + 10 s. Le test `ProcessKilledMidAnswerTest` tue un vrai
+processus PHP en pleine réponse : le compte est refusé juste après, peut reposer une question 31 s plus tard (elle attend
+dans la file que le ticket mort expire), et la première requête est rendue ensuite. Un flux jamais lu bloque le compte
+70 s et sa requête est rendue après 244 s.

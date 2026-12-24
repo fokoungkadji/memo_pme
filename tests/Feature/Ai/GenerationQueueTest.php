@@ -267,6 +267,31 @@ class GenerationQueueTest extends TestCase
         $this->assertNotSame($first, DB::table('ai_queue_tickets')->value('heartbeat_at'));
     }
 
+    public function test_a_stream_that_stops_after_its_first_words_loses_its_place_after_a_short_delay(): void
+    {
+        $queue = $this->queue();
+        $stream = $queue->run(fn () => (new ScriptedTextGenerator(['a', 'b']))->stream([]));
+        $stream->current();
+        $next = $queue->enter();
+
+        Carbon::setTestNow(now()->addSeconds(59));
+        $this->assertSame(2, $queue->position($next), 'Le texte arrive encore : la place est gardée.');
+
+        Carbon::setTestNow(now()->addSeconds(2));
+        $this->assertSame(1, $queue->position($next), 'Processus mort au milieu de la réponse : la file repart sans attendre le délai du modèle.');
+    }
+
+    public function test_a_question_waiting_for_its_first_words_keeps_the_long_delay(): void
+    {
+        $queue = $this->queue();
+        $queue->run(fn () => (new ScriptedTextGenerator(['a']))->stream([]));
+        $next = $queue->enter();
+
+        Carbon::setTestNow(now()->addSeconds(120));
+
+        $this->assertSame(2, $queue->position($next), 'Avant le premier mot, le modèle peut se taire jusqu’à son délai.');
+    }
+
     public function test_a_place_lost_while_waiting_is_reported_as_lost_not_as_a_long_wait(): void
     {
         $queue = $this->queue();
@@ -327,7 +352,7 @@ class GenerationQueueTest extends TestCase
     {
         $columns = DB::getSchemaBuilder()->getColumnListing('ai_queue_tickets');
 
-        $this->assertEqualsCanonicalizing(['id', 'user_id', 'created_at', 'heartbeat_at', 'started_at'], $columns);
+        $this->assertEqualsCanonicalizing(['id', 'user_id', 'created_at', 'heartbeat_at', 'started_at', 'streaming_at'], $columns);
     }
 
     public function test_the_snapshot_counts_running_and_waiting_questions_without_changing_the_queue(): void

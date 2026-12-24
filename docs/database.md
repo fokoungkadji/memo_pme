@@ -155,8 +155,9 @@ Tables techniques de Laravel (non dessinées) : `password_reset_tokens`, `sessio
 dans l'ordre d'arrivée, car Ollama n'en traite qu'une à la fois (`OLLAMA_NUM_PARALLEL=1`).
 Un ticket ne contient ni la question ni la réponse : `user_id` (mis à `NULL` si le compte est
 supprimé), `created_at`, `heartbeat_at` (signe de vie du processus qui attend ou génère) et
-`started_at` (rempli quand c'est son tour). Un ticket sans signe de vie est supprimé à la prise
-de place suivante. Le tableau est presque toujours vide.
+`started_at` (rempli quand c'est son tour) et `streaming_at` (premier morceau de texte reçu : le ticket
+expire alors 60 s après son dernier signe de vie, au lieu du délai du modèle). Un ticket sans signe de vie est
+supprimé à la prise de place suivante. Le tableau est presque toujours vide.
 
 ## Réservation des requêtes
 

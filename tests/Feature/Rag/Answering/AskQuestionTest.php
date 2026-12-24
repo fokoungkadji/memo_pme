@@ -3,6 +3,8 @@
 namespace Tests\Feature\Rag\Answering;
 
 use App\Ai\Contracts\EmbeddingGenerator;
+use App\Ai\Data\GenerationResult;
+use App\Ai\Data\TextChunk;
 use App\Ai\Exceptions\AiProviderUnavailableException;
 use App\Ai\Exceptions\AiQueueTimeoutException;
 use App\Ai\Exceptions\AiStreamInterruptedException;
@@ -10,6 +12,7 @@ use App\Ai\Exceptions\AiTimeoutException;
 use App\Ai\Testing\FakeEmbeddingGenerator;
 use App\Enums\AnswerOutcome;
 use App\Enums\AnswerStage;
+use App\Enums\ReservationPhase;
 use App\Enums\ReservationStatus;
 use App\Exceptions\InsufficientCreditsException;
 use App\Exceptions\QuestionAlreadyInProgressException;
@@ -17,6 +20,7 @@ use App\Exceptions\TooManyQuestionsException;
 use App\Models\CreditReservation;
 use App\Models\User;
 use App\Services\CreditReservations;
+use App\Services\Rag\Answering\AnswerContext;
 use App\Services\Rag\Answering\AskQuestion;
 use App\Services\Rag\Answering\BasicPromptBuilder;
 use App\Services\Rag\Answering\Contracts\AnswerGenerator;
@@ -28,7 +32,10 @@ use App\Services\Rag\Answering\Events\TextDelta;
 use App\Services\Rag\Answering\StreamingAnswerGenerator;
 use App\Services\Rag\Answering\VectorChunkRetriever;
 use App\Services\Rag\ChunkMatch;
+use Closure;
+use Generator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -36,6 +43,7 @@ use RuntimeException;
 use Tests\Feature\Rag\Answering\Fakes\LoggingEmbeddings;
 use Tests\Feature\Rag\Answering\Fakes\LoggingPromptBuilder;
 use Tests\Feature\Rag\Answering\Fakes\LoggingRetriever;
+use Tests\Feature\Rag\Answering\Fakes\RecordingReservations;
 use Tests\Feature\Rag\Answering\Fakes\ScriptedAnswerGenerator;
 use Tests\Feature\Rag\Answering\Fakes\ShutdownCapturingAskQuestion;
 use Tests\Feature\Rag\Answering\Fakes\StepLog;
@@ -132,6 +140,87 @@ class AskQuestionTest extends TestCase
         });
 
         $this->assertSame([1], $positions);
+    }
+
+    public function test_each_step_gives_a_sign_of_life_for_its_phase(): void
+    {
+        $this->freezeSecond();
+        $reservations = $this->recordingReservations();
+
+        app(AskQuestion::class)->ask($this->user, 'Question');
+
+        $this->assertSame(
+            [ReservationPhase::Queued, ReservationPhase::FirstWords, ReservationPhase::Streaming],
+            $reservations->phases,
+        );
+    }
+
+    public function test_waiting_in_the_queue_gives_a_sign_of_life_at_most_every_few_seconds(): void
+    {
+        $this->freezeSecond();
+        $reservations = $this->recordingReservations();
+        $this->app->instance(AnswerGenerator::class, new class($this) implements AnswerGenerator
+        {
+            public function __construct(private readonly AskQuestionTest $test) {}
+
+            public function generate(AnswerContext $context, ?Closure $onWaiting = null): Generator
+            {
+                $onWaiting?->__invoke(3);
+                $this->test->travel(2)->seconds();
+                $onWaiting?->__invoke(2);
+                $this->test->travel(AskQuestion::SIGN_OF_LIFE_INTERVAL_SECONDS)->seconds();
+                $onWaiting?->__invoke(2);
+                $onWaiting?->__invoke(1);
+
+                return (function (): Generator {
+                    yield new TextChunk('Réponse');
+
+                    return new GenerationResult('Réponse', 'scripted', 1, 1, 0);
+                })();
+            }
+        });
+        $positions = [];
+
+        app(AskQuestion::class)->ask($this->user, 'Question', function (int $position) use (&$positions): void {
+            $positions[] = $position;
+        });
+
+        $this->assertSame([3, 2, 2, 1], $positions);
+        $this->assertSame(
+            [ReservationPhase::Queued, ReservationPhase::Queued, ReservationPhase::FirstWords, ReservationPhase::Streaming],
+            $reservations->phases,
+        );
+    }
+
+    public function test_the_text_gives_a_sign_of_life_at_most_every_few_seconds(): void
+    {
+        $this->freezeSecond();
+        $reservations = $this->recordingReservations();
+        $this->useSteps(generator: new ScriptedAnswerGenerator($this->log, ['a', 'b', 'c']));
+
+        foreach (app(AskQuestion::class)->stream($this->user, 'Question') as $event) {
+            if ($event instanceof TextDelta && $event->text === 'b') {
+                $this->travel(AskQuestion::SIGN_OF_LIFE_INTERVAL_SECONDS)->seconds();
+            }
+        }
+
+        $this->assertSame(
+            [ReservationPhase::Queued, ReservationPhase::FirstWords, ReservationPhase::Streaming, ReservationPhase::Streaming],
+            $reservations->phases,
+        );
+    }
+
+    public function test_a_failing_sign_of_life_never_breaks_the_answer(): void
+    {
+        Exceptions::fake();
+        $reservations = $this->recordingReservations();
+        $reservations->failKeepAlive = true;
+
+        $answer = app(AskQuestion::class)->ask($this->user, 'Question');
+
+        $this->assertSame('Réponse utile.', $answer->answerText);
+        $this->assertSame(ReservationStatus::Confirmed, CreditReservation::query()->sole()->status);
+        Exceptions::assertReported(RuntimeException::class);
     }
 
     public function test_no_ai_call_is_made_when_nothing_is_left(): void
@@ -337,7 +426,7 @@ class AskQuestionTest extends TestCase
             // attendu
         }
 
-        $this->travel(CreditReservations::staleAfterSeconds() + 1)->seconds();
+        $this->travel(ReservationPhase::FirstWords->abandonSeconds() + 1)->seconds();
 
         $this->assertSame(0, app(CreditReservations::class)->releaseStale());
         $this->assertFalse(app(CreditReservations::class)->refund(CreditReservation::query()->sole()));
@@ -351,7 +440,7 @@ class AskQuestionTest extends TestCase
         $this->assertSame(ReservationStatus::Reserved, CreditReservation::query()->sole()->status);
         $this->assertSame([], $this->log->steps);
 
-        $this->travel(CreditReservations::staleAfterSeconds() + 1)->seconds();
+        $this->travel(ReservationPhase::Searching->abandonSeconds() + 1)->seconds();
         app(CreditReservations::class)->releaseStale();
 
         $this->assertSame(1, $this->user->fresh()?->free_requests_left);
@@ -383,6 +472,14 @@ class AskQuestionTest extends TestCase
 
         $this->assertSame(ReservationStatus::Refunded, CreditReservation::query()->sole()->status);
         $this->assertSame(1, $this->user->fresh()?->free_requests_left);
+    }
+
+    private function recordingReservations(): RecordingReservations
+    {
+        $reservations = app(RecordingReservations::class);
+        $this->app->instance(CreditReservations::class, $reservations);
+
+        return $reservations;
     }
 
     private function useSteps(

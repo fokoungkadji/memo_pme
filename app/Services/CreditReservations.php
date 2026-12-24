@@ -2,11 +2,14 @@
 
 namespace App\Services;
 
+use App\Enums\ReservationPhase;
 use App\Enums\ReservationStatus;
 use App\Exceptions\InsufficientCreditsException;
 use App\Exceptions\QuestionAlreadyInProgressException;
 use App\Models\CreditReservation;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
@@ -28,9 +31,10 @@ use Illuminate\Support\Facades\Log;
 class CreditReservations
 {
     /**
-     * Marge ajoutée aux délais de la file, de l'embedding et de la génération.
+     * Ancienne règle (création + 690 s), pour une réservation sans signe de vie écrit : écrite
+     * par l'ancien code entre la migration et la bascule d'un déploiement.
      */
-    public const int STALE_MARGIN_SECONDS = 120;
+    public const int LEGACY_ABANDON_SECONDS = 690;
 
     /**
      * Réservations lues par lot lors du rendu des réservations abandonnées.
@@ -38,18 +42,6 @@ class CreditReservations
     public const int RELEASE_BATCH_SIZE = 100;
 
     public function __construct(private readonly CreditService $credits) {}
-
-    /**
-     * Durée après laquelle une réservation non réglée est considérée comme abandonnée :
-     * attente maximale dans la file + tous les essais de l'embedding et de la génération.
-     */
-    public static function staleAfterSeconds(): int
-    {
-        return (int) config('ai.queue.max_wait_seconds')
-            + (int) config('ai.embeddings.timeout') * max(1, (int) config('ai.embeddings.retry.max_attempts'))
-            + (int) config('ai.llm.timeout') * max(1, (int) config('ai.llm.retry.max_attempts'))
-            + self::STALE_MARGIN_SECONDS;
-    }
 
     /**
      * Réserve une requête pour une question.
@@ -65,7 +57,7 @@ class CreditReservations
             $inProgress = CreditReservation::query()
                 ->where('user_id', $user->getKey())
                 ->where('status', ReservationStatus::Reserved->value)
-                ->where('created_at', '>', now()->subSeconds(self::staleAfterSeconds()))
+                ->where('alive_until', '>', now())
                 ->exists();
 
             if ($inProgress) {
@@ -79,6 +71,7 @@ class CreditReservations
                 'user_id' => $user->getKey(),
                 'source' => $source,
                 'status' => ReservationStatus::Reserved,
+                ...$this->livenessColumns(ReservationPhase::Searching),
             ])->save();
 
             return $reservation;
@@ -103,7 +96,20 @@ class CreditReservations
     }
 
     /**
-     * Rend les réservations abandonnées. Retourne leur nombre.
+     * Signe de vie de la question : repousse les deux délais selon sa phase. Sans effet sur
+     * une réservation déjà réglée.
+     */
+    public function keepAlive(CreditReservation $reservation, ReservationPhase $phase): void
+    {
+        CreditReservation::query()
+            ->whereKey($reservation->getKey())
+            ->where('status', ReservationStatus::Reserved->value)
+            ->update([...$this->livenessColumns($phase), 'updated_at' => now()]);
+    }
+
+    /**
+     * Rend les réservations abandonnées (plus aucun signe de vie depuis le pire cas de leur
+     * phase). Retourne leur nombre.
      */
     public function releaseStale(): int
     {
@@ -111,12 +117,12 @@ class CreditReservations
 
         CreditReservation::query()
             ->where('status', ReservationStatus::Reserved->value)
-            ->where('created_at', '<=', now()->subSeconds(self::staleAfterSeconds()))
+            ->where(fn (Builder $query) => $this->whereAbandoned($query))
             // Par identifiant et non par page : chaque remboursement retire la ligne du résultat, une
             // pagination par décalage sauterait des réservations encore à rendre.
             ->lazyById(self::RELEASE_BATCH_SIZE)
             ->each(function (CreditReservation $reservation) use (&$released): void {
-                if ($this->refund($reservation)) {
+                if ($this->settle($reservation, ReservationStatus::Refunded, onlyIfAbandoned: true)) {
                     $released++;
                     Log::warning('Réservation de requête abandonnée, requête rendue.', [
                         'reservation' => $reservation->id,
@@ -128,12 +134,38 @@ class CreditReservations
         return $released;
     }
 
-    private function settle(CreditReservation $reservation, ReservationStatus $status): bool
+    /**
+     * @return array{alive_until: Carbon, abandon_after: Carbon}
+     */
+    private function livenessColumns(ReservationPhase $phase): array
     {
-        $settled = DB::transaction(function () use ($reservation, $status): bool {
+        return [
+            'alive_until' => now()->addSeconds($phase->blockSeconds()),
+            'abandon_after' => now()->addSeconds($phase->abandonSeconds()),
+        ];
+    }
+
+    /**
+     * Plus aucun signe de vie depuis le pire cas de sa phase (ou, sans signe de vie écrit,
+     * ancienne règle).
+     */
+    private function whereAbandoned(Builder $query): void
+    {
+        $query->where('abandon_after', '<=', now())
+            ->orWhere(fn (Builder $legacy) => $legacy->whereNull('abandon_after')->where('created_at', '<=', now()->subSeconds(self::LEGACY_ABANDON_SECONDS)));
+    }
+
+    /**
+     * @param  bool  $onlyIfAbandoned  Revérifie l'abandon DANS l'UPDATE : un signe de vie arrivé
+     *                                 après la lecture du lot empêche le remboursement.
+     */
+    private function settle(CreditReservation $reservation, ReservationStatus $status, bool $onlyIfAbandoned = false): bool
+    {
+        $settled = DB::transaction(function () use ($reservation, $status, $onlyIfAbandoned): bool {
             $updated = CreditReservation::query()
                 ->whereKey($reservation->getKey())
                 ->where('status', ReservationStatus::Reserved->value)
+                ->when($onlyIfAbandoned, fn (Builder $query) => $query->where(fn (Builder $abandoned) => $this->whereAbandoned($abandoned)))
                 ->update(['status' => $status->value, 'settled_at' => now(), 'updated_at' => now()]);
 
             if ($updated !== 1) {

@@ -85,6 +85,21 @@ class AnswerStepsTest extends TestCase
         $this->assertSame(0, DB::table('ai_queue_tickets')->count());
     }
 
+    public function test_the_generator_announces_its_turn_before_sending_the_prompt(): void
+    {
+        $fake = new FakeTextGenerator(['Réponse.']);
+        $this->app->instance(TextGenerator::class, $fake);
+        $context = $this->context('Question')->withPrompt((new BasicPromptBuilder)->build($this->context('Question')));
+        $positions = [];
+
+        app(StreamingAnswerGenerator::class)->generate($context, function (int $position) use (&$positions, $fake): void {
+            $positions[] = $position;
+            $fake->assertNothingSent();
+        });
+
+        $this->assertSame([1], $positions);
+    }
+
     private function context(string $question = 'Question'): AnswerContext
     {
         $user = User::factory()->create();

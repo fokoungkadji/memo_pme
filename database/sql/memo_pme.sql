@@ -58,6 +58,7 @@ CREATE TABLE `ai_queue_tickets` (
   `created_at` timestamp NOT NULL DEFAULT current_timestamp(),
   `heartbeat_at` timestamp NOT NULL DEFAULT current_timestamp(),
   `started_at` timestamp NULL DEFAULT NULL,
+  `streaming_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `ai_queue_tickets_user_id_foreign` (`user_id`),
   KEY `ai_queue_tickets_heartbeat_at_index` (`heartbeat_at`),
@@ -122,12 +123,16 @@ CREATE TABLE `credit_reservations` (
   `user_id` bigint(20) unsigned NOT NULL,
   `source` enum('free','subscription','credits') NOT NULL,
   `status` enum('reserved','confirmed','refunded') NOT NULL DEFAULT 'reserved',
+  `alive_until` timestamp NULL DEFAULT NULL,
+  `abandon_after` timestamp NULL DEFAULT NULL,
   `settled_at` timestamp NULL DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `credit_reservations_user_id_status_created_at_index` (`user_id`,`status`,`created_at`),
   KEY `credit_reservations_status_created_at_index` (`status`,`created_at`),
+  KEY `credit_reservations_user_id_status_alive_until_index` (`user_id`,`status`,`alive_until`),
+  KEY `credit_reservations_status_abandon_after_index` (`status`,`abandon_after`),
   CONSTRAINT `credit_reservations_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 SET character_set_client = @saved_cs_client;
@@ -324,7 +329,7 @@ CREATE TABLE `migrations` (
   `migration` varchar(255) NOT NULL,
   `batch` int(11) NOT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=28 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=30 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 SET character_set_client = @saved_cs_client;
 SET @saved_cs_client     = @@character_set_client;
 SET character_set_client = utf8mb4;
@@ -474,6 +479,8 @@ INSERT INTO `migrations` VALUES
 (24,'2026_12_23_152524_add_subject_label_to_activity_logs_table',1),
 (25,'2026_12_24_005002_create_ai_queue_tickets_table',1),
 (26,'2026_12_24_020729_add_indexing_columns_to_rag_tables',1),
-(27,'2026_12_24_180255_create_credit_reservations_table',1);
+(27,'2026_12_24_180255_create_credit_reservations_table',1),
+(28,'2026_12_24_184803_add_liveness_to_credit_reservations_table',1),
+(29,'2026_12_24_184804_add_streaming_at_to_ai_queue_tickets_table',1);
 COMMIT;
 SET AUTOCOMMIT=@OLD_AUTOCOMMIT;

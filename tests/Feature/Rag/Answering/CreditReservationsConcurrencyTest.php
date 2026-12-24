@@ -35,6 +35,8 @@ class CreditReservationsConcurrencyTest extends TestCase
             'user_id' => $user->id,
             'source' => 'free',
             'status' => 'reserved',
+            'alive_until' => now()->addSeconds(30),
+            'abandon_after' => now()->addSeconds(240),
             'created_at' => now(),
             'updated_at' => now(),
         ]);
