@@ -93,7 +93,7 @@ class PdfPageTextBuilder
         $previous = null;
 
         foreach ($fragments as $index => $fragment) {
-            if ($row === null || $previous === null) {
+            if ($row === null) {
                 $row = $this->newRow($fragment);
             } elseif ($this->isSameLine($previous, $fragment)) {
                 $separator = $this->separator($previous, $fragment, $charWidth, $columns);
@@ -240,7 +240,7 @@ class PdfPageTextBuilder
 
     /**
      * Les lignes d'une cellule sont recollées (sans espace après un trait d'union collé à un mot :
-     * « PO-BAR- » puis « 160 » donnent « PO-BAR-160 ») ; les cellules sont séparées par « | ».
+     * « PO-BAR- » puis « 160 » donnent « PO-BAR-160 ») ; les cellules sont séparées par « | ».
      *
      * @param  array{y: float, cells: non-empty-list<array{x: float, lines: non-empty-list<string>}>}  $row
      */
