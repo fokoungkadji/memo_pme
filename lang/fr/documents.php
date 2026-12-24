@@ -51,5 +51,7 @@ return [
             'unknown' => 'L’indexation de ce document a échoué à cause d’une erreur. Réessayez dans quelques instants.',
         ],
         'retry' => 'Réessayer l’indexation',
+        'starting' => 'Indexation en cours…',
+        'progress' => 'Indexation en cours : :processed / :total morceaux.',
     ],
 ];

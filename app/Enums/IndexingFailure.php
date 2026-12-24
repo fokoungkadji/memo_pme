@@ -2,8 +2,10 @@
 
 namespace App\Enums;
 
+use App\Ai\Exceptions\AiNetworkException;
 use App\Ai\Exceptions\AiProviderException;
 use App\Ai\Exceptions\AiProviderUnavailableException;
+use App\Ai\Exceptions\AiQueueTimeoutException;
 use App\Ai\Exceptions\AiQuotaExceededException;
 use App\Ai\Exceptions\AiTimeoutException;
 use Illuminate\Queue\TimeoutExceededException;
@@ -28,6 +30,8 @@ enum IndexingFailure: string
     {
         return match (true) {
             $exception instanceof AiProviderUnavailableException && ($exception->isOutage() || $exception->circuitOpen),
+            $exception instanceof AiNetworkException,
+            $exception instanceof AiQueueTimeoutException,
             $exception instanceof AiQuotaExceededException,
             $exception instanceof AiTimeoutException => self::AiUnavailable,
             $exception instanceof AiProviderException => self::AiRejected,

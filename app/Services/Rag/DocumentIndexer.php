@@ -9,7 +9,6 @@ use App\Enums\ExtractionStatus;
 use App\Enums\IndexingFailure;
 use App\Enums\IndexingStatus;
 use App\Models\Document;
-use App\Models\DocumentChunk;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -157,21 +156,48 @@ class DocumentIndexer
     /**
      * Remplace les morceaux du document par ceux du brouillon, en une transaction :
      * la recherche voit les anciens morceaux ou les nouveaux, jamais un mélange.
+     *
+     * Un morceau dont le texte et la place n'ont pas changé garde son identifiant
+     * (seuls son vecteur et son contexte sont mis à jour) : les sources déjà citées
+     * par d'anciennes réponses restent valables (`message_sources` est supprimé en
+     * cascade avec le morceau). Un morceau modifié ou en trop est supprimé, un nouveau
+     * est ajouté.
+     *
+     * @return bool|null Vrai si publié, faux s'il reste des morceaux sans vecteur, null si ce passage n'est plus le bon.
      */
-    public function publish(int $documentId, string $run): bool
+    public function publish(int $documentId, string $run): ?bool
     {
-        return $this->guard(fn (): bool => DB::transaction(function () use ($documentId, $run): bool {
-            if ($this->lockCurrentRun($documentId, $run) === null || $this->remaining($run) > 0) {
+        return $this->guard(fn (): ?bool => DB::transaction(function () use ($documentId, $run): ?bool {
+            if ($this->lockCurrentRun($documentId, $run) === null) {
+                return null;
+            }
+
+            if ($this->remaining($run) > 0) {
                 return false;
             }
 
-            DocumentChunk::query()->where('document_id', $documentId)->delete();
-
             $now = now()->toDateTimeString();
+
+            // Comparaison binaire : la collation du texte ignore la casse et les accents.
+            DB::delete(
+                'DELETE c FROM document_chunks c LEFT JOIN document_chunk_drafts d ON d.run_id = ? AND d.position = c.position '
+                .'AND d.content = c.content COLLATE utf8mb4_bin AND d.start_offset = c.start_offset AND d.end_offset = c.end_offset '
+                .'WHERE c.document_id = ? AND d.id IS NULL',
+                [$run, $documentId],
+            );
+
+            DB::update(
+                'UPDATE document_chunks c JOIN document_chunk_drafts d ON d.run_id = ? AND d.position = c.position '
+                .'SET c.section = d.section, c.table_header = d.table_header, c.embedding = d.embedding, '
+                .'c.embedding_model = d.embedding_model, c.updated_at = ? WHERE c.document_id = ?',
+                [$run, $now, $documentId],
+            );
+
             DB::insert(
                 'INSERT INTO document_chunks (document_id, user_id, position, content, start_offset, end_offset, section, table_header, embedding, embedding_model, created_at, updated_at) '
-                .'SELECT document_id, user_id, position, content, start_offset, end_offset, section, table_header, embedding, embedding_model, ?, ? '
-                .'FROM document_chunk_drafts WHERE run_id = ?',
+                .'SELECT d.document_id, d.user_id, d.position, d.content, d.start_offset, d.end_offset, d.section, d.table_header, d.embedding, d.embedding_model, ?, ? '
+                .'FROM document_chunk_drafts d WHERE d.run_id = ? AND NOT EXISTS '
+                .'(SELECT 1 FROM document_chunks c WHERE c.document_id = d.document_id AND c.position = d.position)',
                 [$now, $now, $run],
             );
 

@@ -4,7 +4,9 @@ namespace Tests\Feature\Rag;
 
 use App\Ai\Contracts\EmbeddingGenerator;
 use App\Ai\Exceptions\AiInvalidResponseException;
+use App\Ai\Exceptions\AiNetworkException;
 use App\Ai\Exceptions\AiProviderUnavailableException;
+use App\Ai\Exceptions\AiQueueTimeoutException;
 use App\Ai\Exceptions\AiQuotaExceededException;
 use App\Enums\IndexingFailure;
 use App\Enums\IndexingStatus;
@@ -149,6 +151,9 @@ class IndexingFailureHandlingTest extends IndexingTestCase
             'worker disparu' => [new MaxAttemptsExceededException, IndexingFailure::Unknown],
             'erreur inconnue' => [new RuntimeException('boom'), IndexingFailure::Unknown],
             'aucune erreur' => [null, IndexingFailure::Unknown],
+            'réseau' => [AiNetworkException::dropped('fake'), IndexingFailure::AiUnavailable],
+            'attente de file' => [AiQueueTimeoutException::full(2), IndexingFailure::AiUnavailable],
+            'refus (clé fausse)' => [AiProviderUnavailableException::rejected('fake', 401), IndexingFailure::AiRejected],
             'quota' => [AiQuotaExceededException::busy('fake', 503), IndexingFailure::AiUnavailable],
             'réponse invalide' => [AiInvalidResponseException::unreadable('fake'), IndexingFailure::AiRejected],
         ];

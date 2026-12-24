@@ -70,7 +70,10 @@ class EmbedDocumentChunks implements ShouldQueue
             return;
         }
 
-        $indexer->publish($this->documentId, $this->run);
+        // Faux : des morceaux sans vecteur sont réapparus entre le calcul et la publication ; un lot de plus les reprend.
+        if ($indexer->publish($this->documentId, $this->run) === false) {
+            self::dispatch($this->documentId, $this->run);
+        }
     }
 
     /**

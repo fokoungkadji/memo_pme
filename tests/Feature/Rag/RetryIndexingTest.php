@@ -9,7 +9,9 @@ use App\Livewire\Documents\ShowDocument;
 use App\Models\Document;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Queue;
+use InvalidArgumentException;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -37,9 +39,43 @@ class RetryIndexingTest extends TestCase
             ->assertHasNoErrors();
 
         $document->refresh();
-        $this->assertSame(IndexingStatus::Pending, $document->indexing_status);
+        $this->assertSame(IndexingStatus::Processing, $document->indexing_status);
         $this->assertNull($document->indexing_failure);
-        Queue::assertPushed(StartDocumentIndexing::class, fn (StartDocumentIndexing $job): bool => $job->documentId === $document->id);
+        $this->assertNotNull($document->indexing_run);
+        Queue::assertPushed(StartDocumentIndexing::class, fn (StartDocumentIndexing $job): bool => $job->documentId === $document->id && $job->run === $document->indexing_run);
+    }
+
+    public function test_a_queue_that_refuses_the_job_leaves_the_retry_button_available(): void
+    {
+        $user = User::factory()->create();
+        $document = $this->failedDocument($user);
+        config(['queue.default' => 'inexistante']);
+        Exceptions::fake();
+
+        Livewire::actingAs($user)
+            ->test(ShowDocument::class, ['document' => $document->id])
+            ->call('retryIndexing');
+
+        $document->refresh();
+        $this->assertSame(IndexingStatus::Failed, $document->indexing_status);
+        $this->assertSame(IndexingFailure::AiUnavailable, $document->indexing_failure);
+        $this->assertNull($document->indexing_run);
+        Exceptions::assertReported(InvalidArgumentException::class);
+    }
+
+    public function test_the_page_shows_the_progress_of_a_running_indexing(): void
+    {
+        $user = User::factory()->create();
+        $document = Document::factory()->for($user)->create([
+            'indexing_status' => IndexingStatus::Processing,
+            'indexing_processed' => 16,
+            'indexing_total' => 72,
+        ]);
+
+        $this->actingAs($user)->get(route('documents.show', $document))
+            ->assertOk()
+            ->assertSee('16 / 72 morceaux')
+            ->assertSee('wire:poll.3s', false);
     }
 
     public function test_another_account_gets_a_404_even_for_an_administrator(): void

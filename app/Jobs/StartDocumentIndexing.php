@@ -33,9 +33,12 @@ class StartDocumentIndexing implements ShouldQueue
 
     public string $run;
 
-    public function __construct(public int $documentId)
+    /**
+     * @param  string|null  $run  Passage déjà réservé par l'appelant (« Réessayer »), sinon tiré ici.
+     */
+    public function __construct(public int $documentId, ?string $run = null)
     {
-        $this->run = (string) Str::uuid();
+        $this->run = $run ?? (string) Str::uuid();
         $this->onQueue((string) config('ai.rag.index_queue'));
     }
 

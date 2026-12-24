@@ -78,6 +78,19 @@
                 @endif
             </div>
 
+            @if ($document->extraction_status === \App\Enums\ExtractionStatus::Completed && $document->indexing_status === \App\Enums\IndexingStatus::Processing)
+                {{-- Rafraîchit la page pendant l'indexation (la page complète viendra à la tâche 19.5). --}}
+                <div class="mt-4 border-t border-line pt-4" wire:poll.3s>
+                    <p class="text-sm text-muted">
+                        @if ($document->indexing_total)
+                            {{ __('documents.indexing.progress', ['processed' => $document->indexing_processed, 'total' => $document->indexing_total]) }}
+                        @else
+                            {{ __('documents.indexing.starting') }}
+                        @endif
+                    </p>
+                </div>
+            @endif
+
             @if ($document->extraction_status === \App\Enums\ExtractionStatus::Completed && $document->indexing_status === \App\Enums\IndexingStatus::Failed)
                 @php($indexingFailure = $document->indexing_failure ?? \App\Enums\IndexingFailure::Unknown)
                 <div class="mt-4 border-t border-line pt-4" aria-live="polite">

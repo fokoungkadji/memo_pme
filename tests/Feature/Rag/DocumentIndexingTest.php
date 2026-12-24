@@ -3,6 +3,7 @@
 namespace Tests\Feature\Rag;
 
 use App\Ai\Contracts\EmbeddingGenerator;
+use App\Ai\Testing\FakeEmbeddingGenerator;
 use App\Enums\IndexingFailure;
 use App\Enums\IndexingStatus;
 use App\Events\DocumentTextExtracted;
@@ -11,6 +12,7 @@ use App\Jobs\StartDocumentIndexing;
 use App\Livewire\Documents\UploadDocument;
 use App\Models\Document;
 use App\Models\DocumentChunk;
+use App\Models\Message;
 use App\Models\User;
 use App\Services\CreditService;
 use App\Services\Rag\DocumentIndexer;
@@ -151,18 +153,73 @@ class DocumentIndexingTest extends IndexingTestCase
         $this->assertSame('default', config('ai.rag.index_queue'));
     }
 
-    public function test_indexing_again_replaces_the_chunks_without_duplicates(): void
+    public function test_indexing_again_leaves_no_duplicate_and_keeps_the_chunks_of_an_unchanged_text(): void
     {
         $document = $this->documentWithText();
         DocumentTextExtracted::dispatch($document);
-        $firstIds = $document->chunks()->pluck('id')->all();
+        $firstIds = $document->chunks()->orderBy('position')->pluck('id')->all();
 
         DocumentTextExtracted::dispatch($document);
 
-        $this->assertSame(count($firstIds), $document->chunks()->count());
+        $this->assertSame($firstIds, $document->chunks()->orderBy('position')->pluck('id')->all());
         $this->assertSame(count($firstIds), $document->chunks()->distinct()->count('position'));
-        $this->assertSame([], array_intersect($firstIds, $document->chunks()->pluck('id')->all()));
         $this->assertSame(IndexingStatus::Completed, $document->refresh()->indexing_status);
+        $this->assertSame(0, DB::table('document_chunk_drafts')->count());
+    }
+
+    public function test_a_new_embedding_model_replaces_the_vectors_and_the_model_name(): void
+    {
+        $document = $this->documentWithText();
+        DocumentTextExtracted::dispatch($document);
+        $before = (string) DB::table('document_chunks')->where('document_id', $document->id)->where('position', 0)->selectRaw('VEC_ToText(embedding) as vec')->value('vec');
+
+        $this->app->instance(EmbeddingGenerator::class, new FakeEmbeddingGenerator(768, 'fake-embed-2'));
+        config(['ai.embeddings.document_prefix' => 'autre:']);
+        DocumentTextExtracted::dispatch($document);
+
+        $this->assertSame(['fake-embed-2'], $document->chunks()->distinct()->pluck('embedding_model')->all());
+        $after = (string) DB::table('document_chunks')->where('document_id', $document->id)->where('position', 0)->selectRaw('VEC_ToText(embedding) as vec')->value('vec');
+        $this->assertNotSame($before, $after);
+    }
+
+    public function test_the_sources_of_old_answers_survive_a_reindexation_of_the_same_text(): void
+    {
+        $document = $this->documentWithText();
+        DocumentTextExtracted::dispatch($document);
+        $chunk = $document->chunks()->orderBy('position')->skip(2)->firstOrFail();
+        $answer = Message::factory()->assistant()->create();
+        $answer->sources()->attach($chunk, ['score' => 0.9]);
+
+        DocumentTextExtracted::dispatch($document);
+
+        $this->assertSame([$chunk->id], $answer->sources()->pluck('document_chunks.id')->all());
+    }
+
+    public function test_a_changed_text_replaces_only_the_chunks_that_changed_and_drops_the_surplus(): void
+    {
+        $document = $this->documentWithText();
+        DocumentTextExtracted::dispatch($document);
+        $chunks = $document->chunks()->orderBy('position')->get();
+        $count = $chunks->count();
+        $kept = $chunks->first();
+        // Le morceau coupé en deux par la troncature du texte (à 1 500 caractères) change forcément.
+        $changed = $chunks->first(fn (DocumentChunk $chunk): bool => $chunk->start_offset < 1500 && $chunk->end_offset > 1500);
+        $this->assertNotNull($changed);
+        $answer = Message::factory()->assistant()->create();
+        $answer->sources()->attach([$kept->id => ['score' => 0.9], $changed->id => ['score' => 0.8]]);
+
+        $document->forceFill(['extracted_text' => mb_substr((string) $document->extracted_text, 0, 1500)])->save();
+        DocumentTextExtracted::dispatch($document);
+
+        $fresh = $document->chunks()->orderBy('position')->get();
+        $this->assertLessThan($count, $fresh->count());
+        $this->assertSame($fresh->count(), $document->refresh()->indexing_total);
+        $this->assertSame(0, $fresh->first()->position);
+        $this->assertSame($kept->id, $fresh->first()->id, 'Le premier morceau est identique : il garde son identifiant.');
+        $text = (string) $document->extracted_text;
+        $fresh->each(fn (DocumentChunk $chunk) => $this->assertSame($chunk->content, mb_substr($text, $chunk->start_offset, $chunk->end_offset - $chunk->start_offset)));
+        $this->assertTrue($answer->sources()->whereKey($kept->id)->exists());
+        $this->assertFalse($answer->sources()->whereKey($changed->id)->exists(), 'Le morceau modifié et ses sources sont remplacés.');
     }
 
     public function test_a_failure_in_the_middle_leaves_the_old_chunks_untouched(): void
@@ -213,6 +270,32 @@ class DocumentIndexingTest extends IndexingTestCase
         $this->app->call([new StartDocumentIndexing($document->id), 'handle']);
 
         Queue::assertPushed(EmbedDocumentChunks::class, 1);
+    }
+
+    public function test_a_publication_that_finds_missing_vectors_queues_one_more_batch(): void
+    {
+        Queue::fake();
+        $document = $this->documentWithText();
+        $indexer = $this->mock(DocumentIndexer::class);
+        $indexer->shouldReceive('embedBatch')->once()->andReturn(0);
+        $indexer->shouldReceive('publish')->once()->andReturn(false);
+
+        $this->app->call([new EmbedDocumentChunks($document->id, 'run-1'), 'handle']);
+
+        Queue::assertPushed(EmbedDocumentChunks::class, fn (EmbedDocumentChunks $job): bool => $job->run === 'run-1');
+    }
+
+    public function test_a_stale_publication_stops_without_queuing_anything(): void
+    {
+        Queue::fake();
+        $document = $this->documentWithText();
+        $indexer = $this->mock(DocumentIndexer::class);
+        $indexer->shouldReceive('embedBatch')->once()->andReturn(0);
+        $indexer->shouldReceive('publish')->once()->andReturn(null);
+
+        $this->app->call([new EmbedDocumentChunks($document->id, 'run-1'), 'handle']);
+
+        Queue::assertNothingPushed();
     }
 
     public function test_indexing_a_missing_document_stops_quietly(): void

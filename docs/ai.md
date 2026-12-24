@@ -274,7 +274,7 @@ Les titres écrits en minuscules sans numéro ne sont pas reconnus : les extract
 
 ## 10. Indexation : embeddings des morceaux
 
-Quand le texte d'un document est extrait (`DocumentTextExtracted`), le listener `QueueDocumentIndexing` met en file `StartDocumentIndexing`. Ce job découpe le texte (`TextChunker`), écrit les morceaux dans un **brouillon** (`document_chunk_drafts`), puis met en file `EmbedDocumentChunks`. Chaque lot calcule l'embedding de `RAG_INDEX_CHUNKS_PER_JOB` morceaux (8) en UN appel à `embedMany`, puis **se remet lui-même en file** pour le lot suivant. Le dernier lot publie : une transaction remplace les anciens morceaux du document par ceux du brouillon.
+Quand le texte d'un document est extrait (`DocumentTextExtracted`), le listener `QueueDocumentIndexing` met en file `StartDocumentIndexing`. Ce job découpe le texte (`TextChunker`), écrit les morceaux dans un **brouillon** (`document_chunk_drafts`), puis met en file `EmbedDocumentChunks`. Chaque lot calcule l'embedding de `RAG_INDEX_CHUNKS_PER_JOB` morceaux (8) en UN appel à `embedMany`, puis **se remet lui-même en file** pour le lot suivant. Le dernier lot publie : une transaction met les morceaux du document à jour depuis le brouillon (un morceau au texte inchangé garde son identifiant, donc les sources des anciennes réponses du chat).
 
 Pourquoi des lots qui se relancent, plutôt qu'un long job ou un `Bus::batch` : les jobs d'un autre document ou une extraction qui arrivent entre deux lots passent avant la suite (file FIFO), et un seul job par document tourne à la fois. L'indexation d'un gros document ne bloque donc ni le worker ni les autres documents ; la progression (`indexing_processed / indexing_total`) avance à chaque lot.
 
@@ -295,6 +295,7 @@ Pourquoi des lots qui se relancent, plutôt qu'un long job ou un `Bus::batch` : 
 | Disjoncteur ouvert | Le job est remis à plus tard (`release`), sans compter une erreur. |
 | Erreur définitive (réponse invalide, modèle introuvable, refus 4xx) | Échec immédiat : `ai_rejected`. |
 | Délai du job dépassé | Échec `timeout`. |
+| Erreur réseau, file d'attente pleine | Traitées comme une erreur passagère ou un service indisponible (`ai_unavailable`). |
 | Texte sans aucun morceau | Échec `no_content`. |
 | Document supprimé ou réindexé pendant le travail | Les jobs de l'ancien passage s'arrêtent sans erreur ni écriture. |
 

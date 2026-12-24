@@ -175,9 +175,11 @@ donne les vecteurs à recalculer.
 
 `document_chunk_drafts` est le brouillon d'une indexation en cours : le texte est découpé, les
 morceaux y sont écrits sans vecteur, puis chaque lot de morceaux reçoit le sien. Quand tous
-les vecteurs sont là, UNE transaction supprime les anciens morceaux du document, recopie le
-brouillon dans `document_chunks` (`INSERT … SELECT`, vecteurs copiés tels quels) et efface le
-brouillon. La recherche ne lit jamais le brouillon : un document n'est jamais à moitié indexé,
+les vecteurs sont là, UNE transaction met `document_chunks` à jour depuis le brouillon : un morceau
+dont le texte et la place sont identiques garde son identifiant (nouveau vecteur et nouveau contexte
+seulement), car `message_sources` est supprimé en cascade avec le morceau et les sources des réponses
+déjà données doivent survivre à une réindexation ; un morceau modifié ou en trop est supprimé, un
+nouveau est ajouté (`INSERT … SELECT`, vecteurs copiés tels quels). Le brouillon est ensuite effacé. La recherche ne lit jamais le brouillon : un document n'est jamais à moitié indexé,
 et un échec au milieu laisse les anciens morceaux en place. Le brouillon disparaît aussi à la
 suppression du document ou du compte (clés étrangères en cascade) et à l'échec du passage.
 
