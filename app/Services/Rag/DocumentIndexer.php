@@ -106,7 +106,11 @@ class DocumentIndexer
 
         if ($prepared) {
             // Les calculs d'embeddings commencent : point de départ de l'estimation du temps restant.
-            $this->timer->markStarted($run);
+            try {
+                $this->timer->markStarted($run);
+            } catch (Throwable $exception) {
+                report($exception);
+            }
         }
 
         return $prepared;
