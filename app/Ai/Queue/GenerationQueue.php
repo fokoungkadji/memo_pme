@@ -110,6 +110,23 @@ final readonly class GenerationQueue
     }
 
     /**
+     * Photographie de la file, en lecture seule (aucun ticket n'est pris ni supprimé) :
+     * questions en cours de génération et questions qui attendent leur tour. Les tickets
+     * abandonnés (expirés) ne comptent pas.
+     *
+     * @return array{running: int, waiting: int}
+     */
+    public function snapshot(): array
+    {
+        // Une seule requête : deux requêtes séparées pourraient se croiser avec la fin d'un ticket.
+        $counts = $this->liveTickets()->selectRaw('COUNT(*) AS total, COALESCE(SUM(started_at IS NOT NULL), 0) AS running')->first();
+        $total = (int) ($counts->total ?? 0);
+        $running = (int) ($counts->running ?? 0);
+
+        return ['running' => $running, 'waiting' => $total - $running];
+    }
+
+    /**
      * La place dans la file : 1 = en cours (ou prochaine, si personne ne passe avant).
      */
     public function position(GenerationTicket $ticket): int

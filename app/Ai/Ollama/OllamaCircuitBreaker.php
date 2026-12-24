@@ -55,6 +55,27 @@ final readonly class OllamaCircuitBreaker
         }
     }
 
+    /**
+     * État actuel, en lecture seule : ne change ni les compteurs ni le jeton d'essai
+     * (contrairement à assertClosed(), qui réserve l'appel d'essai).
+     */
+    public function state(): CircuitState
+    {
+        if (Cache::has($this->key('open'))) {
+            return CircuitState::Open;
+        }
+
+        return $this->failureCount() >= $this->failureThreshold ? CircuitState::Trial : CircuitState::Closed;
+    }
+
+    /**
+     * Pannes consécutives encore comptées (elles s'oublient après 120 s).
+     */
+    public function failureCount(): int
+    {
+        return (int) Cache::get($this->key('failures'), 0);
+    }
+
     public function recordSuccess(): void
     {
         Cache::forget($this->key('failures'));

@@ -78,6 +78,36 @@ final class OllamaClient
     }
 
     /**
+     * Lecture simple (GET), pour les diagnostics (/api/ps). Une seule tentative, et le
+     * résultat ne compte pas pour le disjoncteur : un diagnostic ne doit pas l'ouvrir ni le fermer.
+     *
+     * @return array<string, mixed>
+     */
+    public function getJson(string $path): array
+    {
+        try {
+            $response = $this->request()->get($path);
+        } catch (ConnectionException $exception) {
+            throw $this->classifier->fromConnection($exception);
+        }
+
+        if ($response->failed()) {
+            $exception = $this->classifier->fromResponse($response);
+            $response->toPsrResponse()->getBody()->close();
+
+            throw $exception;
+        }
+
+        $data = NdjsonReader::decode($response->body(), self::PROVIDER);
+
+        if (array_key_exists('error', $data)) {
+            throw $this->classifier->fromErrorField($data);
+        }
+
+        return $data;
+    }
+
+    /**
      * Réponse en flux : la requête part tout de suite (une erreur HTTP est levée
      * ici), les lignes sont lues à la demande.
      *

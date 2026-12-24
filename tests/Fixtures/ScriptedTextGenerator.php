@@ -15,7 +15,7 @@ use Throwable;
  * erreur est prévue, la lève au milieu du flux. Note la fermeture du flux, pour vérifier
  * qu'un lecteur qui s'arrête libère bien le flux sous-jacent.
  */
-final class ScriptedTextGenerator implements TextGenerator
+class ScriptedTextGenerator implements TextGenerator
 {
     public bool $streamClosed = false;
 
@@ -37,7 +37,7 @@ final class ScriptedTextGenerator implements TextGenerator
     /**
      * @return Generator<int, TextChunk, mixed, GenerationResult>
      */
-    private function pieces(): Generator
+    protected function pieces(): Generator
     {
         try {
             foreach ($this->chunks as $chunk) {

@@ -328,6 +328,31 @@ class GenerationQueueTest extends TestCase
         $this->assertEqualsCanonicalizing(['id', 'user_id', 'created_at', 'heartbeat_at', 'started_at'], $columns);
     }
 
+    public function test_the_snapshot_counts_running_and_waiting_questions_without_changing_the_queue(): void
+    {
+        $queue = $this->queue();
+
+        $this->assertSame(['running' => 0, 'waiting' => 0], $queue->snapshot());
+
+        $first = $queue->enter();
+        $queue->awaitTurn($first);
+        $queue->enter();
+        $queue->enter();
+
+        $this->assertSame(['running' => 1, 'waiting' => 2], $queue->snapshot());
+        $this->assertSame(3, DB::table('ai_queue_tickets')->count());
+    }
+
+    public function test_the_snapshot_ignores_abandoned_tickets_and_does_not_delete_them(): void
+    {
+        $queue = $this->queue();
+        $queue->enter();
+        Carbon::setTestNow('2026-12-24 10:01:00');
+
+        $this->assertSame(['running' => 0, 'waiting' => 0], $queue->snapshot());
+        $this->assertSame(1, DB::table('ai_queue_tickets')->count());
+    }
+
     private function queue(): GenerationQueue
     {
         return GenerationQueue::fromConfig();
