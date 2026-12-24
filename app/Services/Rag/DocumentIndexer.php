@@ -61,7 +61,7 @@ class DocumentIndexer
 
             // MariaDB compte 0 ligne modifiée quand les valeurs sont identiques : le passage réservé par
             // IndexingDispatcher la même seconde (même `updated_at`) ne change rien. Tester l'existence,
-            // pas `update() === 1` : sinon le job s'arrête en silence et le document reste « en cours ».
+            // pas `update() === 1` : sinon le job s'arrête en silence et le document reste « en cours ».
             if ($claimed !== 1 && ! $this->ownsRun($documentId, $run)) {
                 return false;
             }
