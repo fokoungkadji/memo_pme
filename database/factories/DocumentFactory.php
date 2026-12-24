@@ -5,6 +5,7 @@ namespace Database\Factories;
 use App\Enums\DocumentType;
 use App\Enums\ExtractionFailure;
 use App\Enums\ExtractionStatus;
+use App\Enums\IndexingStatus;
 use App\Models\Document;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -46,6 +47,17 @@ class DocumentFactory extends Factory
             'extraction_status' => ExtractionStatus::Pending,
             'word_count' => null,
             'extracted_at' => null,
+        ]);
+    }
+
+    /**
+     * Document dont les morceaux ont été publiés (indexation terminée).
+     */
+    public function indexed(): static
+    {
+        return $this->state(fn (): array => [
+            'indexing_status' => IndexingStatus::Completed,
+            'indexed_at' => now(),
         ]);
     }
 

@@ -216,13 +216,15 @@ les jetons d'un compte sont supprimés par le code à la suppression du compte (
 - `nomic-embed-text` attend un préfixe de tâche : `search_document:` devant chaque morceau indexé
   (`ai.embeddings.document_prefix`) et `search_query:` devant chaque question
   (`ai.embeddings.query_prefix`, à utiliser par la recherche).
-- Il est indexé (`VECTOR INDEX`, distance cosinus).
-- `document_chunks.user_id` recopie le propriétaire du document : la recherche filtre sur
+- Il est indexé (`VECTOR INDEX`, M=6, distance cosinus), mais la recherche de l'application ne s'en sert pas
+  (`App\Services\Rag\VectorSearch`, `IGNORE INDEX`) : l'index est commun à tous les utilisateurs, et MariaDB, quand
+  il l'utilise avec un filtre `user_id`, rend de moins bons voisins et parfois moins de résultats que demandé. La
+  recherche est exacte, sur les seuls morceaux du compte (mesures : `scripts/vector-bench/RAPPORT.md`).
+- `document_chunks.user_id` recopie le propriétaire du document : la recherche filtre sur
   ce champ pour qu'un utilisateur n'interroge que ses propres documents. Une clé étrangère
   composite (`document_id`, `user_id`) vers `documents` garantit que les deux restent identiques.
-- Sur un très gros corpus, une recherche filtrée par `user_id` peut renvoyer moins de
-  résultats que demandé (l'index vectoriel est commun à tous les utilisateurs). Pour un corpus
-  de PME, une recherche exacte reste rapide et fiable : à mesurer à la tâche de recherche.
+- Écrire `VEC_FromText(?)` dans une distance fait relire le JSON pour chaque ligne : la recherche place le vecteur
+  dans une variable de session (`SET @v = VEC_FromText(?)`) puis calcule `VEC_DISTANCE_COSINE(embedding, @v)`.
 - La dimension vient de `EMBED_DIM` (`config('ai.embeddings.dim')`). Changer de modèle
   d'embeddings oblige à modifier la colonne et à recalculer tous les embeddings.
 

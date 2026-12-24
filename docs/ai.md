@@ -64,7 +64,7 @@ sequenceDiagram
     R->>E: embed(question)
     E->>O: /api/embed
     O-->>E: vecteur de 768 nombres
-    R->>DB: VEC_DISTANCE, filtre user_id dans la requête, top_k = 4
+    R->>DB: VectorSearch, VEC_DISTANCE_COSINE exacte, filtre user_id dans la requête, top_k = 4
     DB-->>R: 4 extraits d'environ 500 caractères
     R-->>C: extraits + sources
     C-->>U: sources affichées (avant la génération)
@@ -82,8 +82,9 @@ sequenceDiagram
 1. ⏳ **Découpage et indexation** (tâche 19) : à l'événement `DocumentTextExtracted`, le texte est coupé en morceaux
    d'environ 500 caractères (`rag.chunk_characters`) et `embedMany()` calcule leurs vecteurs (colonne `document_chunks.embedding`).
 2. ✅ **Crédit** : `CreditService::consumeRequest()` avant tout appel au modèle ; `refundRequest()` si le modèle échoue.
-3. ⏳ **Recherche** (tâche 20) : `embed(question)` puis une requête SQL préparée (`VEC_DISTANCE`) qui filtre sur `user_id`
-   dans la requête elle-même. Jamais un document entier n'est envoyé au modèle : seulement les `RAG_TOP_K` (4) meilleurs morceaux.
+3. ⏳ **Recherche** (tâche 20) : `embed(question)` avec le préfixe `search_query:`, puis ✅ `VectorSearch::search()` (§ 11) :
+   requête préparée, filtre `user_id` dans la requête elle-même. Jamais un document entier n'est envoyé au modèle :
+   seulement les `RAG_TOP_K` (4) meilleurs morceaux.
 4. ✅ **File d'attente** : `GenerationQueue::run()` autour de `TextGenerator::stream()`. Avec `OLLAMA_NUM_PARALLEL=1`,
    une deuxième question attend la fin de la première ; la file rend cette attente visible (position) et limitée
    (2 personnes en attente, 90 s au plus).
@@ -303,4 +304,48 @@ L'échec écrit seulement une cause dans `documents.indexing_failure` (le messag
 
 **Mesures** (Ollama local, `nomic-embed-text`, 4 vCPU partagés) : un texte de 30 000 caractères donne 72 morceaux (moyenne 422 caractères, maximum 832), indexés en 21 s (lots de 8 : 1 à 3 s chacun). Une extraction mise en file pendant l'indexation passe entre deux lots (13 ms). 
 **Mesures sur la VM** (même texte, 72 morceaux, lots de 8) : au repos, 32 s au total (lots de 2 à 5 s) ; pendant une génération du chat qui sature les 4 vCPU, 146 s au total, lots de 7 à 28 s. Une extraction mise en file en cours d'indexation est traitée entre deux lots (42 ms). Le plus gros lot sous charge (28 s) ne laissait que le double de marge sous le délai de 55 s : le défaut est donc passé à 4 morceaux par job (lots deux fois plus courts, environ 50 ms de surcoût par job).
+**Remesure avec 4 morceaux par job** (VM, 24/12/2026, texte synthétique de 31 000 caractères) : au repos, 81 morceaux en 23 s (lots de 0,8 à 1,6 s, médiane 1,0 s) ; pendant des générations du chat en continu, 78 morceaux en 143 s, lots de 1,3 à **18,5 s au plus** (médiane 8 s, 90 % sous 12,3 s) : trois fois de marge sous le délai de 55 s, aucun réglage à changer.
+**Effet inverse, à traiter avec le chat (tâche 21)** : pendant cette indexation, une génération du chat qui dure 28 s au repos n'a pas fini en 140 s et a atteint le délai de 150 s (`LLM_TIMEOUT`, Ollama a annulé). Les embeddings et le chat se partagent les 4 vCPU : une indexation en cours peut donc faire échouer une question. Piste : suspendre les lots d'indexation tant que `GenerationQueue` a une question en cours (le job se remet en file avec un délai).
 
+## 11. Recherche vectorielle (`VectorSearch`)
+
+`App\Services\Rag\VectorSearch::search(User $user, array $vecteur, int $k)` rend les k morceaux les plus proches
+de la question, du plus proche au plus lointain, sous forme de `ChunkMatch` : identifiant du morceau, document
+(id, titre), position, `content`, `startOffset`/`endOffset`, section et **distance cosinus** (0 = même sens,
+1 = sans rapport). La tâche 20 lui passe l'embedding de la question (préfixe `search_query:` déjà mis).
+
+**Garanties** (tests : `tests/Feature/Rag/VectorSearchTest.php`) :
+
+- **Jamais les morceaux d'un autre compte**, même s'ils sont bien plus proches : le service reçoit un `User` (pas un
+  identifiant venu du navigateur) et la requête filtre `user_id` sur les morceaux ET sur le document.
+- Seulement les documents **déjà publiés au moins une fois** (`documents.indexed_at` rempli). Pendant une
+  réindexation, ou après son échec, le document reste trouvable avec ses anciens morceaux (la publication est
+  atomique, `fail()` ne touche pas à `indexed_at`).
+- Seulement les morceaux du **modèle d'embeddings courant** (`embedding_model` = `EMBED_MODEL`) : après un changement
+  de modèle, les anciens vecteurs (incomparables) sont ignorés jusqu'à la réindexation.
+- Liste vide, sans erreur, pour un compte sans document indexé ; tous ses morceaux s'il en a moins que k ; k plafonné
+  à 50 ; vecteur de mauvaise taille ou non numérique refusé (`InvalidArgumentException`).
+- Requête entièrement paramétrée. Le vecteur est lu **une fois** dans une variable de session
+  (`SET @memo_query_vector = VEC_FromText(?)`), remise à NULL juste après : écrit `VEC_FromText(?)` dans la distance,
+  MariaDB le relirait pour chaque ligne (20 fois plus lent).
+
+**Recherche exacte, sans l'index vectoriel.** `document_chunks.embedding` a un index vectoriel natif (HNSW, M=6,
+cosinus, bonus « index ANN » du cahier des charges), mais il est commun à tous les comptes. Le banc
+[`scripts/vector-bench/RAPPORT.md`](../scripts/vector-bench/RAPPORT.md) (1 000 à 50 000 morceaux synthétiques,
+MariaDB 11.8 et 13.1) montre que :
+
+| Stratégie | Rappel (k vrais voisins retrouvés) | Temps, 50 000 morceaux |
+|---|---|---|
+| Exacte filtrée par `user_id` (`IGNORE INDEX`, retenue) | 100 % partout | 2 ms (petit compte) à 143 ms (compte de 14 000 morceaux) |
+| Laisser l'optimiseur choisir | 13 à 19 % pour un gros compte : MariaDB passe de lui-même par l'index puis filtre | 8 ms |
+| Index d'abord (1 000 candidats) puis filtre | 0 % pour un compte de 6 morceaux : aucun de ses morceaux parmi les candidats | 118 ms |
+
+La recherche exacte coûte environ 10 µs par morceau du compte, soit moins de 1 % du temps d'une réponse du modèle
+jusqu'à des dizaines de milliers de morceaux. L'index deviendrait utile au-delà d'environ 100 000 morceaux par compte,
+ou pour une recherche sans filtre par compte, avec beaucoup de candidats et un repli exact (détail dans le rapport).
+Il coûte 1 à 1,5 ms par morceau écrit (négligeable devant le calcul des embeddings) et se recrée en 11 s pour
+50 000 morceaux.
+
+**Essai réel** (Ollama local, livret fictif de 6 sections) : 3 questions sur 4 trouvent la bonne section en premier
+(recherche en 4 à 6 ms) ; « déjeuner avec un client » ne trouve pas « repas d'affaires » parmi les 3 premiers,
+limite de `nomic-embed-text` en français à suivre à la tâche 20.
