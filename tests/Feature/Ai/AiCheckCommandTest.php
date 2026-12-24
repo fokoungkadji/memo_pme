@@ -456,6 +456,79 @@ class AiCheckCommandTest extends TestCase
         $this->assertMatchesRegularExpression('/OK   Génération courte.*premier morceau en .*total .*9 tokens.*\(modèle déjà chargé\)/mu', $output['text']);
     }
 
+    public function test_installed_models_are_ok_lines(): void
+    {
+        $this->useOllama();
+        $this->fakeOllama(loaded: []);
+
+        $output = $this->check();
+
+        $this->assertStringContainsString('OK   Modèle de génération'.self::NBSP.': llama3.2 installé dans Ollama', $output['text']);
+        $this->assertStringContainsString('OK   Modèle d’embeddings'.self::NBSP.': nomic-embed-text installé dans Ollama', $output['text']);
+    }
+
+    public function test_a_missing_generation_model_is_a_ko_even_when_the_queue_is_busy(): void
+    {
+        $this->useOllama();
+        $this->fakeOllama(loaded: [], installed: ['nomic-embed-text:latest']);
+        $this->ticket(started: true);
+
+        $output = $this->check();
+
+        $this->assertSame(1, $output['code']);
+        $this->assertStringContainsString('KO   Modèle de génération'.self::NBSP.': llama3.2 absent d’Ollama', $output['text']);
+        $this->assertStringContainsString('ollama pull llama3.2', $output['text']);
+        $this->assertStringNotContainsString('Tout est en ordre', $output['text']);
+    }
+
+    public function test_a_missing_generation_model_is_a_ko_even_when_the_circuit_is_open(): void
+    {
+        $this->useOllama();
+        $this->fakeOllama(loaded: [], installed: ['nomic-embed-text:latest']);
+        Cache::put('ai:circuit:llm:open', true, 15);
+
+        $output = $this->check();
+
+        $this->assertStringContainsString('KO   Modèle de génération'.self::NBSP.': llama3.2 absent d’Ollama', $output['text']);
+    }
+
+    public function test_a_missing_model_skips_its_measure(): void
+    {
+        $this->useOllama();
+        $this->fakeOllama(loaded: [], installed: []);
+
+        $output = $this->check();
+
+        $this->assertSame(1, $output['code']);
+        $this->assertStringContainsString('KO   Modèle d’embeddings'.self::NBSP.': nomic-embed-text absent d’Ollama', $output['text']);
+        $this->assertStringContainsString('INFO Embedding court'.self::NBSP.': mesure ignorée (modèle absent)', $output['text']);
+        $this->assertStringContainsString('INFO Génération courte'.self::NBSP.': mesure ignorée (modèle absent)', $output['text']);
+        Http::assertNotSent(fn (Request $request): bool => str_ends_with($request->url(), '/api/chat') || str_ends_with($request->url(), '/api/embed'));
+    }
+
+    public function test_an_unreachable_model_list_is_an_info_line_and_the_measures_go_ahead(): void
+    {
+        $this->useOllama();
+        $this->fakeOllama(loaded: [], installed: null);
+
+        $output = $this->check();
+
+        $this->assertSame(0, $output['code']);
+        $this->assertStringContainsString('INFO Modèle de génération'.self::NBSP.': présence inconnue (Ollama ne répond pas à /api/tags)', $output['text']);
+        $this->assertStringContainsString('OK   Génération courte', $output['text']);
+        $this->assertStringContainsString('OK   Embedding court', $output['text']);
+    }
+
+    public function test_quick_does_not_ask_ollama_for_its_models(): void
+    {
+        $this->useOllama();
+        $this->fakeOllama(loaded: []);
+
+        $this->check(['--quick' => true]);
+
+        Http::assertNothingSent();
+    }
+
     public function test_a_model_that_is_not_in_memory_is_reported_as_loaded_on_the_call(): void
     {
         $this->useOllama();
@@ -591,11 +664,15 @@ class AiCheckCommandTest extends TestCase
 
     /**
      * @param  list<string>|null  $loaded  Modèles que /api/ps annonce ; null : /api/ps est en panne.
+     * @param  list<string>|null  $installed  Modèles que /api/tags annonce ; null : /api/tags est en panne.
      */
-    private function fakeOllama(?array $loaded): void
+    private function fakeOllama(?array $loaded, ?array $installed = ['nomic-embed-text:latest', 'llama3.2:latest']): void
     {
-        Http::fake(function (Request $request) use ($loaded) {
+        Http::fake(function (Request $request) use ($loaded, $installed) {
             return match (true) {
+                str_ends_with($request->url(), '/api/tags') => $installed === null
+                    ? Http::response('boom', 500)
+                    : Http::response(['models' => array_map(fn (string $name): array => ['name' => $name], $installed)]),
                 str_ends_with($request->url(), '/api/ps') => $loaded === null
                     ? Http::response('boom', 500)
                     : Http::response(['models' => array_map(fn (string $name): array => ['name' => $name], $loaded)]),

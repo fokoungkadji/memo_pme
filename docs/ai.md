@@ -247,6 +247,7 @@ sortie `0` si tout va bien, `1` dès qu'un `KO` apparaît (utilisable par un con
 | Colonne VECTOR | `EMBED_DIM` égale la taille de la colonne `document_chunks.embedding` |
 | Variable ignorée (`INFO`) | une ligne par variable du `.env` mal écrite ou hors bornes : son nom, les valeurs acceptées, la valeur utilisée (même avec `--quick`) |
 | Disjoncteur (génération, embeddings) | `OK` fermé, `INFO` en essai, `KO` ouvert (lecture seule, ne change rien) |
+| Modèle de génération, d'embeddings | le modèle est installé dans Ollama (`/api/tags`) : `KO` s'il manque, avec la commande `ollama pull` à lancer, et la mesure est sautée ; vérifié même quand la file est occupée ou le disjoncteur ouvert ; `INFO` si `/api/tags` ne répond pas |
 | Embedding court | un vrai appel ; dimensions reçues égales à `EMBED_DIM` ; durée ; modèle déjà chargé ou non (`/api/ps`) |
 | File d'attente | questions en cours et en attente (lecture seule) |
 | Génération courte | 8 tokens en streaming : temps avant le premier morceau, temps total, tokens, modèle déjà chargé ou non |
@@ -259,7 +260,8 @@ Options :
   utilisateur ; l'embedding est toujours mesuré.
 
 Le diagnostic ne passe pas par la file (il doit marcher même quand elle est bloquée) et ses deux appels comptent
-dans le disjoncteur comme tout appel réel. Si `/api/ps` ne répond pas, c'est une ligne `INFO`, pas un échec.
+dans le disjoncteur comme tout appel réel. Si `/api/ps` ou `/api/tags` ne répond pas, c'est une ligne `INFO`, pas un échec
+(ces lectures ne comptent pas pour le disjoncteur).
 Aucune clé, aucun identifiant d'adresse (seuls schéma, hôte et port s'affichent), aucun texte envoyé ou reçu.
 
 Exemple (poste de développement, modèles déjà chargés) :
@@ -269,9 +271,11 @@ OK   Configuration de la génération : ollama, modèle llama3.2, serveur http:/
 OK   Configuration des embeddings : ollama, modèle nomic-embed-text, serveur http://localhost:11434
 OK   Colonne VECTOR de document_chunks : 768 dimensions, comme EMBED_DIM
 OK   Disjoncteur des embeddings : fermé
+OK   Modèle d'embeddings : nomic-embed-text installé dans Ollama
 OK   Embedding court : 768 dimensions en 473 ms (modèle déjà chargé)
 OK   Disjoncteur de la génération : fermé
 OK   File d'attente : 0 en cours, 0 en attente
+OK   Modèle de génération : llama3.2 installé dans Ollama
 OK   Génération courte : premier morceau en 926 ms, total 2,6 s, 8 tokens (modèle déjà chargé)
 
 Tout est en ordre.
