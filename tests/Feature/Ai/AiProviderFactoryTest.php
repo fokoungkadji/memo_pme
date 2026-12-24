@@ -6,10 +6,15 @@ use App\Ai\Contracts\EmbeddingGenerator;
 use App\Ai\Contracts\TextGenerator;
 use App\Ai\Data\ChatMessage;
 use App\Ai\Exceptions\AiConfigurationException;
+use App\Ai\Exceptions\AiProviderException;
+use App\Ai\Ollama\OllamaEmbeddingGenerator;
+use App\Ai\Ollama\OllamaTextGenerator;
 use App\Ai\Testing\FakeEmbeddingGenerator;
 use App\Ai\Testing\FakeTextGenerator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -49,25 +54,52 @@ class AiProviderFactoryTest extends TestCase
         app(EmbeddingGenerator::class);
     }
 
-    public function test_ollama_is_accepted_but_its_adapter_comes_with_task_18_3(): void
+    public function test_ollama_gives_the_ollama_text_generator(): void
     {
         $this->useOllamaForGeneration();
 
-        $this->expectExceptionObject(new AiConfigurationException(
-            'L’adaptateur « ollama » n’est pas encore disponible (LLM_PROVIDER) : il arrive avec la tâche 18.3.',
-        ));
-
-        app(TextGenerator::class);
+        $this->assertInstanceOf(OllamaTextGenerator::class, app(TextGenerator::class));
     }
 
-    public function test_ollama_embeddings_are_accepted_but_their_adapter_comes_with_task_18_3(): void
+    public function test_the_ollama_text_generator_uses_the_configured_server_and_model(): void
     {
-        Config::set('ai.embeddings.provider', 'ollama');
-        Config::set('ai.embeddings.url', 'http://localhost:11434');
-        Config::set('ai.embeddings.model', 'nomic-embed-text');
+        Http::preventStrayRequests();
+        Http::fake(['*' => Http::response(['model' => 'llama3.2', 'message' => ['content' => 'Bonjour.'], 'done' => true])]);
+        $this->useOllamaForGeneration();
+        Config::set('ai.llm.url', 'https://ia.example.com/');
+
+        app(TextGenerator::class)->generate([ChatMessage::user('Bonjour')]);
+
+        Http::assertSent(fn (Request $request): bool => $request->url() === 'https://ia.example.com/api/chat'
+            && $request['model'] === 'llama3.2');
+    }
+
+    public function test_ollama_gives_the_ollama_embedding_generator(): void
+    {
+        $this->useOllamaForEmbeddings();
+
+        $this->assertInstanceOf(OllamaEmbeddingGenerator::class, app(EmbeddingGenerator::class));
+    }
+
+    public function test_the_ollama_embedding_generator_checks_the_configured_dimension(): void
+    {
+        Http::preventStrayRequests();
+        Http::fake(['*' => Http::response(['model' => 'nomic-embed-text', 'embeddings' => [array_fill(0, 767, 0.1)]])]);
+        $this->useOllamaForEmbeddings();
+
+        $this->expectException(AiProviderException::class);
+        $this->expectExceptionMessage('767 dimensions au lieu de 768');
+
+        app(EmbeddingGenerator::class)->embed('Bonjour');
+    }
+
+    public function test_ollama_embeddings_are_refused_when_the_vector_column_does_not_match(): void
+    {
+        $this->useOllamaForEmbeddings();
+        Config::set('ai.embeddings.dim', 1024);
 
         $this->expectException(AiConfigurationException::class);
-        $this->expectExceptionMessage('(EMBED_PROVIDER)');
+        $this->expectExceptionMessage('EMBED_DIM=1024 mais la colonne VECTOR');
 
         app(EmbeddingGenerator::class);
     }
@@ -105,16 +137,6 @@ class AiProviderFactoryTest extends TestCase
         app(TextGenerator::class);
     }
 
-    public function test_an_address_with_a_trailing_slash_is_accepted(): void
-    {
-        $this->useOllamaForGeneration();
-        Config::set('ai.llm.url', 'https://ia.example.com/');
-
-        $this->expectExceptionMessage('tâche 18.3');
-
-        app(TextGenerator::class);
-    }
-
     public function test_embeddings_without_a_dimension_are_refused(): void
     {
         Config::set('ai.embeddings.dim', null);
@@ -135,6 +157,13 @@ class AiProviderFactoryTest extends TestCase
         ));
 
         app(EmbeddingGenerator::class);
+    }
+
+    private function useOllamaForEmbeddings(): void
+    {
+        Config::set('ai.embeddings.provider', 'ollama');
+        Config::set('ai.embeddings.url', 'http://localhost:11434');
+        Config::set('ai.embeddings.model', 'nomic-embed-text');
     }
 
     private function useOllamaForGeneration(): void
