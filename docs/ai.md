@@ -208,7 +208,7 @@ seulement » : la demande est courte et sans effet de bord.
 | « Fournisseur d'IA mis de côté après plusieurs pannes. » | `error` | ouverture du disjoncteur ; `section`, `consecutive_failures`, `open_seconds` |
 
 `operation` vaut toujours `chat`, `stream`, `embed` ou `queue` (refus de la file, avec `reason` : `full`, `waited_too_long`,
-`lost_place`, `lock_contended`) ; `section` (`llm`, `embeddings`) nomme le bloc de `config/ai.php` et le disjoncteur.
+`lost_place`, `lock_contended`, `draining` pendant un déploiement, voir docs/deploy.md § 10) ; `section` (`llm`, `embeddings`) nomme le bloc de `config/ai.php` et le disjoncteur.
 
 **Disjoncteur** : un par section (génération, embeddings), partagé entre les processus par le cache. 3 pannes du
 serveur en 2 minutes l'ouvrent 15 s ; ensuite un seul appel d'essai passe, un succès le referme. Un délai de génération,

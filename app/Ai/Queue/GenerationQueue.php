@@ -40,6 +40,19 @@ final readonly class GenerationQueue
 
     private const string TABLE = 'ai_queue_tickets';
 
+    private const string ENTER_LOCK = 'ai-queue:enter';
+
+    /**
+     * Drapeau de vidage (ai:drain), dans le cache partagé par la console et PHP-FPM.
+     */
+    private const string DRAINING_KEY = 'ai-queue:draining';
+
+    /**
+     * Le drapeau de vidage s'efface seul après l'attente demandée + cette marge, même si le
+     * déploiement s'arrête avant de rouvrir la file.
+     */
+    public const int DRAIN_FLAG_MARGIN_SECONDS = 120;
+
     public function __construct(
         private int $maxWaiting,
         private int $maxWaitSeconds,
@@ -75,7 +88,7 @@ final readonly class GenerationQueue
         $startedAt = hrtime(true);
 
         try {
-            return Cache::lock('ai-queue:enter', self::ENTER_LOCK_SECONDS)
+            return Cache::lock(self::ENTER_LOCK, self::ENTER_LOCK_SECONDS)
                 ->block(self::ENTER_LOCK_WAIT_SECONDS, fn (): GenerationTicket => $this->createTicket($userId));
         } catch (LockTimeoutException) {
             $this->refuse(AiQueueTimeoutException::lockContended(), $startedAt);
@@ -247,8 +260,40 @@ final readonly class GenerationQueue
         throw $exception;
     }
 
+    /**
+     * Ferme la file aux nouvelles questions (déploiement), pour `$seconds` + la marge au plus.
+     */
+    public function startDraining(int $seconds): void
+    {
+        // Sous le verrou de prise de place : une question qui le tient finit d'écrire son ticket
+        // avant que le drapeau soit posé, donc le premier snapshot() qui suit la voit.
+        // Attente un peu plus longue que la durée de vie du verrou : un verrou resté pris par un
+        // processus mort expire avant. Le drapeau est posé quoi qu'il arrive.
+        $flag = fn () => Cache::put(self::DRAINING_KEY, true, max(1, $seconds) + self::DRAIN_FLAG_MARGIN_SECONDS);
+
+        try {
+            Cache::lock(self::ENTER_LOCK, self::ENTER_LOCK_SECONDS)->block(self::ENTER_LOCK_SECONDS + 1, $flag);
+        } catch (LockTimeoutException) {
+            $flag();
+        }
+    }
+
+    public function stopDraining(): void
+    {
+        Cache::forget(self::DRAINING_KEY);
+    }
+
+    public function isDraining(): bool
+    {
+        return Cache::has(self::DRAINING_KEY);
+    }
+
     private function createTicket(?int $userId): GenerationTicket
     {
+        if ($this->isDraining()) {
+            throw AiQueueTimeoutException::draining();
+        }
+
         $this->deleteLostTickets();
 
         if ($this->liveTickets()->count() > $this->maxWaiting) {

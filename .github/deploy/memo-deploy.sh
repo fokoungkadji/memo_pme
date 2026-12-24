@@ -20,7 +20,10 @@ HOST="${MEMO_HOST:-bezout.fokoung-kadji.13h37.io}"
 KEEP_RELEASES=5
 HEALTH_ATTEMPTS=10
 HEALTH_DELAY_SECONDS=3
+# Attente maximale des réponses du chat en cours avant le rechargement de PHP-FPM (ai:drain).
+DRAIN_WAIT_SECONDS=180
 PENDING_RELEASE=""
+QUEUE_DRAINING=0
 
 export COMPOSER_HOME="${COMPOSER_HOME:-$HOME/.composer}"
 export COMPOSER_NO_INTERACTION=1
@@ -55,10 +58,36 @@ switch_to() {
 }
 
 # Recharge PHP-FPM (vide OPcache et le cache de chemins) et demande au worker de redémarrer.
+# Le rechargement coupe net les requêtes en cours (process_control_timeout = 20 s au-delà) :
+# avec « drain », la file des questions est d'abord fermée et vidée (ai:drain, 180 s au plus),
+# pour que les réponses du chat aillent au bout. Un retour arrière recharge tout de suite.
+# `|| true` : une version sans ai:drain (retour vers une ancienne version) ne bloque rien.
 refresh_runtime() {
-    sudo systemctl reload php8.4-fpm
+    local mode="${1:-now}" reload_status=0
+    if [ "$mode" = "drain" ]; then
+        log "Vidage de la file des questions (${DRAIN_WAIT_SECONDS} s au plus)"
+        QUEUE_DRAINING=1
+        php "$APP_ROOT/current/artisan" ai:drain --wait="$DRAIN_WAIT_SECONDS" --no-interaction >&2 || true
+    fi
+    sudo systemctl reload php8.4-fpm || reload_status=$?
+    # Rouvrir la file même si le rechargement a échoué (sinon le chat resterait fermé 5 minutes).
+    reopen_queue
+    [ "$reload_status" -eq 0 ] || fail "le rechargement de PHP-FPM a échoué"
     php "$APP_ROOT/current/artisan" queue:restart --no-interaction >/dev/null
     systemctl is-active --quiet memo-queue || sudo systemctl restart memo-queue
+}
+
+reopen_queue() {
+    php "$APP_ROOT/current/artisan" ai:drain --release --no-interaction >/dev/null 2>&1 || true
+    QUEUE_DRAINING=0
+}
+
+# À la sortie du script, même interrompu (session SSH coupée pendant le vidage, erreur) :
+# efface une version à moitié installée et rouvre la file des questions si elle est fermée.
+# Le trap lit des variables globales, pas locales.
+on_exit() {
+    [ -z "$PENDING_RELEASE" ] || rm -rf -- "$PENDING_RELEASE"
+    [ "$QUEUE_DRAINING" -eq 0 ] || reopen_queue
 }
 
 # Appelle /up par le vrai Apache (HTTPS), sans passer par le DNS.
@@ -97,9 +126,8 @@ deploy() {
     previous="$(current_release)"
 
     # Tant que la bascule n'a pas eu lieu, un échec efface la version à moitié installée.
-    # Le trap s'exécute à la sortie du script : il lit des variables globales, pas locales.
     PENDING_RELEASE="$release"
-    trap '[ -z "$PENDING_RELEASE" ] || rm -rf -- "$PENDING_RELEASE"' EXIT
+    trap on_exit EXIT
 
     log "Réception de la version ${sha:0:7}"
     mkdir -p "$release"
@@ -129,7 +157,7 @@ deploy() {
     log "Bascule vers la nouvelle version"
     switch_to "$release"
     PENDING_RELEASE=""
-    refresh_runtime
+    refresh_runtime drain
 
     if site_is_healthy; then
         log "Le site répond : version ${sha:0:7} en ligne"
