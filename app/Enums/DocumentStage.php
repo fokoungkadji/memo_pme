@@ -33,15 +33,23 @@ enum DocumentStage: string
     /**
      * État des trois étapes du parcours : extraction, indexation, prêt pour l'assistant.
      *
+     * Une étape qui attend son tour est « En attente », une étape qui tourne « En cours ». L'étape
+     * « Prêt » est terminée dès que le document est utilisable (`indexed_at`), même pendant une
+     * réindexation ou après son échec : il reste interrogeable avec sa version précédente.
+     *
      * @return list<StepState>
      */
-    public function steps(): array
+    public function steps(bool $isUsable = false): array
     {
+        $ready = $isUsable ? StepState::Done : StepState::Upcoming;
+
         return match ($this) {
-            self::AwaitingExtraction, self::Extracting => [StepState::Current, StepState::Upcoming, StepState::Upcoming],
-            self::ExtractionFailed => [StepState::Failed, StepState::Upcoming, StepState::Upcoming],
-            self::AwaitingIndexing, self::Indexing, self::IndexingPaused => [StepState::Done, StepState::Current, StepState::Upcoming],
-            self::IndexingFailed => [StepState::Done, StepState::Failed, StepState::Upcoming],
+            self::AwaitingExtraction => [StepState::Waiting, StepState::Upcoming, $ready],
+            self::Extracting => [StepState::Current, StepState::Upcoming, $ready],
+            self::ExtractionFailed => [StepState::Failed, StepState::Upcoming, $ready],
+            self::AwaitingIndexing => [StepState::Done, StepState::Waiting, $ready],
+            self::Indexing, self::IndexingPaused => [StepState::Done, StepState::Current, $ready],
+            self::IndexingFailed => [StepState::Done, StepState::Failed, $ready],
             self::Ready => [StepState::Done, StepState::Done, StepState::Done],
         };
     }

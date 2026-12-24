@@ -152,6 +152,22 @@ class ExtractionStatusPageTest extends TestCase
         Queue::assertPushed(ExtractDocumentText::class, fn (ExtractDocumentText $job): bool => $job->document->is($document));
     }
 
+    public function test_a_retried_extraction_is_written_to_the_activity_log(): void
+    {
+        Queue::fake();
+        $user = User::factory()->create();
+        $document = Document::factory()->for($user)->failed(ExtractionFailure::Corrupted)->create();
+
+        Livewire::actingAs($user)->test(ShowDocument::class, ['document' => $document->id])->call('retryExtraction');
+
+        $this->assertDatabaseHas('activity_logs', [
+            'user_id' => $user->id,
+            'action' => 'document.extraction_retried',
+            'subject_type' => 'document',
+            'subject_id' => $document->id,
+        ]);
+    }
+
     public function test_an_extraction_that_has_not_failed_cannot_be_restarted(): void
     {
         Queue::fake();

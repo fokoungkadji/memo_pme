@@ -44,6 +44,27 @@ class VectorSearchTest extends TestCase
         $this->assertEqualsWithDelta(1.0, $matches[2]->distance, 1e-6);
     }
 
+    public function test_a_distance_is_never_negative_even_for_the_same_vector(): void
+    {
+        $document = Document::factory()->indexed()->create();
+
+        // Un vecteur normalisé relu en texte (VEC_ToText) diffère du float32 stocké au dernier chiffre près :
+        // la distance cosinus calculée par MariaDB tombe alors une fois sur deux juste sous zéro.
+        for ($attempt = 0; $attempt < 20; $attempt++) {
+            $vector = $this->randomVector();
+            $norm = sqrt(array_sum(array_map(fn (float $value): float => $value * $value, $vector)));
+            $vector = array_map(fn (float $value): float => $value / $norm, $vector);
+            DocumentChunk::query()->where('document_id', $document->id)->delete();
+            $chunk = $this->chunk($document, $vector);
+            $storedText = (string) DB::selectOne('SELECT VEC_ToText(embedding) AS v FROM document_chunks WHERE id = ?', [$chunk->id])->v;
+
+            $distance = $this->search($document->user, json_decode($storedText, true), 1)[0]->distance;
+
+            $this->assertGreaterThanOrEqual(0.0, $distance);
+            $this->assertStringStartsNotWith('-', (string) $distance);
+        }
+    }
+
     public function test_a_match_carries_its_document_and_its_place_in_the_text(): void
     {
         $document = Document::factory()->indexed()->create(['title' => 'Contrat de maintenance']);

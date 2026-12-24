@@ -218,8 +218,10 @@
     line-height: 1.5rem;
     min-height: 2.75rem;
 
+    /* Hauteur d'un champ de texte (bordure, marges, ligne) : un <select> natif, plus petit sinon,
+       s'aligne sur lui (libellés « Rechercher » et « Trier » à la même hauteur). */
     @media (min-width: 64rem) {
-        min-height: 0;
+        min-height: 2.625rem;
     }
 
     &::placeholder {

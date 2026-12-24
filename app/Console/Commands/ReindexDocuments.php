@@ -40,6 +40,8 @@ class ReindexDocuments extends Command
             $query->whereHas('chunks', fn ($chunks) => $chunks->where('embedding_model', '!=', $model));
         }
 
+        $this->explainLeftAsideDocument($query, $this->option('stale') ? 'n’a aucun morceau d’un ancien modèle d’embeddings' : null);
+
         return $this->queueProgressively(
             $query,
             fn (Document $document): bool => $dispatcher->start($document, [IndexingStatus::Pending, IndexingStatus::Completed, IndexingStatus::Failed]),

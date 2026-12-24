@@ -11,6 +11,7 @@ enum StepState: string
 {
     case Done = 'done';
     case Current = 'current';
+    case Waiting = 'waiting';
     case Upcoming = 'upcoming';
     case Failed = 'failed';
 

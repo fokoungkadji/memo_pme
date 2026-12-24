@@ -63,6 +63,10 @@
 
             <x-document-stages :progress="$progress" class="mt-4" />
 
+            @if ($progress->stage === \App\Enums\DocumentStage::AwaitingIndexing && ! $progress->isInProgress())
+                <p class="mt-3 text-sm text-muted">{{ __('documents.progress.not_watched') }}</p>
+            @endif
+
             @if ($progress->stage === \App\Enums\DocumentStage::Indexing || $progress->stage === \App\Enums\DocumentStage::IndexingPaused)
                 <div class="mt-4">
                     @if ($progress->total)
@@ -123,7 +127,9 @@
             </div>
 
             <div aria-live="polite">
-                @if ($document->extraction_status->isInProgress())
+                @if ($document->extraction_status === \App\Enums\ExtractionStatus::Pending)
+                    <p class="mt-3 text-sm text-muted">{{ __('documents.extraction.waiting') }}</p>
+                @elseif ($document->extraction_status->isInProgress())
                     <p class="mt-3 text-sm text-muted">{{ __('documents.extraction.in_progress') }}</p>
                 @elseif ($document->extraction_status === \App\Enums\ExtractionStatus::Failed)
                     @php($failure = $document->extraction_failure ?? \App\Enums\ExtractionFailure::Unknown)

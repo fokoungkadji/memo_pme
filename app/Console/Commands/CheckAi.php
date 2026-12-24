@@ -45,9 +45,12 @@ class CheckAi extends Command
 
     private int $koCount = 0;
 
+    private int $warningCount = 0;
+
     public function handle(AiConfiguration $configuration, VectorColumnDimension $vectorColumn, IndexingStatistics $indexing): int
     {
         $this->koCount = 0;
+        $this->warningCount = 0;
         $this->newLine();
 
         $textProvider = $this->checkConfiguration('Configuration de la génération', 'llm', fn (): AiProvider => $configuration->textGenerationProvider());
@@ -72,6 +75,14 @@ class CheckAi extends Command
             $this->line("<fg=red;options=bold>{$this->koCount} vérification(s) en échec.</>");
 
             return self::FAILURE;
+        }
+
+        if ($this->warningCount > 0) {
+            $this->line("<fg=yellow;options=bold>{$this->warningCount} avertissement(s) : voir les lignes ATTN.</>");
+
+            if (! $this->option('quick')) {
+                return self::SUCCESS;
+            }
         }
 
         $this->line($this->option('quick')
@@ -128,7 +139,9 @@ class CheckAi extends Command
 
     /**
      * Indexation des documents (lecture seule, aucun appel à l'IA). Toujours une ligne
-     * d'information : des documents en attente ou en échec ne sont pas une panne de l'IA.
+     * d'information : des documents en attente ou en échec ne sont pas une panne de l'IA. Un passage
+     * sans signe de vie est un avertissement (ATTN) : il retire « Tout est en ordre » sans faire échouer
+     * la commande, la récupération automatique le passera en échec s'il ne repart pas.
      */
     private function checkIndexing(IndexingStatistics $indexing): void
     {
@@ -144,6 +157,10 @@ class CheckAi extends Command
         }
 
         $this->note($label, "{$summary['pending']} en attente, {$summary['processing']} en cours, {$summary['failed']} en échec ; {$summary['staleChunks']} morceau(x) d’un ancien modèle");
+
+        if ($summary['stalled'] > 0) {
+            $this->warning('Indexation sans progrès', $summary['stalled'].' document(s) sans signe de vie depuis plus de '.intdiv(IndexingStatistics::STALL_WARNING_SECONDS, 60).' min (worker arrêté ? voir docs/deploy.md § 9)');
+        }
     }
 
     /**
@@ -443,6 +460,12 @@ class CheckAi extends Command
     {
         $this->koCount++;
         $this->printLine('<fg=red;options=bold>KO  </>', $label, $detail);
+    }
+
+    private function warning(string $label, string $detail): void
+    {
+        $this->warningCount++;
+        $this->printLine('<fg=yellow;options=bold>ATTN</>', $label, $detail);
     }
 
     private function note(string $label, string $detail): void

@@ -27,6 +27,8 @@ enum ActivityAction: string
     case ApiTokenRevoked = 'api_token.revoked';
     case DocumentUpload = 'document.upload';
     case DocumentDelete = 'document.delete';
+    case DocumentExtractionRetried = 'document.extraction_retried';
+    case DocumentIndexingRetried = 'document.indexing_retried';
     case AiRequest = 'ai.request';
     case PurchaseCompleted = 'purchase.completed';
     case PurchaseFailed = 'purchase.failed';

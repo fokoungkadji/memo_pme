@@ -72,6 +72,72 @@ class DocumentIndexingPageTest extends TestCase
         return trim(html_entity_decode($found[1]));
     }
 
+    /**
+     * Libellé d'état de chaque étape (Extraction, Indexation, Prêt), dans l'ordre.
+     *
+     * @return list<string>
+     */
+    private function stepStates(string $html): array
+    {
+        $document = new DOMDocument;
+        libxml_use_internal_errors(true);
+        $document->loadHTML('<?xml encoding="utf-8" ?>'.$html);
+        $states = [];
+
+        foreach ((new DOMXPath($document))->query('//ol[@aria-label]/li/div/p[2]') ?: [] as $node) {
+            $states[] = trim($node->textContent);
+        }
+
+        return $states;
+    }
+
+    public function test_a_document_waiting_for_its_text_says_it_will_be_read_not_that_it_is_being_read(): void
+    {
+        $html = $this->page(['extraction_status' => ExtractionStatus::Pending, 'extracted_at' => null]);
+
+        $this->assertSame(['En attente', 'À venir', 'À venir'], $this->stepStates($html));
+        $this->assertStringContainsString('Le texte du document va être lu.', $this->text($html));
+        $this->assertStringNotContainsString('en cours de lecture', $this->text($html));
+    }
+
+    public function test_a_document_being_read_shows_the_extraction_step_in_progress(): void
+    {
+        $html = $this->page(['extraction_status' => ExtractionStatus::Processing, 'extracted_at' => null]);
+
+        $this->assertSame(['En cours', 'À venir', 'À venir'], $this->stepStates($html));
+        $this->assertStringContainsString('en cours de lecture', $this->text($html));
+    }
+
+    public function test_a_document_waiting_for_indexation_shows_the_indexing_step_as_waiting(): void
+    {
+        $html = $this->page(['extracted_at' => now()->subMinute()]);
+
+        $this->assertSame(['Terminée', 'En attente', 'À venir'], $this->stepStates($html));
+    }
+
+    public function test_a_failed_reindexation_marks_the_ready_step_as_done(): void
+    {
+        $html = $this->page(['indexing_status' => IndexingStatus::Failed, 'indexing_failure' => IndexingFailure::Timeout, 'indexed_at' => now()->subDay()]);
+
+        $this->assertSame(['Terminée', 'Échec', 'Terminée'], $this->stepStates($html));
+    }
+
+    public function test_a_first_failed_indexation_keeps_the_ready_step_upcoming(): void
+    {
+        $html = $this->page(['indexing_status' => IndexingStatus::Failed, 'indexing_failure' => IndexingFailure::Timeout]);
+
+        $this->assertSame(['Terminée', 'Échec', 'À venir'], $this->stepStates($html));
+    }
+
+    public function test_an_old_document_still_waiting_says_the_page_no_longer_refreshes(): void
+    {
+        $this->assertStringContainsString(
+            "Cette page ne se met plus à jour toute seule\u{00A0}: rechargez-la pour voir l’avancement.",
+            $this->text($this->page(['extracted_at' => now()->subMinutes(30)])),
+        );
+        $this->assertStringNotContainsString('ne se met plus à jour', $this->text($this->page(['extracted_at' => now()->subMinute()])));
+    }
+
     public function test_a_document_waiting_for_its_text_shows_the_three_steps(): void
     {
         $html = $this->page(['extraction_status' => ExtractionStatus::Pending, 'extracted_at' => null]);

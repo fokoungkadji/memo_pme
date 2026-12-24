@@ -92,7 +92,8 @@ class VectorSearch
             startOffset: (int) $row->start_offset,
             endOffset: (int) $row->end_offset,
             section: $row->section === null ? null : (string) $row->section,
-            distance: (float) $row->distance,
+            // L'arrondi du float32 peut donner -1e-9 pour un vecteur identique : une distance n'est jamais négative.
+            distance: max(0.0, (float) $row->distance),
         ), $rows);
     }
 

@@ -36,6 +36,8 @@ return [
         'ApiTokenRevoked' => 'Jeton d’API révoqué',
         'DocumentUpload' => 'Dépôt d’un document',
         'DocumentDelete' => 'Suppression d’un document',
+        'DocumentExtractionRetried' => 'Nouvelle lecture d’un document',
+        'DocumentIndexingRetried' => 'Nouvelle indexation d’un document',
         'AiRequest' => 'Requête IA',
         'PurchaseCompleted' => 'Achat payé',
         'PurchaseFailed' => 'Paiement échoué',

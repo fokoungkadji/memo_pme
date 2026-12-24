@@ -127,6 +127,33 @@ class MaintenanceCommandsTest extends TestCase
         Queue::assertNothingPushed();
     }
 
+    public function test_a_malformed_identifier_names_what_is_expected_for_each_option(): void
+    {
+        $this->artisan('documents:reindex --document=abc')->expectsOutputToContain('--document doit être un numéro de document (entier positif).')->assertExitCode(2);
+        $this->artisan('documents:reindex --user=abc')->expectsOutputToContain('--user doit être un numéro de compte (entier positif).')->assertExitCode(2);
+    }
+
+    public function test_an_unknown_document_is_reported_as_such(): void
+    {
+        $this->artisan('documents:reindex --document=424242')->expectsOutputToContain('Le document 424242 n’existe pas.')->assertExitCode(2);
+        $this->artisan('documents:reextract --document=424242')->expectsOutputToContain('Le document 424242 n’existe pas.')->assertExitCode(2);
+    }
+
+    public function test_a_document_left_aside_is_explained(): void
+    {
+        $running = Document::factory()->create(['indexing_status' => IndexingStatus::Processing]);
+        $notExtracted = Document::factory()->pending()->create();
+        $current = Document::factory()->indexed()->create(['type' => DocumentType::Pdf]);
+        $this->chunkOf($current, 'nomic-embed-text');
+
+        $this->artisan("documents:reindex --document={$running->id}")->expectsOutputToContain("Le document {$running->id} est en cours d’indexation")->assertSuccessful();
+        $this->artisan("documents:reextract --document={$running->id}")->expectsOutputToContain("Le document {$running->id} est en cours d’indexation")->assertSuccessful();
+        $this->artisan("documents:reindex --document={$notExtracted->id}")->expectsOutputToContain("Le document {$notExtracted->id} n’a pas de texte lu")->assertSuccessful();
+        $this->artisan("documents:reindex --document={$current->id} --stale")->expectsOutputToContain("Le document {$current->id} n’a aucun morceau d’un ancien modèle")->assertSuccessful();
+        $this->artisan("documents:reextract --document={$current->id} --type=docx")->expectsOutputToContain("Le document {$current->id} n’est pas de type docx")->assertSuccessful();
+        $this->assertSame([], $this->started());
+    }
+
     public function test_reindex_document_targets_only_that_document(): void
     {
         $target = Document::factory()->indexed()->create();

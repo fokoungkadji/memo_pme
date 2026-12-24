@@ -105,7 +105,7 @@ class ShowDocument extends Component
         $this->throwIfTooManyAttempts($limits, 'extraction');
         $this->hitLimits($limits);
 
-        $documents->retryExtraction($document);
+        $documents->retryExtraction($document, $user);
     }
 
     /**
@@ -128,7 +128,7 @@ class ShowDocument extends Component
         $this->throwIfTooManyAttempts($limits, 'indexing');
         $this->hitLimits($limits);
 
-        $documents->retryIndexing($document);
+        $documents->retryIndexing($document, $user);
     }
 
     public function delete(DocumentService $documents): void

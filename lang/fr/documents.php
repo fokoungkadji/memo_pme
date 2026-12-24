@@ -34,6 +34,7 @@ return [
             'unknown' => 'Le texte de ce document n’a pas pu être lu à cause d’une erreur. Réessayez dans quelques instants.',
         ],
         'in_progress' => 'Le texte du document est en cours de lecture. Cette page se met à jour toute seule.',
+        'waiting' => 'Le texte du document va être lu. Cette page se met à jour toute seule.',
         'retry' => 'Réessayer',
     ],
     'indexing' => [
@@ -65,6 +66,7 @@ return [
         'step_states' => [
             'done' => 'Terminée',
             'current' => 'En cours',
+            'waiting' => 'En attente',
             'upcoming' => 'À venir',
             'failed' => 'Échec',
         ],
@@ -72,6 +74,7 @@ return [
         'usable' => 'Ce document peut être interrogé par l’assistant.',
         'not_usable' => 'Pas encore utilisable par l’assistant.',
         'previous_version_updating' => 'Ce document reste utilisable avec sa version précédente pendant la mise à jour.',
+        'not_watched' => 'Cette page ne se met plus à jour toute seule : rechargez-la pour voir l’avancement.',
         'previous_version_failed' => 'Ce document reste utilisable avec sa version précédente.',
         'starting' => 'Indexation en cours…',
         'counter' => 'Indexation : :processed / :total morceaux',
