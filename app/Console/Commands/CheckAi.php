@@ -259,7 +259,7 @@ class CheckAi extends Command
             $snapshot = GenerationQueue::fromConfig()->snapshot();
         } catch (Throwable $exception) {
             report($exception);
-            $this->ko($label, 'illisible, base de données ou table ai_queue_tickets inaccessible (php artisan migrate ?). Détail dans le journal');
+            $this->ko($label, 'illisible, base de données ou table ai_queue_tickets inaccessible (php artisan migrate ?). Détail dans le journal');
 
             return false;
         }
