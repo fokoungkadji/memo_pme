@@ -192,6 +192,18 @@ seulement » : la demande est courte et sans effet de bord.
 | File pleine, ou attente de plus de 90 s | `queue_timeout` | non | — | « De nombreuses questions sont en cours. Réessayez dans une minute. » |
 | Crédits épuisés | (hors famille : `InsufficientCreditsException`) | — | : | message propre aux crédits |
 
+**Journal** (`storage/logs/laravel.log`, jamais de prompt, de texte ni de clé) :
+
+| Message | Niveau | Quand |
+|---|---|---|
+| « Appel à l'IA échoué. » | `error` (`warning` pour un quota ou un refus de la file) | une ligne par appel qui échoue ; champs `provider`, `model`, `operation`, `error`, `status`, `attempts`, `duration_ms`, `phase` |
+| « Configuration de l'IA à corriger. » | `error` | modèle introuvable, 401 ou 403 (`error` = `configuration`) |
+| « Appel au fournisseur d'IA retenté. » | `warning` | avant chaque nouvelle tentative ; `attempt`, `max_attempts`, `delay_ms` |
+| « Fournisseur d'IA mis de côté après plusieurs pannes. » | `error` | ouverture du disjoncteur ; `section`, `consecutive_failures`, `open_seconds` |
+
+`operation` vaut toujours `chat`, `stream`, `embed` ou `queue` (refus de la file, avec `reason` : `full`, `waited_too_long`,
+`lost_place`, `lock_contended`) ; `section` (`llm`, `embeddings`) nomme le bloc de `config/ai.php` et le disjoncteur.
+
 **Disjoncteur** : un par section (génération, embeddings), partagé entre les processus par le cache. 3 pannes du
 serveur en 2 minutes l'ouvrent 15 s ; ensuite un seul appel d'essai passe, un succès le referme. Un délai de génération,
 un quota ou une réponse invalide ne l'ouvrent jamais. **File d'attente** : en base (`ai_queue_tickets`), sans
@@ -215,7 +227,7 @@ corpus et réponses : [`scripts/llm-bench/RAPPORT.md`](../scripts/llm-bench/RAP
 | Extraits | 4 de ≈ 500 caractères | Le goulot est la **lecture du prompt**, pas la génération : la longueur des extraits compte plus que leur nombre. |
 | `num_thread`, `num_ctx` (4096) | défauts | 3 threads : +40 % d'attente ; 2048 : aucun gain, risque de couper la consigne. |
 | Flash attention, cache KV `f16` | défauts | Flash attention : lecture 10 à 15 % plus rapide ; KV `q8_0` : 200 Mo de moins mais génération 20 % plus lente. |
-| `OLLAMA_MAX_LOADED_MODELS=2`, `OLLAMA_KEEP_ALIVE=-1`, préchauffage | sur la VM | Avec un seul modèle chargé, chaque embedding déchargeait le chat (+4 à 8 s par question). Les deux modèles occupent ≈ 3 Go, il reste plus de 4 Go. |
+| `OLLAMA_MAX_LOADED_MODELS=2`, `OLLAMA_KEEP_ALIVE=-1`, préchauffage | sur la VM | Avec un seul modèle chargé, chaque embedding déchargeait le chat (+4 à 8 s par question). Les deux modèles occupent ≈ 3 Go ; il reste ≈ 3,7 Go de mémoire disponible (mesuré le 24/12/2026). |
 | `OLLAMA_NUM_PARALLEL=1` | sur la VM | Le CPU est saturé par une seule génération : la file d'attente de l'application remplace l'attente muette d'Ollama. |
 | Pool PHP-FPM | 6 processus | Chaque personne en attente en occupe un : 1 en cours + 2 en attente = 3 occupés, 3 libres pour le reste du site. |
 
