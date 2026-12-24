@@ -170,13 +170,11 @@ class CheckAi extends Command
         $label = 'Génération courte';
         $loaded = null;
 
-        if ($provider === AiProvider::Ollama) {
-            $circuitUsable = $this->circuitIsUsable('Disjoncteur de la génération', 'llm');
-        }
+        $circuitUsable = $provider !== AiProvider::Ollama || $this->circuitIsUsable('Disjoncteur de la génération', 'llm');
 
         $busy = $this->checkQueue();
 
-        if (isset($circuitUsable) && ! $circuitUsable) {
+        if (! $circuitUsable) {
             $this->note($label, 'mesure ignorée (disjoncteur ouvert)');
 
             return;

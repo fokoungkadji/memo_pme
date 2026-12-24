@@ -118,9 +118,12 @@ final readonly class GenerationQueue
      */
     public function snapshot(): array
     {
-        $running = $this->liveTickets()->whereNotNull('started_at')->count();
+        // Une seule requête : deux requêtes séparées pourraient se croiser avec la fin d'un ticket.
+        $counts = $this->liveTickets()->selectRaw('COUNT(*) AS total, COALESCE(SUM(started_at IS NOT NULL), 0) AS running')->first();
+        $total = (int) ($counts->total ?? 0);
+        $running = (int) ($counts->running ?? 0);
 
-        return ['running' => $running, 'waiting' => $this->liveTickets()->count() - $running];
+        return ['running' => $running, 'waiting' => $total - $running];
     }
 
     /**

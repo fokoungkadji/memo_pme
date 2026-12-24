@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
  * Compare EMBED_DIM à la taille de la colonne VECTOR de document_chunks.
  * Lié en singleton : la colonne n'est lue qu'une fois par processus (requête web
  * ou worker de la file), au premier usage des embeddings, jamais au démarrage.
+ * Non finale pour que les tests de ai:check la remplacent (colonne absente, base injoignable).
  */
 class VectorColumnDimension
 {
