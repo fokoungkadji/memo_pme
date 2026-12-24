@@ -7,7 +7,7 @@ use App\Ai\AiEnvReader;
  * défaut (décidée à la tâche 18.1, voir scripts/llm-bench/RAPPORT.md). Une valeur mal écrite ou
  * hors bornes la donne aussi, et elle est listée dans `ignored_variables` (ai:check l'affiche).
  */
-$env = new AiEnvReader;
+$env = new AiEnvReader(static fn (string $variable): mixed => env($variable));
 
 /*
  * keep_alive : null = rien n'est envoyé, le serveur Ollama décide (sur la VM :

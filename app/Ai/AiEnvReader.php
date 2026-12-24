@@ -18,16 +18,11 @@ final class AiEnvReader
     /** @var list<array{variable: string, used: string, expected: string}> */
     private array $ignored = [];
 
-    /** @var Closure(string): mixed */
-    private readonly Closure $source;
-
     /**
-     * @param  (Closure(string): mixed)|null  $source  Lecture d'une variable ; par défaut env().
+     * @param  Closure(string): mixed  $source  Lecture d'une variable : env() dans config/ai.php
+     *                                          (le seul endroit où env() est appelé), un tableau en test.
      */
-    public function __construct(?Closure $source = null)
-    {
-        $this->source = $source ?? static fn (string $variable): mixed => env($variable);
-    }
+    public function __construct(private readonly Closure $source) {}
 
     public function integer(string $variable, int $default, int $min, int $max): int
     {
