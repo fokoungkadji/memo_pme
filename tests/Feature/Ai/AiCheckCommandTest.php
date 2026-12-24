@@ -150,6 +150,33 @@ class AiCheckCommandTest extends TestCase
         }
     }
 
+    public function test_an_indexation_without_any_sign_of_life_is_a_warning(): void
+    {
+        $stalled = Document::factory()->create(['indexing_status' => IndexingStatus::Processing, 'title' => 'Contrat secret']);
+        Document::query()->whereKey($stalled->id)->update(['updated_at' => now()->subMinutes(8)]);
+        Document::factory()->create(['indexing_status' => IndexingStatus::Processing]);
+
+        foreach ([[], ['--quick' => true]] as $options) {
+            $output = $this->check($options);
+
+            $this->assertSame(0, $output['code']);
+            $this->assertStringContainsString('ATTN Indexation sans progrès'.self::NBSP.': 1 document(s) sans signe de vie depuis plus de 3 min', $output['text']);
+            $this->assertStringContainsString('1 avertissement(s)', $output['text']);
+            $this->assertStringNotContainsString('Tout est en ordre', $output['text']);
+            $this->assertStringNotContainsString('Contrat secret', $output['text']);
+        }
+    }
+
+    public function test_an_indexation_that_progresses_is_not_a_warning(): void
+    {
+        Document::factory()->create(['indexing_status' => IndexingStatus::Processing]);
+
+        $output = $this->check();
+
+        $this->assertStringNotContainsString('ATTN', $output['text']);
+        $this->assertStringContainsString('Tout est en ordre', $output['text']);
+    }
+
     public function test_the_generation_measure_is_short_and_unique(): void
     {
         $this->check();

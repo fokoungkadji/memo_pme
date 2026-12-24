@@ -50,8 +50,8 @@
        {"document": "12-note-fermeture-annuelle-2026.txt", "anchor": "du lundi 3 août au vendredi 21 août 2026 inclus"}]},
     {"id": "M05", "category": "multi", "question": "Quel écart y a-t-il entre le transport prévu au devis du fournisseur de bois et celui facturé par le transporteur ?",
      "expected": [
-       {"document": "08-devis-boisenval.pdf", "anchor": "forfait 180,00 € | 180,00 €"},
-       {"document": "10-facture-transports-calveran.pdf", "anchor": "aller-retour 215,00 €"}]},
+       {"document": "08-devis-boisenval.pdf", "anchor": "forfait | 180,00 € | 180,00 €"},
+       {"document": "10-facture-transports-calveran.pdf", "anchor": "62 km aller-retour | 215,00 €"}]},
     {"id": "M06", "category": "multi", "question": "Quelle part de la cotisation de mutuelle l'entreprise prend-elle en charge ?",
      "expected": [
        {"document": "05-contrat-travail-type.pdf", "anchor": "dont l'employeur prend en charge 55 % de la cotisation"},

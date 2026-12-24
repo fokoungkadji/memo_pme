@@ -250,13 +250,15 @@ l'attente. Installation et réglages du serveur : [`docs/deploy.md`](deploy.md)
 
 ## 7. Diagnostic : `php artisan ai:check`
 
-Une ligne `OK` ou `KO` par vérification, `INFO` pour ce qui n'est pas une condition de bon fonctionnement. Code de
+Une ligne `OK` ou `KO` par vérification, `INFO` pour ce qui n'est pas une condition de bon fonctionnement, `ATTN`
+pour un avertissement (la commande ne dit plus « Tout est en ordre », mais son code reste `0`). Code de
 sortie `0` si tout va bien, `1` dès qu'un `KO` apparaît (utilisable par un contrôle automatique).
 
 | Vérification | Ce qu'elle contrôle |
 |---|---|
 | Configuration de la génération, des embeddings | `AiConfiguration` : fournisseur, adresse de base, modèle, `EMBED_DIM` ; chaque bloc est vérifié seul |
 | Colonne VECTOR | `EMBED_DIM` égale la taille de la colonne `document_chunks.embedding` |
+| Indexation des documents (`INFO`) | documents en attente, en cours, en échec, morceaux d'un ancien modèle (même avec `--quick`) ; ligne `ATTN Indexation sans progrès` si un document « en cours » n'a donné aucun signe de vie depuis plus de 3 min (worker arrêté ?) |
 | Variable ignorée (`INFO`) | une ligne par variable du `.env` mal écrite ou hors bornes : son nom, les valeurs acceptées, la valeur utilisée (même avec `--quick`) |
 | Disjoncteur (génération, embeddings) | `OK` fermé, `INFO` en essai, `KO` ouvert (lecture seule, ne change rien) |
 | Modèle de génération, d'embeddings | le modèle est installé dans Ollama (`/api/tags`) : `KO` s'il manque, avec la commande `ollama pull` à lancer, et la mesure est sautée ; vérifié même quand la file est occupée ou le disjoncteur ouvert ; `INFO` si `/api/tags` ne répond pas |
@@ -432,16 +434,19 @@ Les places (`--concurrency`) comptent tous les documents en cours de traitement,
 
 Les essais de la 19.1 à la 19.3 utilisaient des extraits écrits à la main. La 19.6 mesure la chaîne réelle (extraction, découpage, embeddings, recherche) sur un **corpus de démonstration** fictif et un **jeu de 42 questions**, avec un banc versionné. Rapport complet : [scripts/rag-eval/RAPPORT.md](../scripts/rag-eval/RAPPORT.md).
 
-- **Corpus** : [demo/corpus/](../demo/corpus/README.md), l'Ébénisterie Marnavelle (fictive) : 24 documents (12 PDF dont un scan, 7 DOCX, 5 TXT), environ 28 pages. Informations qui se recoupent (plafond de repas de 25 € dans la procédure, 28 € dans la note de service plus récente), tableaux, synonymes, questions sans réponse, un PDF scanné dont l'extraction échoue (`scanned_pdf`).
+- **Corpus** : [demo/corpus/](../demo/corpus/README.md), l'Ébénisterie Marnavelle (fictive) : 24 documents (12 PDF dont un scan, 7 DOCX, 5 TXT), 29 pages. Informations qui se recoupent (plafond de repas de 25 € dans la procédure, 28 € dans la note de service plus récente), tableaux, synonymes, questions sans réponse, un PDF scanné dont l'extraction échoue (`scanned_pdf`).
 - **Banc** : `scripts/rag-eval/bench.php` (rappel@4, MRR, meilleure distance des questions sans réponse), `report.php`, `build-corpus.php`. Le banc compare 36 réglages (taille 300 / 500 / 800, chevauchement 0 / 80 / 150, section et en-tête dans le texte embeddé, préfixes de nomic) et vérifie que `VectorSearch` rend les mêmes résultats que son calcul (42 questions sur 42).
 
 **Résultats (réglage retenu : 500, chevauchement 80, section et en-tête, préfixes : aucun changement de configuration).**
 
-| Recherche (réglage de référence, 34 questions avec réponse) | Rappel@4 | MRR |
-|---|---|---|
-| Vectorielle seule (en place) | 67,6 % | 0,505 |
-| Mots-clés `FULLTEXT` MariaDB | 73,5 % | 0,706 |
-| Fusion vectoriel + `FULLTEXT` | 82,4 % | 0,681 |
+| Recherche (réglage de référence, 34 questions avec réponse) | Rappel@4 | MRR | Après les corrections PDF et titres |
+|---|---|---|---|
+| Vectorielle seule (en place) | 67,6 % | 0,505 | 73,5 % / 0,548 |
+| Mots-clés `FULLTEXT` MariaDB | 73,5 % | 0,706 | 82,4 % / 0,766 |
+| Fusion vectoriel + `FULLTEXT` | 82,4 % | 0,681 | 88,2 % / 0,709 |
+
+Les corrections de l'extraction PDF (ponctuation après le gras, phrases coupées, cellules sur plusieurs lignes) font
+le gain ; la reconnaissance des titres est neutre sur ces questions (détail : `scripts/rag-eval/RAPPORT.md` § 12).
 
 - Les **préfixes** de nomic sont le seul réglage dont l'effet dépasse le bruit (+5,5 points). Taille, chevauchement et section / en-tête de tableau : écarts de 1 à 3 points, du bruit (une question vaut 2,9 points).
 - La **taille** change de sens selon la recherche : en vectoriel seul, 300 est meilleur (71,1 % en moyenne contre 63,5 % pour 800) ; avec les mots-clés, 800 l'est (87,7 % contre 76,5 %). Elle se choisira avec la recherche finale ; piste : 800 caractères et 3 morceaux (91,2 % pour 1 836 caractères envoyés au modèle).

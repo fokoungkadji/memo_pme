@@ -35,6 +35,7 @@ class ReextractDocuments extends Command
         }
 
         $type = $this->option('type');
+        $documentType = null;
 
         if ($type !== null) {
             $documentType = DocumentType::tryFrom(strtolower((string) $type));
@@ -51,6 +52,8 @@ class ReextractDocuments extends Command
         // Comme documents:reindex : un document en cours d'indexation est laissé (sinon le nouveau texte ne serait jamais indexé).
         $query->where('extraction_status', ExtractionStatus::Completed->value)
             ->where('indexing_status', '!=', IndexingStatus::Processing->value);
+
+        $this->explainLeftAsideDocument($query, $documentType === null ? null : 'n’est pas de type '.$documentType->value);
 
         return $this->queueProgressively(
             $query,

@@ -45,6 +45,34 @@ class RetryIndexingTest extends TestCase
         Queue::assertPushed(StartDocumentIndexing::class, fn (StartDocumentIndexing $job): bool => $job->documentId === $document->id && $job->run === $document->indexing_run);
     }
 
+    public function test_a_retry_is_written_to_the_activity_log_with_the_document(): void
+    {
+        Queue::fake();
+        $user = User::factory()->create();
+        $document = $this->failedDocument($user);
+
+        Livewire::actingAs($user)->test(ShowDocument::class, ['document' => $document->id])->call('retryIndexing');
+
+        $this->assertDatabaseHas('activity_logs', [
+            'user_id' => $user->id,
+            'action' => 'document.indexing_retried',
+            'subject_type' => 'document',
+            'subject_id' => $document->id,
+            'subject_label' => $document->title,
+        ]);
+    }
+
+    public function test_a_retry_that_restarts_nothing_is_not_logged(): void
+    {
+        Queue::fake();
+        $user = User::factory()->create();
+        $document = Document::factory()->for($user)->create(['indexing_status' => IndexingStatus::Completed, 'indexed_at' => now()]);
+
+        Livewire::actingAs($user)->test(ShowDocument::class, ['document' => $document->id])->call('retryIndexing');
+
+        $this->assertDatabaseMissing('activity_logs', ['action' => 'document.indexing_retried']);
+    }
+
     public function test_a_queue_that_refuses_the_job_leaves_the_retry_button_available(): void
     {
         $user = User::factory()->create();

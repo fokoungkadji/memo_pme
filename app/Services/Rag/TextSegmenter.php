@@ -15,7 +15,14 @@ class TextSegmenter
 {
     private const BULLET = '/^(?:[•●▪◦‣\-–—*]|\d{1,3}[.)]|[a-z]\))\s+\S/u';
 
-    private const NUMBERED_HEADING = '/^(?:(?i:article|chapitre|section|annexe|titre|partie)\s+(?:\d+|[ivxlc]+|premier|unique)\b|(?:\d+(?:\.\d+)+[.)]?|\d{1,3}[.)]|[IVXLC]{1,6}[.)])\s+\S)/u';
+    private const NUMBERED_HEADING = '/^(?:(?i:article|chapitre|section|annexe|titre|partie)\s+(?:\d+|[ivxlcIVXLC]+|premier|unique)\b|(?:\d+(?:\.\d+)+[.)]?|\d{1,3}[.)]|[IVXLC]{1,6}[.)])\s+\S)/u';
+
+    /**
+     * Titre numéroté au milieu d'un paragraphe (les PDF n'ont pas de ligne vide autour des titres) :
+     * le numéro est suivi d'une majuscule (« 1. Champ d'application », « Article 2. Durée »).
+     * « Article 12 du règlement… », début d'une phrase, n'en est pas un.
+     */
+    private const INNER_HEADING = '/^(?:(?i:article|chapitre|section|annexe|titre|partie)\s+(?:\d+|[ivxlcIVXLC]+|premier|unique)(?:\s*[.:–—-]\s*\p{Lu}|$)|(?:\d{1,3}(?:\.\d{1,3})*[.)]|(?:I|[IVXLC]{2,6})[.)])\s+\p{Lu})/u';
 
     private const HEADING_MAX_CHARACTERS = 80;
 
@@ -64,13 +71,7 @@ class TextSegmenter
             $this->inHeaderRow = false;
 
             if (count($lines) === 1 && $this->isHeading($lines[0], $position < $lastBlock)) {
-                $this->section = $this->sectionName($lines[0]);
-
-                if ($this->length($lines[0][0], $lines[0][1]) <= $this->maxCharacters) {
-                    $this->add($lines[0][0], $lines[0][1], true, false, true);
-                } else {
-                    $this->addFitting($lines[0][0], $lines[0][1], true, false);
-                }
+                $this->addHeading($lines[0]);
 
                 continue;
             }
@@ -142,6 +143,15 @@ class TextSegmenter
             [$start, $end] = $lines[$index];
             $line = $this->slice($start, $end);
 
+            if ($this->isInnerHeading($lines, $index)) {
+                $this->endTable();
+                $this->addHeading($lines[$index]);
+                $first = false;
+                $index++;
+
+                continue;
+            }
+
             if (str_contains($line, self::CELL_SEPARATOR)) {
                 $this->addRow($start, $end, $first);
                 $first = false;
@@ -154,7 +164,7 @@ class TextSegmenter
             $isItem = preg_match(self::BULLET, $line) === 1;
             $last = $index;
 
-            while ($last + 1 < $count && $this->continuesSegment($lines[$last + 1])) {
+            while ($last + 1 < $count && $this->continuesSegment($lines[$last + 1]) && ! $this->isInnerHeading($lines, $last + 1)) {
                 $last++;
             }
 
@@ -187,6 +197,55 @@ class TextSegmenter
         }
 
         return preg_match(self::BULLET, $text) !== 1;
+    }
+
+    /**
+     * @param  array{int, int}  $line
+     */
+    private function addHeading(array $line): void
+    {
+        $this->section = $this->sectionName($line);
+
+        if ($this->length($line[0], $line[1]) <= $this->maxCharacters) {
+            $this->add($line[0], $line[1], true, false, true);
+        } else {
+            $this->addFitting($line[0], $line[1], true, false);
+        }
+    }
+
+    /**
+     * Titre numéroté au milieu d'un paragraphe : ligne courte sans ponctuation finale, après une fin de
+     * phrase ou une ligne de tableau (ou en tête du paragraphe), suivie d'une ligne qui n'est pas un
+     * élément de liste (sinon c'est une liste numérotée).
+     *
+     * @param  list<array{int, int}>  $lines
+     */
+    private function isInnerHeading(array $lines, int $index): bool
+    {
+        if (! isset($lines[$index + 1])) {
+            return false;
+        }
+
+        $text = $this->slice($lines[$index][0], $lines[$index][1]);
+
+        if (str_contains($text, self::CELL_SEPARATOR)
+            || mb_strlen($text) > self::HEADING_MAX_CHARACTERS
+            || preg_match('/[.!?;,…:]$/u', $text) === 1
+            || preg_match(self::INNER_HEADING, $text) !== 1) {
+            return false;
+        }
+
+        if (preg_match(self::BULLET, $this->slice($lines[$index + 1][0], $lines[$index + 1][1])) === 1) {
+            return false;
+        }
+
+        if ($index === 0) {
+            return true;
+        }
+
+        $previous = $this->slice($lines[$index - 1][0], $lines[$index - 1][1]);
+
+        return str_contains($previous, self::CELL_SEPARATOR) || preg_match('/[.!?…»)]$/u', $previous) === 1;
     }
 
     private function addRow(int $start, int $end, bool $startsParagraph): void

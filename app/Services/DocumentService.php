@@ -83,7 +83,7 @@ class DocumentService
      * @return bool false si l'extraction n'était pas en échec, ou en échec pour une
      *              cause qu'une relance ne corrigerait pas (rien n'est relancé)
      */
-    public function retryExtraction(Document $document): bool
+    public function retryExtraction(Document $document, ?User $actor = null): bool
     {
         if ($document->extraction_failure?->canBeRetried() === false) {
             return false;
@@ -102,6 +102,7 @@ class DocumentService
         }
 
         ExtractDocumentText::dispatch($document);
+        $this->activityLogger->record(ActivityAction::DocumentExtractionRetried, $actor ?? $document->user, $document);
 
         return true;
     }
@@ -110,10 +111,17 @@ class DocumentService
      * Relance l'indexation d'un document dont l'indexation a échoué (bouton
      * « Réessayer l'indexation »). Les morceaux déjà publiés restent en place
      * jusqu'au remplacement. Faux si le document n'est pas en échec d'indexation.
+     * Une relance effective est écrite au journal (`document.indexing_retried`).
      */
-    public function retryIndexing(Document $document): bool
+    public function retryIndexing(Document $document, ?User $actor = null): bool
     {
-        return app(IndexingDispatcher::class)->start($document, [IndexingStatus::Failed]);
+        $started = app(IndexingDispatcher::class)->start($document, [IndexingStatus::Failed]);
+
+        if ($started) {
+            $this->activityLogger->record(ActivityAction::DocumentIndexingRetried, $actor ?? $document->user, $document);
+        }
+
+        return $started;
     }
 
     /**

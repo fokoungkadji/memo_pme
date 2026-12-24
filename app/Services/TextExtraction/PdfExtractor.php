@@ -36,8 +36,7 @@ class PdfExtractor implements TextExtractor
         try {
             $document = (new Parser([], $config))->parseFile($path);
             $builder = new PdfPageTextBuilder;
-            // Comme Document::getText() : une page après l'autre, séparées par une ligne vide.
-            $text = implode("\n\n", array_map($builder->build(...), $document->getPages()));
+            $text = self::joinPages(array_map($builder->build(...), $document->getPages()));
         } catch (Throwable $exception) {
             $failure = str_contains($exception->getMessage(), self::ENCRYPTED_MESSAGE)
                 ? ExtractionFailure::ProtectedPdf
@@ -51,5 +50,42 @@ class PdfExtractor implements TextExtractor
         }
 
         return $text;
+    }
+
+    /**
+     * Comme `Document::getText()` : une page après l'autre, séparées par une ligne vide, sauf quand
+     * une phrase continue sur la page suivante (la page finit par une lettre, un chiffre ou une virgule,
+     * hors tableau, et la suivante commence par une minuscule) : un simple retour à la ligne, sinon
+     * le découpage verrait deux paragraphes et couperait la phrase.
+     *
+     * @param  list<string>  $pages
+     */
+    public static function joinPages(array $pages): string
+    {
+        $text = '';
+
+        foreach ($pages as $page) {
+            if ($text === '') {
+                $text = $page;
+
+                continue;
+            }
+
+            $continues = preg_match('/[\p{L}\p{N},]$/u', rtrim($text)) === 1
+                && ! str_contains(self::lastLine($text), ' | ')
+                && preg_match('/^\p{Ll}/u', ltrim($page)) === 1;
+
+            $text = rtrim($text).($continues ? "\n" : "\n\n").ltrim($page);
+        }
+
+        return $text;
+    }
+
+    private static function lastLine(string $text): string
+    {
+        $text = rtrim($text);
+        $newline = strrpos($text, "\n");
+
+        return $newline === false ? $text : substr($text, $newline + 1);
     }
 }

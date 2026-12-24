@@ -37,6 +37,39 @@ class PdfExtractorTest extends TestCase
         $this->assertStringContainsString("Ventes par région\nLes ventes ont progressé de 12 % grâce à l’équipe.", $text);
     }
 
+    public function test_a_table_with_cells_on_several_lines_keeps_one_line_per_row(): void
+    {
+        $text = app(PdfExtractor::class)->extract(self::FIXTURES.'tableau-multiligne.pdf');
+
+        $this->assertStringContainsString("\nRéférence | Désignation | Quantité | Prix unitaire HT | Total HT\n", $text);
+        $this->assertStringContainsString("\nPO-BAR-160 | Poignée barre inox, entraxe 160 mm, finition brossée | 60 | 6,40 € | 384,00 €\n", $text);
+        $this->assertStringContainsString("\nCO-TIR | Coulisse à tiroir à sortie totale 450 mm | 40 | 9,10 € | 364,00 €\n", $text);
+    }
+
+    public function test_punctuation_after_a_bold_run_is_not_taken_for_a_cell(): void
+    {
+        $text = app(PdfExtractor::class)->extract(self::FIXTURES.'tableau-multiligne.pdf');
+
+        $this->assertStringContainsString("Le mot de passe contient au moins 14 caractères.\n", $text);
+        $this->assertStringContainsString("Le paiement intervient sous 30 jours, par virement.\n", $text);
+    }
+
+    public function test_a_sentence_cut_by_a_page_break_stays_in_one_paragraph(): void
+    {
+        $text = app(PdfExtractor::class)->extract(self::FIXTURES.'tableau-multiligne.pdf');
+
+        $this->assertStringContainsString("aux données de\nl'entreprise sans accord écrit.", $text);
+    }
+
+    public function test_pages_are_separated_by_a_blank_line_unless_a_sentence_continues(): void
+    {
+        $this->assertSame("Fin.\n\nSuite", PdfExtractor::joinPages(['Fin.', 'Suite']));
+        $this->assertSame("Titre\n\nSuite", PdfExtractor::joinPages(['Titre', 'Suite']));
+        $this->assertSame("Total | 12\n\nsuite", PdfExtractor::joinPages(['Total | 12', 'suite']));
+        $this->assertSame("accès aux données de\nl'entreprise.", PdfExtractor::joinPages(['accès aux données de', "l'entreprise."]));
+        $this->assertSame('Seule page', PdfExtractor::joinPages(['Seule page']));
+    }
+
     public function test_a_justified_paragraph_with_bold_and_italic_runs_is_not_split(): void
     {
         $text = app(PdfExtractor::class)->extract(self::FIXTURES.'prose-justifiee.pdf');

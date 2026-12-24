@@ -55,7 +55,7 @@ Vallombrelle (bailleur), Maintech Orvalis (maintenance des machines).
 | 23 | `23-politique-deplacements.txt` | TXT | Politique de déplacements | Renvoie à la procédure 01 |
 | 24 | `24-courrier-scanne-reclamation.pdf` | PDF **image** | Lettre de réclamation d'une cliente | **Aucun texte** : l'extraction échoue (`scanned_pdf`) |
 
-12 PDF (dont 1 scanné), 7 DOCX, 5 TXT : environ 28 pages et 42 000 caractères de texte. C'est un début :
+12 PDF (dont 1 scanné), 7 DOCX, 5 TXT : 29 pages et environ 42 000 caractères de texte. C'est un début :
 la tâche 25 pourra l'étoffer.
 
 ### Recoupements voulus
