@@ -90,6 +90,22 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Disjoncteur
+    |--------------------------------------------------------------------------
+    |
+    | Après "failure_threshold" pannes consécutives du serveur d'IA (connexion
+    | refusée, erreur 5xx), plus aucun appel pendant "open_seconds" : la réponse
+    | « indisponible » est immédiate au lieu d'attendre un nouvel échec.
+    |
+    */
+
+    'circuit' => [
+        'failure_threshold' => $positiveInt('AI_CIRCUIT_FAILURES', 3),
+        'open_seconds' => $positiveInt('AI_CIRCUIT_OPEN_SECONDS', 15),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Recherche (RAG)
     |--------------------------------------------------------------------------
     |

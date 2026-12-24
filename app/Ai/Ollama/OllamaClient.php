@@ -27,6 +27,7 @@ final class OllamaClient
         private readonly string $section,
         private readonly string $model,
         private readonly RetryPolicy $retryPolicy,
+        private readonly OllamaCircuitBreaker $circuit,
         private readonly string $baseUrl,
         private readonly ?string $apiKey,
         private readonly int $connectTimeoutSeconds,
@@ -45,6 +46,7 @@ final class OllamaClient
             section: $section,
             model: (string) config("ai.{$section}.model"),
             retryPolicy: RetryPolicy::fromConfig($section),
+            circuit: OllamaCircuitBreaker::fromConfig($section),
             baseUrl: rtrim((string) config("ai.{$section}.url"), '/'),
             apiKey: $apiKey === '' ? null : $apiKey,
             connectTimeoutSeconds: (int) config("ai.{$section}.connect_timeout"),
@@ -134,6 +136,26 @@ final class OllamaClient
      * @param  array<string, mixed>  $payload
      */
     private function send(PendingRequest $request, string $path, array $payload): Response
+    {
+        $this->circuit->assertClosed();
+
+        try {
+            $response = $this->sendWithRetries($request, $path, $payload);
+        } catch (AiProviderException $exception) {
+            $this->circuit->recordFailure($exception);
+
+            throw $exception;
+        }
+
+        $this->circuit->recordSuccess();
+
+        return $response;
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function sendWithRetries(PendingRequest $request, string $path, array $payload): Response
     {
         $attempt = 0;
 
