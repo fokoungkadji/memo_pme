@@ -68,6 +68,8 @@ class TextChunker
 
             $next = $this->fill($pieces, $starts, $ends, $begin, $newStart);
             $cut = $next < $count ? $this->cutPoint($pieces, $starts, $ends, $begin, $newStart, $next) : $next;
+            // Garde-fou : chaque morceau consomme au moins une pièce, sinon la boucle ne finirait pas.
+            $cut = max($cut, $newStart + 1);
 
             $chunks[] = $this->makeChunk($text, $pieces, $starts, $ends, count($chunks), $begin, $newStart, $cut);
 

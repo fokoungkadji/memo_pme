@@ -19,6 +19,9 @@ $keepAlive = static function (string $variable): ?string {
 
 $temperature = env('LLM_TEMPERATURE');
 $chunkCharacters = $positiveInt('RAG_CHUNK_CHARACTERS', 500);
+// Seul le chevauchement accepte 0 (aucun chevauchement) ; une valeur absente ou illisible donne 80.
+$chunkOverlapSetting = env('RAG_CHUNK_OVERLAP');
+$chunkOverlap = is_numeric($chunkOverlapSetting) && (int) $chunkOverlapSetting >= 0 ? (int) $chunkOverlapSetting : 80;
 
 return [
 
@@ -143,7 +146,7 @@ return [
         'top_k' => $positiveInt('RAG_TOP_K', 4),
         'chunk_characters' => $chunkCharacters,
         'chunk_max_characters' => $positiveInt('RAG_CHUNK_MAX_CHARACTERS', 2 * $chunkCharacters),
-        'chunk_overlap_characters' => $positiveInt('RAG_CHUNK_OVERLAP', 80),
+        'chunk_overlap_characters' => $chunkOverlap,
     ],
 
 ];

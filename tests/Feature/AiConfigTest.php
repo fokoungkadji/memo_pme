@@ -101,6 +101,7 @@ class AiConfigTest extends TestCase
             'taille des lots' => ['EMBED_BATCH_SIZE', 'embeddings.batch_size', '32', 32],
             'maximum suivant la taille visée' => ['RAG_CHUNK_CHARACTERS', 'rag.chunk_max_characters', '300', 600],
             'chevauchement' => ['RAG_CHUNK_OVERLAP', 'rag.chunk_overlap_characters', '40', 40],
+            'chevauchement désactivé' => ['RAG_CHUNK_OVERLAP', 'rag.chunk_overlap_characters', '0', 0],
         ];
     }
 
@@ -123,6 +124,8 @@ class AiConfigTest extends TestCase
             'température négative' => ['LLM_TEMPERATURE', 'llm.temperature', '-0.5', 0.2],
             'température trop haute' => ['LLM_TEMPERATURE', 'llm.temperature', '3', 0.2],
             'température illisible' => ['LLM_TEMPERATURE', 'llm.temperature', 'basse', 0.2],
+            'chevauchement négatif' => ['RAG_CHUNK_OVERLAP', 'rag.chunk_overlap_characters', '-3', 80],
+            'chevauchement illisible' => ['RAG_CHUNK_OVERLAP', 'rag.chunk_overlap_characters', 'petit', 80],
             'taille de lot illisible' => ['EMBED_BATCH_SIZE', 'embeddings.batch_size', 'beaucoup', 16],
         ];
     }

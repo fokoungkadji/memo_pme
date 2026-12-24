@@ -348,4 +348,31 @@ class TextChunkerTest extends TestCase
         $this->assertSame(200, $chunker->maxCharacters);
         $this->assertLessThan(100, $chunker->overlapCharacters);
     }
+
+    public function test_a_title_longer_than_the_maximum_is_cut_and_the_chunking_ends(): void
+    {
+        $text = "Intro.\n\nTITRE TRES LONG EN MAJUSCULES POUR LE TEST DE TAILLE DE MORCEAU XXXXX\n\nSuite du texte ici.";
+
+        $chunks = (new TextChunker(30, 60, 5))->chunk($text);
+
+        $this->assertNotEmpty($chunks);
+        foreach ($chunks as $chunk) {
+            $this->assertLessThanOrEqual(60, mb_strlen($chunk->content));
+        }
+        $this->assertPositionsMatch($text, $chunks);
+        $this->assertStringContainsString('Suite du texte ici.', $chunks[array_key_last($chunks)]->content);
+    }
+
+    public function test_tiny_sizes_still_terminate_with_exact_positions(): void
+    {
+        $text = "Un titre\n\nAlice | Lyon | 12\nBob | Lille | 7\n\n- un élément de liste assez long\n\nFin du texte. 😀😀";
+
+        $chunks = (new TextChunker(1, 2, 0))->chunk($text);
+
+        $this->assertNotEmpty($chunks);
+        foreach ($chunks as $chunk) {
+            $this->assertLessThanOrEqual(2, mb_strlen($chunk->content));
+        }
+        $this->assertPositionsMatch($text, $chunks);
+    }
 }

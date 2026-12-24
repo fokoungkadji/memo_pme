@@ -65,7 +65,12 @@ class TextSegmenter
 
             if (count($lines) === 1 && $this->isHeading($lines[0], $position < $lastBlock)) {
                 $this->section = $this->sectionName($lines[0]);
-                $this->add($lines[0][0], $lines[0][1], true, false, true);
+
+                if ($this->length($lines[0][0], $lines[0][1]) <= $this->maxCharacters) {
+                    $this->add($lines[0][0], $lines[0][1], true, false, true);
+                } else {
+                    $this->addFitting($lines[0][0], $lines[0][1], true, false);
+                }
 
                 continue;
             }
