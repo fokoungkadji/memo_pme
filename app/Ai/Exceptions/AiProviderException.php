@@ -38,6 +38,15 @@ abstract class AiProviderException extends RuntimeException
      */
     abstract public function kind(): string;
 
+    /**
+     * Le serveur semble en panne ou injoignable (et non mal réglé ou seulement lent) :
+     * seules ces erreurs comptent pour le disjoncteur.
+     */
+    public function isOutage(): bool
+    {
+        return false;
+    }
+
     public function recordAttempts(int $attempts): static
     {
         $this->attempts = max(1, $attempts);

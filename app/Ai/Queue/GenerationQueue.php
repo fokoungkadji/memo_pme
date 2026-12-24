@@ -4,11 +4,13 @@ namespace App\Ai\Queue;
 
 use App\Ai\Exceptions\AiQueueTimeoutException;
 use Closure;
+use Generator;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Sleep;
+use Throwable;
 
 /**
  * File d'attente des questions envoyées au modèle. Avec OLLAMA_NUM_PARALLEL=1, Ollama met
@@ -30,7 +32,7 @@ final readonly class GenerationQueue
 
     private const int ENTER_LOCK_SECONDS = 10;
 
-    private const int ENTER_LOCK_WAIT_SECONDS = 5;
+    private const int ENTER_LOCK_WAIT_SECONDS = 3;
 
     private const string TABLE = 'ai_queue_tickets';
 
@@ -64,7 +66,7 @@ final readonly class GenerationQueue
             return Cache::lock('ai-queue:enter', self::ENTER_LOCK_SECONDS)
                 ->block(self::ENTER_LOCK_WAIT_SECONDS, fn (): GenerationTicket => $this->createTicket($userId));
         } catch (LockTimeoutException) {
-            throw AiQueueTimeoutException::full($this->maxWaiting);
+            throw AiQueueTimeoutException::lockContended();
         }
     }
 
@@ -85,15 +87,21 @@ final readonly class GenerationQueue
             $position = $this->position($ticket);
 
             if ($position === 1) {
-                $this->start($ticket);
+                if (! $this->start($ticket)) {
+                    throw AiQueueTimeoutException::lostPlace();
+                }
 
                 return;
             }
 
-            if (now()->greaterThanOrEqualTo($deadline) || ! $this->touch($ticket)) {
+            if (now()->greaterThanOrEqualTo($deadline)) {
                 $this->release($ticket);
 
                 throw AiQueueTimeoutException::waitedTooLong($this->maxWaitSeconds);
+            }
+
+            if (! $this->touch($ticket)) {
+                throw AiQueueTimeoutException::lostPlace();
             }
 
             $onWaiting?->__invoke($position);
@@ -130,7 +138,10 @@ final readonly class GenerationQueue
 
     /**
      * Prend une place, attend son tour, exécute `$callback` et rend la place, même en cas d'erreur.
-     * Pour un flux, le callback doit lire le flux jusqu'au bout : la place est rendue à son retour.
+     *
+     * Quand le callback renvoie un flux (Generator), la place reste prise tant que le flux n'est pas
+     * lu jusqu'au bout, abandonné (`break`) ou en erreur ; chaque morceau reçu est un signe de vie.
+     * Un flux qu'on ne lit jamais garde sa place jusqu'à l'expiration du ticket (délai du modèle + 10 s).
      *
      * @template T
      *
@@ -144,8 +155,45 @@ final readonly class GenerationQueue
 
         try {
             $this->awaitTurn($ticket, $onWaiting);
+            $result = $callback($ticket);
+        } catch (Throwable $exception) {
+            $this->release($ticket);
 
-            return $callback($ticket);
+            throw $exception;
+        }
+
+        if ($result instanceof Generator) {
+            return $this->holdWhileReading($result, $ticket);
+        }
+
+        $this->release($ticket);
+
+        return $result;
+    }
+
+    /**
+     * @template TKey
+     * @template TValue
+     * @template TReturn
+     *
+     * @param  Generator<TKey, TValue, mixed, TReturn>  $stream
+     * @return Generator<TKey, TValue, mixed, TReturn>
+     */
+    private function holdWhileReading(Generator $stream, GenerationTicket $ticket): Generator
+    {
+        $lastSignOfLife = null;
+
+        try {
+            foreach ($stream as $key => $value) {
+                if ($lastSignOfLife === null || now()->timestamp > $lastSignOfLife) {
+                    $this->touch($ticket);
+                    $lastSignOfLife = now()->timestamp;
+                }
+
+                yield $key => $value;
+            }
+
+            return $stream->getReturn();
         } finally {
             $this->release($ticket);
         }
@@ -168,9 +216,9 @@ final readonly class GenerationQueue
         return new GenerationTicket($id);
     }
 
-    private function start(GenerationTicket $ticket): void
+    private function start(GenerationTicket $ticket): bool
     {
-        DB::table(self::TABLE)->where('id', $ticket->id)->update(['started_at' => now(), 'heartbeat_at' => now()]);
+        return DB::table(self::TABLE)->where('id', $ticket->id)->update(['started_at' => now(), 'heartbeat_at' => now()]) > 0;
     }
 
     private function deleteLostTickets(): void

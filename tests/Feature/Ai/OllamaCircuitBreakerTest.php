@@ -6,6 +6,8 @@ use App\Ai\Exceptions\AiProviderException;
 use App\Ai\Exceptions\AiProviderUnavailableException;
 use App\Ai\Ollama\OllamaClient;
 use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Exception\ConnectTimeoutException;
+use GuzzleHttp\Exception\NetworkTimeoutException;
 use GuzzleHttp\Psr7\Request as PsrRequest;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Log\Events\MessageLogged;
@@ -153,6 +155,47 @@ class OllamaCircuitBreakerTest extends TestCase
         $this->callLlm();
 
         $this->assertSame(3, $this->calls);
+    }
+
+    public function test_a_connection_timeout_counts_as_an_outage_but_a_slow_answer_does_not(): void
+    {
+        $this->responder = fn () => throw new ConnectionException('timeout', 0, new NetworkTimeoutException('Operation timed out', new PsrRequest('POST', 'http://ollama.test')));
+        $this->failCalls(5);
+        $before = $this->calls;
+        $this->callLlm();
+        $this->assertSame($before + 1, $this->calls, 'Un silence pendant la génération n’ouvre pas le circuit.');
+
+        $this->responder = fn () => throw new ConnectionException('timeout', 0, new ConnectTimeoutException('Connection timed out', new PsrRequest('POST', 'http://ollama.test')));
+        $this->failCalls(3);
+        $before = $this->calls;
+        $this->callLlm();
+
+        $this->assertSame($before, $this->calls, 'Un serveur qui ne répond pas à la connexion ouvre le circuit.');
+    }
+
+    public function test_only_one_trial_call_goes_through_when_the_circuit_half_opens(): void
+    {
+        Carbon::setTestNow('2026-12-24 10:00:00');
+        $this->serverIsDown();
+        $this->failCalls(3);
+
+        Carbon::setTestNow('2026-12-24 10:00:16');
+        $trial = $this->callLlm();
+        $this->assertSame(4, $this->calls);
+
+        $this->responder = function () {
+            $this->assertTrue(Cache::has('ai:circuit:llm:probe') === false, 'Le jeton d’essai est rendu après l’échec.');
+
+            return Http::response(['ok' => true]);
+        };
+        Carbon::setTestNow('2026-12-24 10:00:20');
+        $this->assertNotNull($trial);
+
+        Cache::put('ai:circuit:llm:probe', true, 15);
+        $this->callLlm();
+        $this->assertSame(4, $this->calls, 'Pendant qu’un essai est en cours, les autres appels sont refusés.');
+
+        Carbon::setTestNow();
     }
 
     public function test_generation_and_embeddings_have_their_own_circuit(): void

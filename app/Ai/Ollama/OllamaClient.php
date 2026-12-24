@@ -10,7 +10,7 @@ use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Sleep;
-use Throwable;
+use RuntimeException;
 
 /**
  * Seul endroit qui parle HTTP au serveur Ollama (API native : /api/chat,
@@ -22,6 +22,9 @@ final class OllamaClient
     public const string PROVIDER = 'ollama';
 
     private const int MICROSECONDS_PER_MILLISECOND = 1000;
+
+    /** Appels faits par le dernier envoi réussi : les erreurs qui suivent (flux, champ « error ») le reprennent. */
+    private int $lastAttempts = 1;
 
     public function __construct(
         private readonly string $section,
@@ -68,7 +71,7 @@ final class OllamaClient
         $data = NdjsonReader::decode($response->body(), self::PROVIDER);
 
         if (array_key_exists('error', $data)) {
-            throw $this->classifier->fromErrorField($data);
+            throw $this->classifier->fromErrorField($data)->recordAttempts($this->lastAttempts);
         }
 
         return $data;
@@ -91,7 +94,10 @@ final class OllamaClient
         $request = $this->request()->withOptions(['stream' => true, 'read_timeout' => $this->timeoutSeconds]);
         $response = $this->send($request, $path, $payload);
 
-        return $this->guardStream(NdjsonReader::lines($response->toPsrResponse()->getBody(), self::PROVIDER, $this->timeoutSeconds));
+        return $this->guardStream(
+            NdjsonReader::lines($response->toPsrResponse()->getBody(), self::PROVIDER, $this->timeoutSeconds),
+            $this->lastAttempts,
+        );
     }
 
     /**
@@ -99,10 +105,14 @@ final class OllamaClient
      * AiProviderException du bon cas, et une ligne « error » du serveur aussi. Quand
      * l'appelant arrête de lire, le flux est détruit et sa connexion fermée.
      *
+     * Seules les erreurs de transport (RuntimeException : Guzzle, PSR-7, durée totale) sont classées :
+     * une vraie erreur de programmation traverse sans être déguisée en coupure réseau.
+     *
      * @param  Generator<int, array<string, mixed>>  $lines
+     * @param  int  $attempts  Appels faits avant l'ouverture du flux (pour les journaux).
      * @return Generator<int, array<string, mixed>>
      */
-    private function guardStream(Generator $lines): Generator
+    private function guardStream(Generator $lines, int $attempts): Generator
     {
         try {
             foreach ($lines as $line) {
@@ -112,8 +122,8 @@ final class OllamaClient
 
                 yield $line;
             }
-        } catch (Throwable $exception) {
-            throw $this->classifier->fromStream($exception);
+        } catch (RuntimeException $exception) {
+            throw $this->classifier->fromStream($exception)->recordAttempts($attempts);
         }
     }
 
@@ -163,7 +173,10 @@ final class OllamaClient
             $attempt++;
 
             try {
-                return $this->sendOnce($request, $path, $payload);
+                $response = $this->sendOnce($request, $path, $payload);
+                $this->lastAttempts = $attempt;
+
+                return $response;
             } catch (AiProviderException $exception) {
                 $exception->recordAttempts($attempt);
 

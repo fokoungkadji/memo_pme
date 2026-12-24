@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Sleep;
 use LogicException;
+use Tests\Fixtures\ScriptedTextGenerator;
 use Tests\TestCase;
 
 /**
@@ -211,6 +212,101 @@ class GenerationQueueTest extends TestCase
 
         $this->assertSame('fait', $result);
         $this->assertSame([2], $positions);
+    }
+
+    public function test_a_stream_keeps_its_place_until_it_has_been_read_to_the_end(): void
+    {
+        $queue = $this->queue();
+        $model = new ScriptedTextGenerator(['a', 'b', 'c']);
+
+        $stream = $queue->run(fn () => $model->stream([]));
+
+        $this->assertSame(1, DB::table('ai_queue_tickets')->count(), 'Le flux n’est pas lu : la place reste prise.');
+        $this->assertSame(2, $queue->position($queue->enter()), 'Une autre question attend derrière.');
+        DB::table('ai_queue_tickets')->where('started_at', null)->delete();
+
+        foreach ($stream as $chunk) {
+            $this->assertSame(1, DB::table('ai_queue_tickets')->count());
+        }
+
+        $this->assertSame(0, DB::table('ai_queue_tickets')->count(), 'La place est rendue à la fin du flux.');
+        $this->assertSame('abc', $stream->getReturn()->text);
+    }
+
+    public function test_a_stream_that_is_abandoned_or_fails_gives_its_place_back(): void
+    {
+        $queue = $this->queue();
+
+        $abandoned = $queue->run(fn () => (new ScriptedTextGenerator(['a', 'b']))->stream([]));
+        foreach ($abandoned as $chunk) {
+            break;
+        }
+        unset($abandoned);
+        $this->assertSame(0, DB::table('ai_queue_tickets')->count());
+
+        $failing = $queue->run(fn () => (new ScriptedTextGenerator(['a'], new LogicException('coupé')))->stream([]));
+        try {
+            iterator_to_array($failing, false);
+        } catch (LogicException) {
+        }
+        $this->assertSame(0, DB::table('ai_queue_tickets')->count());
+    }
+
+    public function test_each_chunk_of_a_stream_gives_a_sign_of_life(): void
+    {
+        $queue = $this->queue();
+        $stream = $queue->run(fn () => (new ScriptedTextGenerator(['a', 'b']))->stream([]));
+        $first = DB::table('ai_queue_tickets')->value('heartbeat_at');
+
+        Carbon::setTestNow(now()->addSeconds(100));
+        $stream->current();
+        $stream->next();
+
+        $this->assertNotSame($first, DB::table('ai_queue_tickets')->value('heartbeat_at'));
+    }
+
+    public function test_a_place_lost_while_waiting_is_reported_as_lost_not_as_a_long_wait(): void
+    {
+        $queue = $this->queue();
+        $queue->awaitTurn($queue->enter());
+        $waiting = $queue->enter();
+        DB::table('ai_queue_tickets')->where('id', $waiting->id)->delete();
+
+        try {
+            $queue->awaitTurn($waiting);
+            $this->fail('La place perdue aurait dû être signalée.');
+        } catch (AiQueueTimeoutException $exception) {
+            $this->assertStringContainsString('perdue', $exception->getMessage());
+            $this->assertStringNotContainsString('90 s', $exception->getMessage());
+        }
+    }
+
+    public function test_a_turn_is_not_taken_with_a_ticket_that_was_purged(): void
+    {
+        $queue = $this->queue();
+        $ticket = $queue->enter();
+        DB::table('ai_queue_tickets')->where('id', $ticket->id)->delete();
+
+        $this->expectException(AiQueueTimeoutException::class);
+
+        $queue->awaitTurn($ticket);
+    }
+
+    public function test_a_contended_lock_is_not_reported_as_a_full_queue(): void
+    {
+        $queue = $this->queue();
+        $lock = Cache::lock('ai-queue:enter', 60);
+        $this->assertTrue($lock->get());
+
+        try {
+            $queue->enter();
+            $this->fail('Le verrou occupé aurait dû faire échouer la prise de place.');
+        } catch (AiQueueTimeoutException $exception) {
+            $this->assertStringNotContainsString('pleine', $exception->getMessage());
+            $this->assertStringContainsString('verrou', $exception->getMessage());
+        } finally {
+            $lock->release();
+        }
     }
 
     public function test_the_ticket_belongs_to_a_user_and_goes_away_with_the_account(): void

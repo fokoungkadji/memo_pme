@@ -182,6 +182,33 @@ class OllamaClientErrorsTest extends TestCase
         $this->assertSame(AiRetry::Never, $exception->retry);
     }
 
+    public function test_a_programming_error_in_a_stream_is_not_disguised_as_a_network_failure(): void
+    {
+        $stream = new ChunkedStream(['{"n":1}'."\n", new \LogicException('bogue du code')]);
+        Http::fake(['*' => Http::response($stream)]);
+
+        $this->expectException(\LogicException::class);
+
+        iterator_to_array(OllamaClient::fromConfig('llm')->postStream('/api/chat', []), false);
+    }
+
+    public function test_errors_after_a_successful_retry_still_report_the_calls_made(): void
+    {
+        Config::set('ai.llm.retry.max_attempts', 3);
+        $stream = new ChunkedStream(['{"n":1}'."\n", new RuntimeException('connection reset')]);
+        Http::fake(['*' => Http::sequence()->push([], 503)->push($stream)->push([], 503)->push(['error' => 'boom'])]);
+
+        try {
+            iterator_to_array(OllamaClient::fromConfig('llm')->postStream('/api/chat', []), false);
+            $this->fail('Une exception était attendue.');
+        } catch (AiProviderException $exception) {
+            $this->assertSame(2, $exception->attempts);
+        }
+
+        $exception = $this->catchJson();
+        $this->assertSame(2, $exception->attempts);
+    }
+
     public function test_unreadable_json_in_a_stream_is_an_invalid_response(): void
     {
         $exception = $this->catchStreamLines(["pas du json\n"]);

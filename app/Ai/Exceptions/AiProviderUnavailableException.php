@@ -86,6 +86,11 @@ final class AiProviderUnavailableException extends AiProviderException
         );
     }
 
+    public function isOutage(): bool
+    {
+        return $this->outage;
+    }
+
     public function kind(): string
     {
         return 'unavailable';

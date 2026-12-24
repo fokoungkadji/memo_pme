@@ -45,21 +45,31 @@ final readonly class OllamaCircuitBreaker
         if (Cache::has($this->key('open'))) {
             throw AiProviderUnavailableException::circuitOpen(OllamaClient::PROVIDER);
         }
+
+        // Circuit « mi-ouvert » : le délai est passé mais les pannes comptent encore. Un seul appel d'essai
+        // passe ; les autres sont refusés jusqu'à son résultat (ou l'expiration du jeton d'essai).
+        $stillFailing = (int) Cache::get($this->key('failures'), 0) >= $this->failureThreshold;
+
+        if ($stillFailing && ! Cache::add($this->key('probe'), true, $this->openSeconds)) {
+            throw AiProviderUnavailableException::circuitOpen(OllamaClient::PROVIDER);
+        }
     }
 
     public function recordSuccess(): void
     {
         Cache::forget($this->key('failures'));
+        Cache::forget($this->key('probe'));
     }
 
     public function recordFailure(AiProviderException $exception): void
     {
-        if (! $exception instanceof AiProviderUnavailableException || ! $exception->outage) {
+        Cache::forget($this->key('probe'));
+
+        if (! $exception->isOutage()) {
             return;
         }
 
-        Cache::add($this->key('failures'), 0, self::FAILURE_WINDOW_SECONDS);
-        $failures = (int) Cache::increment($this->key('failures'));
+        $failures = $this->countFailure();
 
         if ($failures >= $this->failureThreshold) {
             Cache::put($this->key('open'), true, $this->openSeconds);
@@ -72,6 +82,21 @@ final readonly class OllamaCircuitBreaker
                 'status' => $exception->status,
             ]);
         }
+    }
+
+    private function countFailure(): int
+    {
+        Cache::add($this->key('failures'), 0, self::FAILURE_WINDOW_SECONDS);
+        $failures = Cache::increment($this->key('failures'));
+
+        if ($failures === false) {
+            // Le compteur a expiré entre les deux appels (pilote « database ») : cet échec compte pour 1.
+            Cache::put($this->key('failures'), 1, self::FAILURE_WINDOW_SECONDS);
+
+            return 1;
+        }
+
+        return (int) $failures;
     }
 
     private function key(string $name): string
