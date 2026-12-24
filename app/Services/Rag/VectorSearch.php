@@ -68,7 +68,9 @@ class VectorSearch
         DB::statement('SET '.self::QUERY_VARIABLE.' = VEC_FromText(?)', [json_encode($queryVector, JSON_THROW_ON_ERROR)]);
 
         try {
-            $rows = DB::select(
+            // Sur la connexion qui porte la variable : une connexion de lecture séparée ne la
+            // connaîtrait pas (distances NULL, sans erreur).
+            $rows = DB::selectFromWriteConnection(
                 'SELECT c.id, c.document_id, d.title, c.position, c.content, c.start_offset, c.end_offset, c.section, '
                 .'VEC_DISTANCE_COSINE(c.embedding, '.self::QUERY_VARIABLE.') AS distance '
                 .'FROM document_chunks c IGNORE INDEX ('.self::VECTOR_INDEX.') '
@@ -103,10 +105,19 @@ class VectorSearch
             throw new InvalidArgumentException("Le vecteur de la question doit contenir {$dimensions} nombres.");
         }
 
+        $squaredNorm = 0.0;
+
         foreach ($vector as $value) {
             if (! (is_float($value) || is_int($value)) || ! is_finite((float) $value)) {
                 throw new InvalidArgumentException('Le vecteur de la question ne doit contenir que des nombres finis.');
             }
+
+            $squaredNorm += $value * $value;
+        }
+
+        // Un vecteur nul n'a pas de direction : MariaDB rendrait une distance NULL, lue comme 0.
+        if ($squaredNorm === 0.0) {
+            throw new InvalidArgumentException('Le vecteur de la question ne peut pas être nul.');
         }
     }
 }

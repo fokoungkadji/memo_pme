@@ -255,6 +255,7 @@ class VectorSearchTest extends TestCase
             'valeur infinie' => [array_merge(array_fill(0, $dimensions - 1, 0.1), [INF])],
             'texte' => [array_merge(array_fill(0, $dimensions - 1, 0.1), ['0.1'])],
             'clés non consécutives' => [array_combine(range(1, $dimensions), array_fill(0, $dimensions, 0.1))],
+            'vecteur nul (aucune direction)' => [array_fill(0, $dimensions, 0.0)],
         ];
     }
 
