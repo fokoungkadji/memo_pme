@@ -86,6 +86,19 @@ class AiConfigTest extends TestCase
             'réponse des embeddings' => ['EMBED_TIMEOUT', 'embeddings.timeout', 60],
             'keep_alive des embeddings laissé au serveur' => ['EMBED_KEEP_ALIVE', 'embeddings.keep_alive', null],
             'lots de 16 textes' => ['EMBED_BATCH_SIZE', 'embeddings.batch_size', 16],
+            'deux appels au plus pour la génération' => ['LLM_RETRY_MAX_ATTEMPTS', 'llm.retry.max_attempts', 2],
+            'attente de base de la génération' => ['LLM_RETRY_BASE_DELAY_MS', 'llm.retry.base_delay_ms', 500],
+            'attente maximale de la génération' => ['LLM_RETRY_MAX_DELAY_MS', 'llm.retry.max_delay_ms', 2000],
+            'trois appels au plus pour les embeddings' => ['EMBED_RETRY_MAX_ATTEMPTS', 'embeddings.retry.max_attempts', 3],
+            'attente de base des embeddings' => ['EMBED_RETRY_BASE_DELAY_MS', 'embeddings.retry.base_delay_ms', 300],
+            'attente maximale des embeddings' => ['EMBED_RETRY_MAX_DELAY_MS', 'embeddings.retry.max_delay_ms', 2000],
+            'disjoncteur après 3 pannes' => ['AI_CIRCUIT_FAILURES', 'circuit.failure_threshold', 3],
+            'disjoncteur ouvert 15 s' => ['AI_CIRCUIT_OPEN_SECONDS', 'circuit.open_seconds', 15],
+            '2 questions en attente' => ['AI_QUEUE_MAX_WAITING', 'queue.max_waiting', 2],
+            'attente de 90 s au plus' => ['AI_QUEUE_MAX_WAIT_SECONDS', 'queue.max_wait_seconds', 90],
+            '4 morceaux par lot d’indexation' => ['RAG_INDEX_CHUNKS_PER_JOB', 'rag.index_chunks_per_job', 4],
+            'pause revérifiée toutes les 10 s' => ['RAG_INDEX_PAUSE_DELAY_SECONDS', 'rag.index_pause.delay_seconds', 10],
+            'pause de 600 s au plus' => ['RAG_INDEX_PAUSE_MAX_SECONDS', 'rag.index_pause.max_seconds', 600],
         ];
     }
 
@@ -111,6 +124,23 @@ class AiConfigTest extends TestCase
             'maximum suivant la taille visée' => ['RAG_CHUNK_CHARACTERS', 'rag.chunk_max_characters', '300', 600],
             'chevauchement' => ['RAG_CHUNK_OVERLAP', 'rag.chunk_overlap_characters', '40', 40],
             'chevauchement désactivé' => ['RAG_CHUNK_OVERLAP', 'rag.chunk_overlap_characters', '0', 0],
+            'délai à la borne haute' => ['LLM_TIMEOUT', 'llm.timeout', '170', 170],
+            'appels de la génération' => ['LLM_RETRY_MAX_ATTEMPTS', 'llm.retry.max_attempts', '1', 1],
+            'attente de base des embeddings' => ['EMBED_RETRY_BASE_DELAY_MS', 'embeddings.retry.base_delay_ms', '100', 100],
+            'seuil du disjoncteur' => ['AI_CIRCUIT_FAILURES', 'circuit.failure_threshold', '5', 5],
+            'durée du disjoncteur' => ['AI_CIRCUIT_OPEN_SECONDS', 'circuit.open_seconds', '30', 30],
+            'place dans la file' => ['AI_QUEUE_MAX_WAITING', 'queue.max_waiting', '3', 3],
+            'attente dans la file' => ['AI_QUEUE_MAX_WAIT_SECONDS', 'queue.max_wait_seconds', '60', 60],
+            'morceaux par lot' => ['RAG_INDEX_CHUNKS_PER_JOB', 'rag.index_chunks_per_job', '8', 8],
+            'file d’indexation' => ['RAG_INDEX_QUEUE', 'rag.index_queue', 'indexing', 'indexing'],
+            'file d’indexation vide' => ['RAG_INDEX_QUEUE', 'rag.index_queue', '', 'default'],
+            'pause revérifiée à la borne haute' => ['RAG_INDEX_PAUSE_DELAY_SECONDS', 'rag.index_pause.delay_seconds', '120', 120],
+            'pause maximale à la borne haute' => ['RAG_INDEX_PAUSE_MAX_SECONDS', 'rag.index_pause.max_seconds', '1800', 1800],
+            'préfixe des morceaux' => ['EMBED_DOCUMENT_PREFIX', 'embeddings.document_prefix', 'passage: ', 'passage:'],
+            'préfixe des morceaux vide' => ['EMBED_DOCUMENT_PREFIX', 'embeddings.document_prefix', '', ''],
+            'préfixe des morceaux fait d’espaces' => ['EMBED_DOCUMENT_PREFIX', 'embeddings.document_prefix', '   ', ''],
+            'préfixe des questions' => ['EMBED_QUERY_PREFIX', 'embeddings.query_prefix', 'query:', 'query:'],
+            'préfixe des questions vide' => ['EMBED_QUERY_PREFIX', 'embeddings.query_prefix', '', ''],
         ];
     }
 
@@ -136,6 +166,31 @@ class AiConfigTest extends TestCase
             'chevauchement négatif' => ['RAG_CHUNK_OVERLAP', 'rag.chunk_overlap_characters', '-3', 80],
             'chevauchement illisible' => ['RAG_CHUNK_OVERLAP', 'rag.chunk_overlap_characters', 'petit', 80],
             'taille de lot illisible' => ['EMBED_BATCH_SIZE', 'embeddings.batch_size', 'beaucoup', 16],
+            'tokens suivis de lettres' => ['LLM_MAX_TOKENS', 'llm.max_tokens', '12abc', 300],
+            'tokens décimaux' => ['LLM_MAX_TOKENS', 'llm.max_tokens', '10.9', 300],
+            'tokens en notation scientifique' => ['LLM_MAX_TOKENS', 'llm.max_tokens', '1e3', 300],
+            'tokens au-delà du contexte' => ['LLM_MAX_TOKENS', 'llm.max_tokens', '99999999', 300],
+            'délai au-delà des 180 s du navigateur' => ['LLM_TIMEOUT', 'llm.timeout', '171', 150],
+            'délai de connexion trop long' => ['LLM_CONNECT_TIMEOUT', 'llm.connect_timeout', '600', 10],
+            'délai des embeddings trop long' => ['EMBED_TIMEOUT', 'embeddings.timeout', '100000', 60],
+            'trop de nouvelles tentatives' => ['LLM_RETRY_MAX_ATTEMPTS', 'llm.retry.max_attempts', '50', 2],
+            'aucun appel' => ['EMBED_RETRY_MAX_ATTEMPTS', 'embeddings.retry.max_attempts', '0', 3],
+            'attente de base trop longue' => ['LLM_RETRY_BASE_DELAY_MS', 'llm.retry.base_delay_ms', '999999', 500],
+            'attente maximale trop longue' => ['EMBED_RETRY_MAX_DELAY_MS', 'embeddings.retry.max_delay_ms', '999999', 2000],
+            'lots démesurés' => ['EMBED_BATCH_SIZE', 'embeddings.batch_size', '100000', 16],
+            'dimension suivie de lettres' => ['EMBED_DIM', 'embeddings.dim', '768abc', null],
+            'dimension au-delà du type VECTOR' => ['EMBED_DIM', 'embeddings.dim', '16384', null],
+            'disjoncteur illisible' => ['AI_CIRCUIT_FAILURES', 'circuit.failure_threshold', 'trois', 3],
+            'disjoncteur ouvert trop longtemps' => ['AI_CIRCUIT_OPEN_SECONDS', 'circuit.open_seconds', '3600', 15],
+            'file démesurée' => ['AI_QUEUE_MAX_WAITING', 'queue.max_waiting', '50', 2],
+            'attente dans la file trop longue' => ['AI_QUEUE_MAX_WAIT_SECONDS', 'queue.max_wait_seconds', '600', 90],
+            'trop d’extraits' => ['RAG_TOP_K', 'rag.top_k', '1000', 4],
+            'morceaux démesurés' => ['RAG_CHUNK_CHARACTERS', 'rag.chunk_characters', '100000', 500],
+            'maximum démesuré' => ['RAG_CHUNK_MAX_CHARACTERS', 'rag.chunk_max_characters', '100000', 1000],
+            'chevauchement démesuré' => ['RAG_CHUNK_OVERLAP', 'rag.chunk_overlap_characters', '99999', 80],
+            'lot d’indexation au-delà du délai de 55 s' => ['RAG_INDEX_CHUNKS_PER_JOB', 'rag.index_chunks_per_job', '500', 4],
+            'pause revérifiée trop tard' => ['RAG_INDEX_PAUSE_DELAY_SECONDS', 'rag.index_pause.delay_seconds', '500', 10],
+            'pause maximale trop longue' => ['RAG_INDEX_PAUSE_MAX_SECONDS', 'rag.index_pause.max_seconds', '99999', 600],
         ];
     }
 
@@ -143,6 +198,32 @@ class AiConfigTest extends TestCase
     public function test_an_invalid_value_gives_the_default_value(string $variable, string $key, string $value, int|float|null $expected): void
     {
         $this->assertSame($expected, data_get($this->loadAiConfigWith($variable, $value), $key));
+    }
+
+    public function test_the_index_pause_switch_reads_the_usual_words(): void
+    {
+        $this->assertFalse(data_get($this->loadAiConfigWith('RAG_INDEX_PAUSE', 'false'), 'rag.index_pause.enabled'));
+        $this->assertFalse(data_get($this->loadAiConfigWith('RAG_INDEX_PAUSE', 'off'), 'rag.index_pause.enabled'));
+        $this->assertTrue(data_get($this->loadAiConfigWith('RAG_INDEX_PAUSE', ''), 'rag.index_pause.enabled'));
+        $this->assertTrue(data_get($this->loadAiConfigWith('RAG_INDEX_PAUSE', null), 'rag.index_pause.enabled'));
+
+        $config = $this->loadAiConfigWith('RAG_INDEX_PAUSE', 'peut-être');
+        $this->assertTrue(data_get($config, 'rag.index_pause.enabled'));
+        $this->assertContains(['variable' => 'RAG_INDEX_PAUSE', 'used' => 'true', 'expected' => 'true ou false'], $config['ignored_variables']);
+    }
+
+    public function test_an_ignored_variable_is_listed_with_the_value_really_used(): void
+    {
+        $config = $this->loadAiConfigWith('LLM_TIMEOUT', '100000');
+
+        $this->assertContains(['variable' => 'LLM_TIMEOUT', 'used' => '150', 'expected' => 'un entier de 1 à 170'], $config['ignored_variables']);
+    }
+
+    public function test_absent_or_valid_variables_are_not_listed_as_ignored(): void
+    {
+        $this->assertNotContains('LLM_TIMEOUT', array_column($this->loadAiConfigWith('LLM_TIMEOUT', null)['ignored_variables'], 'variable'));
+        $this->assertNotContains('LLM_TIMEOUT', array_column($this->loadAiConfigWith('LLM_TIMEOUT', '')['ignored_variables'], 'variable'));
+        $this->assertNotContains('LLM_TIMEOUT', array_column($this->loadAiConfigWith('LLM_TIMEOUT', '120')['ignored_variables'], 'variable'));
     }
 
     public function test_the_test_suite_never_uses_a_real_provider(): void

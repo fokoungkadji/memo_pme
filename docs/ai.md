@@ -110,7 +110,39 @@ une autre machine.
 | `LLM_TIMEOUT`, `EMBED_TIMEOUT` | Délai de réponse (aussi le silence maximal d'un flux) | `150 s`, `60 s` |
 | `RAG_TOP_K` | Nombre d'extraits envoyés au modèle | `4` |
 
-La liste complète, avec les valeurs par défaut, est dans `config/ai.php` et `.env.example`.
+**Tous les réglages chiffrés.** Une variable absente ou vide prend sa valeur par défaut. Une valeur mal écrite
+(`12abc`, `10.9` pour un entier, `1e3`) ou hors bornes la prend aussi, et `ai:check` (même `--quick`) le signale par
+une ligne `INFO Variable ignorée` qui donne le nom de la variable et la valeur utilisée, jamais la valeur écrite.
+
+| Variable | Défaut | Bornes | Rôle |
+|---|---|---|---|
+| `LLM_TEMPERATURE` | 0.2 | 0 à 2 | créativité de la réponse |
+| `LLM_MAX_TOKENS` | 300 | 1 à 4096 | longueur maximale de la réponse (4096 : contexte du modèle) |
+| `LLM_CONNECT_TIMEOUT`, `EMBED_CONNECT_TIMEOUT` | 10 s | 1 à 60 | délai de connexion |
+| `LLM_TIMEOUT` | 150 s | 1 à 170 | délai de réponse et silence maximal du flux (sous les 180 s du navigateur) |
+| `EMBED_TIMEOUT` | 60 s | 1 à 300 | délai de réponse des embeddings |
+| `LLM_KEEP_ALIVE`, `EMBED_KEEP_ALIVE` | vide (le serveur décide) | durée Ollama (`10m`, `1h30m`) ou secondes (`-1`, `0`) | durée de présence du modèle en mémoire ; une autre valeur est refusée par `AiConfiguration` |
+| `LLM_RETRY_MAX_ATTEMPTS`, `EMBED_RETRY_MAX_ATTEMPTS` | 2, 3 | 1 à 5 | appels au plus (1 = aucune nouvelle tentative) |
+| `LLM_RETRY_BASE_DELAY_MS`, `EMBED_RETRY_BASE_DELAY_MS` | 500, 300 | 1 à 10000 | première attente, doublée à chaque essai |
+| `LLM_RETRY_MAX_DELAY_MS`, `EMBED_RETRY_MAX_DELAY_MS` | 2000 | 1 à 30000 | plafond de l'attente |
+| `EMBED_DIM` | aucun | 1 à 16383 | taille des vecteurs ; mal écrite ou hors bornes : refusée par `AiConfiguration` |
+| `EMBED_BATCH_SIZE` | 16 | 1 à 256 | textes par requête d'embeddings |
+| `EMBED_DOCUMENT_PREFIX`, `EMBED_QUERY_PREFIX` | `search_document:`, `search_query:` | texte ; vide = aucun préfixe | préfixes de tâche de nomic-embed-text |
+| `AI_CIRCUIT_FAILURES` | 3 | 1 à 20 | pannes avant d'ouvrir le disjoncteur |
+| `AI_CIRCUIT_OPEN_SECONDS` | 15 s | 1 à 600 | durée d'ouverture du disjoncteur |
+| `AI_QUEUE_MAX_WAITING` | 2 | 1 à 10 | questions en attente derrière celle en cours (chacune occupe un processus PHP-FPM) |
+| `AI_QUEUE_MAX_WAIT_SECONDS` | 90 s | 1 à 170 | attente maximale dans la file |
+| `RAG_TOP_K` | 4 | 1 à 20 | extraits envoyés au modèle |
+| `RAG_CHUNK_CHARACTERS` | 500 | 50 à 5000 | taille visée d'un morceau |
+| `RAG_CHUNK_MAX_CHARACTERS` | le double | 50 à 10000 | taille maximale d'un morceau |
+| `RAG_CHUNK_OVERLAP` | 80 | 0 à 2000 | chevauchement de deux morceaux voisins |
+| `RAG_INDEX_CHUNKS_PER_JOB` | 4 | 1 à 32 | morceaux par lot d'indexation (un lot doit finir en 55 s) |
+| `RAG_INDEX_QUEUE` | `default` | nom de file | file des jobs d'indexation |
+| `RAG_INDEX_PAUSE` | actif | `true` ou `false` | pause de l'indexation pendant le chat |
+| `RAG_INDEX_PAUSE_DELAY_SECONDS` | 10 s | 1 à 120 | attente avant de revérifier le chat |
+| `RAG_INDEX_PAUSE_MAX_SECONDS` | 600 s | 1 à 1800 | pause maximale |
+
+Les noms et les valeurs d'exemple sont aussi dans `.env.example`.
 
 **Passer au modèle de secours** (deux fois plus rapide, moins fiable : `docs/deploy.md` § 7) : sur la VM, mettre
 `LLM_MODEL=qwen2.5:1.5b` dans `shared/.env`, vider le cache de configuration, relancer le worker (`memo-queue`) et
@@ -206,6 +238,7 @@ sortie `0` si tout va bien, `1` dès qu'un `KO` apparaît (utilisable par un con
 |---|---|
 | Configuration de la génération, des embeddings | `AiConfiguration` : fournisseur, adresse de base, modèle, `EMBED_DIM` ; chaque bloc est vérifié seul |
 | Colonne VECTOR | `EMBED_DIM` égale la taille de la colonne `document_chunks.embedding` |
+| Variable ignorée (`INFO`) | une ligne par variable du `.env` mal écrite ou hors bornes : son nom, les valeurs acceptées, la valeur utilisée (même avec `--quick`) |
 | Disjoncteur (génération, embeddings) | `OK` fermé, `INFO` en essai, `KO` ouvert (lecture seule, ne change rien) |
 | Embedding court | un vrai appel ; dimensions reçues égales à `EMBED_DIM` ; durée ; modèle déjà chargé ou non (`/api/ps`) |
 | File d'attente | questions en cours et en attente (lecture seule) |
@@ -357,8 +390,8 @@ limite de `nomic-embed-text` en français à suivre à la tâche 20.
 | Variable (facultative) | Défaut | Rôle |
 |---|---|---|
 | `RAG_INDEX_PAUSE` | actif | `false` désactive la pause |
-| `RAG_INDEX_PAUSE_DELAY_SECONDS` | 10 (plafond 120) | attente avant de revérifier le chat |
-| `RAG_INDEX_PAUSE_MAX_SECONDS` | 600 (plafond 1800) | pause maximale avant reprise forcée |
+| `RAG_INDEX_PAUSE_DELAY_SECONDS` | 10 (de 1 à 120 ; hors bornes : 10) | attente avant de revérifier le chat |
+| `RAG_INDEX_PAUSE_MAX_SECONDS` | 600 (de 1 à 1800 ; hors bornes : 600) | pause maximale avant reprise forcée |
 
 **Commandes** (toutes : `--dry-run`, `--concurrency=3` documents à la fois, `--max-wait=900` s avant d'abandonner si aucune place ne se libère) :
 

@@ -1,18 +1,22 @@
 <?php
 
+use App\Ai\AiEnvReader;
+
 /*
- * Lecture des nombres du .env : une valeur absente, illisible ou hors bornes
- * donne la valeur par défaut (décidée à la tâche 18.1, voir scripts/llm-bench/RAPPORT.md).
+ * Lecture des nombres et des booléens du .env : une valeur absente ou vide donne la valeur par
+ * défaut (décidée à la tâche 18.1, voir scripts/llm-bench/RAPPORT.md). Une valeur mal écrite ou
+ * hors bornes la donne aussi, et elle est listée dans `ignored_variables` (ai:check l'affiche).
  */
-$positiveInt = static fn (string $variable, int $default): int => max(0, (int) env($variable)) ?: $default;
+$env = new AiEnvReader;
 
 /*
  * keep_alive : null = rien n'est envoyé, le serveur Ollama décide (sur la VM :
  * OLLAMA_KEEP_ALIVE=-1 et le préchauffage, seule source de vérité). Une valeur
- * ("10m", "-1", "0"…) ne sert qu'à forcer un autre comportement depuis le .env.
+ * ("10m", "-1", "0"…) ne sert qu'à forcer un autre comportement depuis le .env ;
+ * AiConfiguration refuse une valeur qu'Ollama ne comprendrait pas.
  */
 $keepAlive = static function (string $variable): ?string {
-    $value = (string) env($variable);
+    $value = trim((string) env($variable));
 
     return $value === '' ? null : $value;
 };
@@ -29,16 +33,7 @@ $taskPrefix = static function (string $variable, string $default): string {
     return $value === null ? $default : trim((string) $value);
 };
 
-// Pause de l'indexation pendant les questions du chat : active sauf si RAG_INDEX_PAUSE vaut « false » (ou 0, off, no).
-$indexPauseSetting = env('RAG_INDEX_PAUSE');
-$indexPauseEnabled = $indexPauseSetting === null || $indexPauseSetting === ''
-    || filter_var($indexPauseSetting, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) !== false;
-
-$temperature = env('LLM_TEMPERATURE');
-$chunkCharacters = $positiveInt('RAG_CHUNK_CHARACTERS', 500);
-// Seul le chevauchement accepte 0 (aucun chevauchement) ; une valeur absente ou illisible donne 80.
-$chunkOverlapSetting = env('RAG_CHUNK_OVERLAP');
-$chunkOverlap = is_numeric($chunkOverlapSetting) && (int) $chunkOverlapSetting >= 0 ? (int) $chunkOverlapSetting : 80;
+$chunkCharacters = $env->integer('RAG_CHUNK_CHARACTERS', 500, 50, 5000);
 
 return [
 
@@ -68,15 +63,17 @@ return [
         'url' => env('LLM_API_URL'),
         'key' => env('LLM_API_KEY'),
         'model' => env('LLM_MODEL'),
-        'temperature' => is_numeric($temperature) && $temperature >= 0 && $temperature <= 2 ? (float) $temperature : 0.2,
-        'max_tokens' => $positiveInt('LLM_MAX_TOKENS', 300),
-        'connect_timeout' => $positiveInt('LLM_CONNECT_TIMEOUT', 10),
-        'timeout' => $positiveInt('LLM_TIMEOUT', 150),
+        'temperature' => $env->decimal('LLM_TEMPERATURE', 0.2, 0, 2),
+        // 4096 : contexte du modèle sur la VM (num_ctx).
+        'max_tokens' => $env->integer('LLM_MAX_TOKENS', 300, 1, 4096),
+        'connect_timeout' => $env->integer('LLM_CONNECT_TIMEOUT', 10, 1, 60),
+        // 170 s au plus : sous les 180 s après lesquelles le navigateur abandonne.
+        'timeout' => $env->integer('LLM_TIMEOUT', 150, 1, 170),
         'keep_alive' => $keepAlive('LLM_KEEP_ALIVE'),
         'retry' => [
-            'max_attempts' => $positiveInt('LLM_RETRY_MAX_ATTEMPTS', 2),
-            'base_delay_ms' => $positiveInt('LLM_RETRY_BASE_DELAY_MS', 500),
-            'max_delay_ms' => $positiveInt('LLM_RETRY_MAX_DELAY_MS', 2000),
+            'max_attempts' => $env->integer('LLM_RETRY_MAX_ATTEMPTS', 2, 1, 5),
+            'base_delay_ms' => $env->integer('LLM_RETRY_BASE_DELAY_MS', 500, 1, 10000),
+            'max_delay_ms' => $env->integer('LLM_RETRY_MAX_DELAY_MS', 2000, 1, 30000),
         ],
     ],
 
@@ -99,18 +96,19 @@ return [
         'url' => env('EMBED_API_URL'),
         'key' => env('EMBED_API_KEY'),
         'model' => env('EMBED_MODEL'),
-        'dim' => max(0, (int) env('EMBED_DIM')) ?: null,
-        'connect_timeout' => $positiveInt('EMBED_CONNECT_TIMEOUT', 10),
-        'timeout' => $positiveInt('EMBED_TIMEOUT', 60),
+        // 16383 : taille maximale du type VECTOR de MariaDB. Mal écrite ou hors bornes : null, refusé par AiConfiguration.
+        'dim' => $env->nullableInteger('EMBED_DIM', 1, 16383),
+        'connect_timeout' => $env->integer('EMBED_CONNECT_TIMEOUT', 10, 1, 60),
+        'timeout' => $env->integer('EMBED_TIMEOUT', 60, 1, 300),
         'keep_alive' => $keepAlive('EMBED_KEEP_ALIVE'),
-        'batch_size' => $positiveInt('EMBED_BATCH_SIZE', 16),
+        'batch_size' => $env->integer('EMBED_BATCH_SIZE', 16, 1, 256),
         'document_prefix' => $taskPrefix('EMBED_DOCUMENT_PREFIX', 'search_document:'),
         // Pour la recherche (tâche 20) : à placer devant la question avant son embedding.
         'query_prefix' => $taskPrefix('EMBED_QUERY_PREFIX', 'search_query:'),
         'retry' => [
-            'max_attempts' => $positiveInt('EMBED_RETRY_MAX_ATTEMPTS', 3),
-            'base_delay_ms' => $positiveInt('EMBED_RETRY_BASE_DELAY_MS', 300),
-            'max_delay_ms' => $positiveInt('EMBED_RETRY_MAX_DELAY_MS', 2000),
+            'max_attempts' => $env->integer('EMBED_RETRY_MAX_ATTEMPTS', 3, 1, 5),
+            'base_delay_ms' => $env->integer('EMBED_RETRY_BASE_DELAY_MS', 300, 1, 10000),
+            'max_delay_ms' => $env->integer('EMBED_RETRY_MAX_DELAY_MS', 2000, 1, 30000),
         ],
     ],
 
@@ -126,8 +124,8 @@ return [
     */
 
     'circuit' => [
-        'failure_threshold' => $positiveInt('AI_CIRCUIT_FAILURES', 3),
-        'open_seconds' => $positiveInt('AI_CIRCUIT_OPEN_SECONDS', 15),
+        'failure_threshold' => $env->integer('AI_CIRCUIT_FAILURES', 3, 1, 20),
+        'open_seconds' => $env->integer('AI_CIRCUIT_OPEN_SECONDS', 15, 1, 600),
     ],
 
     /*
@@ -145,8 +143,8 @@ return [
     */
 
     'queue' => [
-        'max_waiting' => $positiveInt('AI_QUEUE_MAX_WAITING', 2),
-        'max_wait_seconds' => $positiveInt('AI_QUEUE_MAX_WAIT_SECONDS', 90),
+        'max_waiting' => $env->integer('AI_QUEUE_MAX_WAITING', 2, 1, 10),
+        'max_wait_seconds' => $env->integer('AI_QUEUE_MAX_WAIT_SECONDS', 90, 1, 170),
         'poll_ms' => 1000,
         'stale_seconds' => 10,
     ],
@@ -170,20 +168,36 @@ return [
     */
 
     'rag' => [
-        'top_k' => $positiveInt('RAG_TOP_K', 4),
+        'top_k' => $env->integer('RAG_TOP_K', 4, 1, 20),
         'chunk_characters' => $chunkCharacters,
-        'chunk_max_characters' => $positiveInt('RAG_CHUNK_MAX_CHARACTERS', 2 * $chunkCharacters),
-        'chunk_overlap_characters' => $chunkOverlap,
-        'index_chunks_per_job' => $positiveInt('RAG_INDEX_CHUNKS_PER_JOB', 4),
+        'chunk_max_characters' => $env->integer('RAG_CHUNK_MAX_CHARACTERS', 2 * $chunkCharacters, 50, 10000),
+        // Seul le chevauchement accepte 0 (aucun chevauchement).
+        'chunk_overlap_characters' => $env->integer('RAG_CHUNK_OVERLAP', 80, 0, 2000),
+        // 32 au plus : un lot doit finir en 55 s, même pendant une génération du chat.
+        'index_chunks_per_job' => $env->integer('RAG_INDEX_CHUNKS_PER_JOB', 4, 1, 32),
         'index_queue' => (string) (env('RAG_INDEX_QUEUE') ?: 'default'),
         'index_job_timeout' => 55,
         'index_pause' => [
-            'enabled' => $indexPauseEnabled,
+            // Active sauf si RAG_INDEX_PAUSE vaut « false » (ou 0, off, no).
+            'enabled' => $env->boolean('RAG_INDEX_PAUSE', true),
             // Bornée à 2 min : la récupération des indexations bloquées compte sur un signe de vie à chaque reprise.
-            'delay_seconds' => min($positiveInt('RAG_INDEX_PAUSE_DELAY_SECONDS', 10), 120),
+            'delay_seconds' => $env->integer('RAG_INDEX_PAUSE_DELAY_SECONDS', 10, 1, 120),
             // Bornée à 30 min : le job d'indexation expire au bout d'une heure (retryUntil).
-            'max_seconds' => min($positiveInt('RAG_INDEX_PAUSE_MAX_SECONDS', 600), 1800),
+            'max_seconds' => $env->integer('RAG_INDEX_PAUSE_MAX_SECONDS', 600, 1, 1800),
         ],
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Variables ignorées
+    |--------------------------------------------------------------------------
+    |
+    | Variables du .env mal écrites ou hors bornes, remplacées par leur valeur par
+    | défaut : nom, valeur utilisée, valeurs acceptées (jamais la valeur écrite).
+    | Affichées par php artisan ai:check, --quick compris.
+    |
+    */
+
+    'ignored_variables' => $env->ignored(),
 
 ];

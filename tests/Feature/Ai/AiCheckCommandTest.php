@@ -77,6 +77,51 @@ class AiCheckCommandTest extends TestCase
         $this->embeddings->assertEmbedded('Bonjour, ceci est un test de diagnostic.');
     }
 
+    public function test_each_ignored_variable_is_an_information_line_with_the_value_used_in_both_modes(): void
+    {
+        Config::set('ai.ignored_variables', [
+            ['variable' => 'LLM_TIMEOUT', 'used' => '150', 'expected' => 'un entier de 1 à 170'],
+            ['variable' => 'RAG_INDEX_PAUSE', 'used' => 'true', 'expected' => 'true ou false'],
+        ]);
+
+        foreach ([[], ['--quick' => true]] as $options) {
+            $output = $this->check($options);
+
+            $this->assertSame(0, $output['code']);
+            $this->assertStringContainsString(
+                'INFO Variable ignorée'.self::NBSP.': LLM_TIMEOUT mal écrite ou hors bornes (attendu'.self::NBSP.': un entier de 1 à 170), valeur utilisée'.self::NBSP.': 150',
+                $output['text'],
+            );
+            $this->assertStringContainsString('INFO Variable ignorée'.self::NBSP.': RAG_INDEX_PAUSE mal écrite ou hors bornes', $output['text']);
+        }
+    }
+
+    public function test_no_ignored_variable_means_no_line(): void
+    {
+        Config::set('ai.ignored_variables', []);
+
+        $this->assertStringNotContainsString('Variable ignorée', $this->check(['--quick' => true])['text']);
+    }
+
+    public function test_a_variable_ignored_in_the_env_file_is_reported_without_its_written_value(): void
+    {
+        $previous = getenv('LLM_MAX_TOKENS');
+        putenv('LLM_MAX_TOKENS=secret-colle-ici');
+
+        try {
+            Config::set('ai', require config_path('ai.php'));
+        } finally {
+            putenv($previous === false ? 'LLM_MAX_TOKENS' : "LLM_MAX_TOKENS={$previous}");
+        }
+
+        Config::set('ai.embeddings.dim', 768);
+        $output = $this->check(['--quick' => true]);
+
+        $this->assertStringContainsString('INFO Variable ignorée'.self::NBSP.': LLM_MAX_TOKENS', $output['text']);
+        $this->assertStringContainsString('valeur utilisée'.self::NBSP.': 300', $output['text']);
+        $this->assertStringNotContainsString('secret', $output['text']);
+    }
+
     public function test_it_reports_the_indexing_state_as_information_only(): void
     {
         config(['ai.embeddings.model' => 'nomic-embed-text']);

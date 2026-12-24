@@ -54,6 +54,7 @@ class CheckAi extends Command
         $embeddingsProvider = $this->checkConfiguration('Configuration des embeddings', 'embeddings', fn (): AiProvider => $configuration->embeddingsProvider());
         $this->checkVectorColumn($vectorColumn, $embeddingsProvider !== null);
         $this->checkIndexing($indexing);
+        $this->reportIgnoredVariables();
 
         if (! $this->option('quick')) {
             if ($embeddingsProvider !== null) {
@@ -143,6 +144,23 @@ class CheckAi extends Command
         }
 
         $this->note($label, "{$summary['pending']} en attente, {$summary['processing']} en cours, {$summary['failed']} en échec ; {$summary['staleChunks']} morceau(x) d’un ancien modèle");
+    }
+
+    /**
+     * Variables du .env mal écrites ou hors bornes (config/ai.php les a remplacées par leur valeur
+     * par défaut) : une ligne d'information chacune, avec la valeur utilisée, jamais la valeur écrite.
+     */
+    private function reportIgnoredVariables(): void
+    {
+        $ignored = config('ai.ignored_variables', []);
+
+        foreach (is_array($ignored) ? $ignored : [] as $entry) {
+            if (! is_array($entry) || ! isset($entry['variable'], $entry['used'], $entry['expected'])) {
+                continue;
+            }
+
+            $this->note('Variable ignorée', "{$entry['variable']} mal écrite ou hors bornes (attendu\u{00A0}: {$entry['expected']}), valeur utilisée\u{00A0}: {$entry['used']}");
+        }
     }
 
     private function checkEmbeddings(AiProvider $provider): void
