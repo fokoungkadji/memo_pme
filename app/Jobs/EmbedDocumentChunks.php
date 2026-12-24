@@ -36,6 +36,9 @@ class EmbedDocumentChunks implements ShouldQueue
 
     public int $maxExceptions = 3;
 
+    /** Plus longue attente entre deux essais (voir backoff()) ; la récupération des indexations bloquées s'en sert. */
+    public const int MAX_BACKOFF_SECONDS = 300;
+
     public int $timeout;
 
     public bool $failOnTimeout = true;
@@ -93,7 +96,7 @@ class EmbedDocumentChunks implements ShouldQueue
      */
     public function backoff(): array
     {
-        return [30, 120, 300];
+        return [30, 120, self::MAX_BACKOFF_SECONDS];
     }
 
     public function retryUntil(): DateTimeInterface

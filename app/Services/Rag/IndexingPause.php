@@ -3,6 +3,7 @@
 namespace App\Services\Rag;
 
 use App\Ai\Queue\GenerationQueue;
+use App\Models\Document;
 use Illuminate\Support\Facades\Cache;
 use Throwable;
 
@@ -48,12 +49,19 @@ class IndexingPause
 
         if ($since === null) {
             Cache::put(self::KEY_PREFIX.$run, now()->getTimestamp(), self::KEY_LIFETIME_SECONDS);
+            $this->markAlive($run);
 
             return true;
         }
 
         // Pause maximale atteinte : la clé reste, les lots suivants du passage ne sont plus retardés.
-        return ! $this->hasReachedMaximum($since);
+        if ($this->hasReachedMaximum($since)) {
+            return false;
+        }
+
+        $this->markAlive($run);
+
+        return true;
     }
 
     /**
@@ -81,6 +89,15 @@ class IndexingPause
     public function clear(string $run): void
     {
         Cache::forget(self::KEY_PREFIX.$run);
+    }
+
+    /**
+     * Signe de vie du passage (`documents.updated_at`) : une pause n'écrit rien d'autre, et la
+     * récupération automatique prendrait sinon un passage en pause pour un passage bloqué.
+     */
+    private function markAlive(string $run): void
+    {
+        Document::query()->where('indexing_run', $run)->touch();
     }
 
     private function chatIsBusy(): bool
