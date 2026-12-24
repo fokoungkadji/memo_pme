@@ -10,10 +10,13 @@ use Throwable;
  * accès refusé, ou disjoncteur ouvert (aucun appel n'est fait).
  *
  * `$outage` : le serveur semble en panne (et non mal configuré) ; seules ces erreurs
- * comptent pour le disjoncteur.
+ * comptent pour le disjoncteur. `$misconfigured` : modèle introuvable, 401 ou 403,
+ * une erreur de configuration (voir AiProviderException::isMisconfiguration()).
  */
 final class AiProviderUnavailableException extends AiProviderException
 {
+    private const array ACCESS_DENIED_STATUSES = [401, 403];
+
     private function __construct(
         string $message,
         string $provider,
@@ -24,6 +27,7 @@ final class AiProviderUnavailableException extends AiProviderException
         ?Throwable $previous = null,
         public readonly bool $outage = false,
         public readonly bool $circuitOpen = false,
+        public readonly bool $misconfigured = false,
     ) {
         parent::__construct($message, $provider, $status, $retry, $providerError, $retryAfterSeconds, $previous);
     }
@@ -58,7 +62,13 @@ final class AiProviderUnavailableException extends AiProviderException
 
     public static function modelNotFound(string $provider, ?string $providerError = null): self
     {
-        return new self("Le modèle demandé au serveur d’IA « {$provider} » est introuvable (HTTP 404).", $provider, 404, providerError: $providerError);
+        return new self(
+            "Le modèle demandé au serveur d’IA « {$provider} » est introuvable (HTTP 404).",
+            $provider,
+            404,
+            providerError: $providerError,
+            misconfigured: true,
+        );
     }
 
     /**
@@ -66,7 +76,13 @@ final class AiProviderUnavailableException extends AiProviderException
      */
     public static function rejected(string $provider, int $status, ?string $providerError = null): self
     {
-        return new self("Le serveur d’IA « {$provider} » a refusé la demande (HTTP {$status}).", $provider, $status, providerError: $providerError);
+        return new self(
+            "Le serveur d’IA « {$provider} » a refusé la demande (HTTP {$status}).",
+            $provider,
+            $status,
+            providerError: $providerError,
+            misconfigured: in_array($status, self::ACCESS_DENIED_STATUSES, true),
+        );
     }
 
     /**
@@ -89,6 +105,11 @@ final class AiProviderUnavailableException extends AiProviderException
     public function isOutage(): bool
     {
         return $this->outage;
+    }
+
+    public function isMisconfiguration(): bool
+    {
+        return $this->misconfigured;
     }
 
     public function kind(): string

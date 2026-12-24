@@ -21,6 +21,7 @@ use App\Ai\ObservedTextGenerator;
 use Generator;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Event;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Fixtures\ScriptedTextGenerator;
 use Tests\TestCase;
 
@@ -188,6 +189,49 @@ class ObservedGeneratorsTest extends TestCase
 
         $this->assertCount(1, $this->logged);
         $this->assertSame('warning', $this->logged[0]->level);
+    }
+
+    /**
+     * @return array<string, array{AiProviderUnavailableException}>
+     */
+    public static function configurationErrors(): array
+    {
+        return [
+            'modèle introuvable' => [AiProviderUnavailableException::modelNotFound('ollama', 'model "llama9" not found')],
+            'non authentifié' => [AiProviderUnavailableException::rejected('ollama', 401)],
+            'accès refusé' => [AiProviderUnavailableException::rejected('ollama', 403)],
+        ];
+    }
+
+    #[DataProvider('configurationErrors')]
+    public function test_a_configuration_error_is_logged_as_such_at_the_error_level(AiProviderUnavailableException $cause): void
+    {
+        $generator = new ObservedTextGenerator($this->generateFailure($cause), 'llama9', new AiFailureLogger);
+
+        try {
+            $generator->generate($this->messages());
+        } catch (AiProviderException) {
+        }
+
+        $this->assertCount(1, $this->logged);
+        $this->assertSame('error', $this->logged[0]->level);
+        $this->assertSame('Configuration de l’IA à corriger.', $this->logged[0]->message);
+        $this->assertSame('configuration', $this->logged[0]->context['error']);
+        $this->assertSame('llama9', $this->logged[0]->context['model']);
+        $this->assertSame($cause->status, $this->logged[0]->context['status']);
+    }
+
+    public function test_an_outage_keeps_the_usual_log_message(): void
+    {
+        $generator = new ObservedTextGenerator($this->generateFailure(AiProviderUnavailableException::connectionRefused('ollama')), 'llama3.2', new AiFailureLogger);
+
+        try {
+            $generator->generate($this->messages());
+        } catch (AiProviderException) {
+        }
+
+        $this->assertSame('Appel à l’IA échoué.', $this->logged[0]->message);
+        $this->assertSame('unavailable', $this->logged[0]->context['error']);
     }
 
     public function test_embeddings_errors_are_logged_with_their_own_operation(): void

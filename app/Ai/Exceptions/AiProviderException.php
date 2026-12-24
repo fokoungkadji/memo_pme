@@ -47,6 +47,16 @@ abstract class AiProviderException extends RuntimeException
         return false;
     }
 
+    /**
+     * La demande ne peut pas réussir tant que la configuration n'est pas corrigée
+     * (modèle introuvable, accès refusé) : réessayer ne sert à rien, et le message
+     * affiché ne promet aucun délai.
+     */
+    public function isMisconfiguration(): bool
+    {
+        return false;
+    }
+
     public function recordAttempts(int $attempts): static
     {
         $this->attempts = max(1, $attempts);

@@ -27,6 +27,9 @@ final class OllamaErrorClassifier
 
     private const int ERROR_BODY_BYTES = 2048;
 
+    /** Identifiants d'une adresse (« http://utilisateur:motdepasse@hôte ») : retirés avant tout. */
+    private const string URL_CREDENTIALS = '#\\b([a-z][a-z0-9+.-]*://)[^/\\s@]+@#i';
+
     private const int CURL_COULDNT_CONNECT = 7;
 
     private const int CURL_TIMEOUT = 28;
@@ -133,6 +136,8 @@ final class OllamaErrorClassifier
         if ($this->apiKey !== null) {
             $error = str_replace($this->apiKey, '***', $error);
         }
+
+        $error = preg_replace(self::URL_CREDENTIALS, '$1', $error) ?? '';
 
         $error = preg_replace('/[^\p{L}\p{N} .,:;\'"_\/()-]+/u', ' ', $error) ?? '';
         $error = trim((string) preg_replace('/\s+/u', ' ', $error));

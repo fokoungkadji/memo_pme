@@ -164,6 +164,12 @@ Une seule famille d'exceptions (`App\Ai\Exceptions\AiProviderException`), class�
 le corps de la réponse ou une clé. L'utilisateur ne voit que `lang/fr/ai.php` (via `AiErrorMessage`) ;
 le détail technique va dans le journal (une ligne par erreur).
 
+Une **erreur de configuration** (modèle absent d'Ollama, clé refusée en 401 ou 403) ne se corrige pas en réessayant :
+elle n'est jamais retentée, ne compte pas pour le disjoncteur, et le journal l'écrit au niveau `error` avec son propre
+message, « Configuration de l'IA à corriger. » (champ `error` = `configuration`), pour la repérer d'un coup d'œil
+(`grep 'Configuration de l' storage/logs/laravel.log`). Le champ `provider_error` (texte d'erreur d'Ollama) est filtré,
+tronqué à 120 caractères, sans la clé ni les identifiants d'une adresse (`http://utilisateur:motdepasse@…`).
+
 Nouvelles tentatives : 2 appels au plus pour la génération, 3 pour les embeddings, attente 500 ms (300 ms) qui double,
 plafonnée à 2 s ; un `Retry-After` du serveur peut l'allonger dans ce plafond. Seules les erreurs qui arrivent
 **avant le premier octet** sont retentées : après, le texte est déjà en route vers l'utilisateur. « Embeddings
@@ -175,7 +181,8 @@ seulement » : la demande est courte et sans effet de bord.
 | Erreur 503 d'Ollama | `unavailable` | oui | oui | idem |
 | Autre erreur 5xx | `unavailable` | embeddings seulement | oui | idem |
 | 429, ou 503 « server busy » | `quota_exceeded` | oui | non | « L'assistant est très sollicité en ce moment. Réessayez dans une minute. » |
-| Modèle introuvable (404), refus (401, 403, 4xx), champ `error` | `unavailable` | non | non | « … momentanément indisponible… » |
+| Modèle introuvable (404), accès refusé (401, 403) : **erreur de configuration** | `unavailable` (journal : `error` = `configuration`) | non | non | « L'assistant est indisponible pour le moment. » (aucun délai promis) |
+| Autre refus (400…), champ `error` | `unavailable` | non | non | « … momentanément indisponible… » |
 | Disjoncteur ouvert | `unavailable` | non (aucun appel part) | — | idem |
 | Délai de connexion dépassé | `timeout` | embeddings seulement | oui | « L'assistant met trop de temps à répondre. Réessayez dans un instant. » |
 | Silence trop long, ou durée totale dépassée | `timeout` | non | non | idem |
