@@ -5,13 +5,12 @@ namespace App\Services;
 use App\Enums\ActivityAction;
 use App\Enums\DocumentType;
 use App\Enums\ExtractionStatus;
-use App\Enums\IndexingFailure;
 use App\Enums\IndexingStatus;
 use App\Events\DocumentUploaded;
 use App\Jobs\ExtractDocumentText;
-use App\Jobs\StartDocumentIndexing;
 use App\Models\Document;
 use App\Models\User;
+use App\Services\Rag\IndexingDispatcher;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -114,40 +113,7 @@ class DocumentService
      */
     public function retryIndexing(Document $document): bool
     {
-        // Le passage est réservé tout de suite : la page montre « en cours » sans attendre le worker.
-        $run = (string) Str::uuid();
-
-        $reset = Document::query()
-            ->whereKey($document->getKey())
-            ->where('extraction_status', ExtractionStatus::Completed->value)
-            ->where('indexing_status', IndexingStatus::Failed->value)
-            ->update([
-                'indexing_status' => IndexingStatus::Processing->value,
-                'indexing_failure' => null,
-                'indexing_processed' => 0,
-                'indexing_total' => null,
-                'indexing_run' => $run,
-            ]);
-
-        if ($reset !== 1) {
-            return false;
-        }
-
-        try {
-            StartDocumentIndexing::dispatch($document->getKey(), $run);
-        } catch (Throwable $exception) {
-            // La file refuse le job : le document redevient « en échec », le bouton reste disponible.
-            Document::query()->whereKey($document->getKey())->where('indexing_run', $run)->update([
-                'indexing_status' => IndexingStatus::Failed->value,
-                'indexing_failure' => ($document->indexing_failure ?? IndexingFailure::Unknown)->value,
-                'indexing_run' => null,
-            ]);
-            report($exception);
-
-            return false;
-        }
-
-        return true;
+        return app(IndexingDispatcher::class)->start($document, [IndexingStatus::Failed]);
     }
 
     /**
