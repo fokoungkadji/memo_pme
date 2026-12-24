@@ -77,7 +77,7 @@ en plus). Les TXT s'écrivent directement dans `documents/`. Après une modifica
 
 ## Les questions (`questions.json`)
 
-41 questions : 10 simples, 7 qui croisent plusieurs documents, 9 avec des synonymes, 8 sur un tableau,
+42 questions : 10 simples, 7 qui croisent plusieurs documents, 9 avec des synonymes, 8 sur un tableau,
 7 sans réponse et 1 sur le PDF scanné. Chaque réponse attendue est un document et une **ancre** (phrase
 exacte du texte extrait). Les trois questions types de la soutenance portent `"defense"` :
 

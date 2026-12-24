@@ -30,10 +30,15 @@ final readonly class QuestionSet
         }
 
         $data = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
+
+        if (! is_array($data) || ! is_array($data['questions'] ?? null)) {
+            throw new InvalidArgumentException('Le jeu de questions doit contenir une liste « questions ».');
+        }
+
         $questions = [];
         $ids = [];
 
-        foreach ($data['questions'] ?? [] as $row) {
+        foreach ($data['questions'] as $row) {
             $id = (string) ($row['id'] ?? '');
             $category = (string) ($row['category'] ?? '');
 
@@ -45,10 +50,19 @@ final readonly class QuestionSet
                 throw new InvalidArgumentException("Catégorie inconnue pour {$id} : {$category}");
             }
 
-            $expected = array_values(array_map(
-                fn (array $item): array => ['document' => (string) $item['document'], 'anchor' => (string) $item['anchor']],
-                $row['expected'] ?? [],
-            ));
+            if (! is_string($row['question'] ?? null) || trim($row['question']) === '') {
+                throw new InvalidArgumentException("La question {$id} n'a pas de texte.");
+            }
+
+            $expected = [];
+
+            foreach ($row['expected'] ?? [] as $item) {
+                if (! is_array($item) || ! is_string($item['document'] ?? null) || ! is_string($item['anchor'] ?? null) || $item['document'] === '' || $item['anchor'] === '') {
+                    throw new InvalidArgumentException("Un passage attendu de la question {$id} n'a pas de document ou d'ancre.");
+                }
+
+                $expected[] = ['document' => $item['document'], 'anchor' => $item['anchor']];
+            }
 
             if ($category === 'absent' && $expected !== []) {
                 throw new InvalidArgumentException("La question {$id} est « sans réponse » mais a des passages attendus.");

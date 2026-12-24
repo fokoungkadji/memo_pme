@@ -100,13 +100,13 @@
     {"id": "T08", "category": "table", "question": "Quel est le montant TTC de la facture du transporteur ?",
      "expected": [{"document": "10-facture-transports-calveran.pdf", "anchor": "Total toutes taxes comprises | 768,00 €"}]},
 
-    {"id": "A01", "category": "absent", "defense": "absent", "question": "Quelle est la politique de télétravail à l'étranger ?", "expected": []},
-    {"id": "A02", "category": "absent", "question": "Quel est le salaire du gérant ?", "expected": []},
-    {"id": "A03", "category": "absent", "question": "Comment demander un congé sabbatique ?", "expected": []},
-    {"id": "A04", "category": "absent", "question": "Quel est le numéro de SIRET de l'entreprise ?", "expected": []},
-    {"id": "A05", "category": "absent", "question": "Quels sont les horaires d'ouverture du magasin le samedi ?", "expected": []},
-    {"id": "A06", "category": "absent", "question": "Quelle est la capitale de l'Australie ?", "expected": []},
-    {"id": "A07", "category": "absent", "question": "Quel est le prix d'un lit en bois massif dans la grille tarifaire ?", "expected": []},
+    {"id": "A01", "category": "absent", "keyword": "télétravail à l'étranger", "defense": "absent", "question": "Quelle est la politique de télétravail à l'étranger ?", "expected": []},
+    {"id": "A02", "category": "absent", "keyword": "salaire du gérant", "question": "Quel est le salaire du gérant ?", "expected": []},
+    {"id": "A03", "category": "absent", "keyword": "sabbatique", "question": "Comment demander un congé sabbatique ?", "expected": []},
+    {"id": "A04", "category": "absent", "keyword": "SIRET", "question": "Quel est le numéro de SIRET de l'entreprise ?", "expected": []},
+    {"id": "A05", "category": "absent", "keyword": "samedi", "question": "Quels sont les horaires d'ouverture du magasin le samedi ?", "expected": []},
+    {"id": "A06", "category": "absent", "keyword": "Australie", "question": "Quelle est la capitale de l'Australie ?", "expected": []},
+    {"id": "A07", "category": "absent", "keyword": "lit en bois", "question": "Quel est le prix d'un lit en bois massif dans la grille tarifaire ?", "expected": []},
 
     {"id": "U01", "category": "unreadable", "question": "Que demande la cliente dans son courrier de réclamation ?",
      "expected": [{"document": "24-courrier-scanne-reclamation.pdf", "anchor": "rayure"}]}

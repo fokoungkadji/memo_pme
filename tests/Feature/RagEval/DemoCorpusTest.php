@@ -135,9 +135,9 @@ class DemoCorpusTest extends TestCase
         $this->assertSame([], $missing);
     }
 
-    public function test_the_questions_without_answer_do_not_match_any_document_by_their_key_words(): void
+    public function test_the_key_phrase_of_each_unanswerable_question_is_not_in_the_corpus(): void
     {
-        $set = QuestionSet::load(self::FOLDER.'questions.json');
+        $raw = json_decode((string) file_get_contents(self::FOLDER.'questions.json'), true, flags: JSON_THROW_ON_ERROR);
         $corpus = '';
 
         foreach ($this->documentFiles() as $path) {
@@ -146,10 +146,12 @@ class DemoCorpusTest extends TestCase
             }
         }
 
-        foreach (['SIRET', 'sabbatique', 'Australie', 'samedi'] as $word) {
-            $this->assertStringNotContainsStringIgnoringCase($word, $corpus, "« {$word} » ne doit pas être dans le corpus.");
-        }
+        $absent = array_values(array_filter($raw['questions'], fn (array $row): bool => $row['category'] === 'absent'));
+        $this->assertNotEmpty($absent);
 
-        $this->assertNotEmpty($set->inCategory('absent'));
+        foreach ($absent as $row) {
+            $this->assertNotEmpty($row['keyword'] ?? '', "{$row['id']} : « keyword » manquant.");
+            $this->assertStringNotContainsStringIgnoringCase($row['keyword'], $corpus, "{$row['id']} : « {$row['keyword']} » est dans le corpus.");
+        }
     }
 }

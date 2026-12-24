@@ -7,7 +7,7 @@ Rapport du banc `scripts/rag-eval/`. Mesures du 24 décembre 2026, modèle d'emb
 
 - **Corpus** : `demo/corpus/documents/`, 24 fichiers d'une PME fictive (12 PDF dont 1 scanné, 7 DOCX, 5 TXT ;
   environ 28 pages, 42 000 caractères de texte). Détail : `demo/corpus/README.md`.
-- **Questions** : `demo/corpus/questions.json`, 41 questions : 34 avec réponse (10 simples, 7 multi-documents,
+- **Questions** : `demo/corpus/questions.json`, 42 questions : 34 avec réponse (10 simples, 7 multi-documents,
   9 à synonymes, 8 sur un tableau), 7 sans réponse, 1 sur le scan (exclue : aucun texte à chercher).
 - **Chaîne réelle** : extraction par `TextExtractionService`, découpage par `TextChunker`, texte embeddé par
   `ChunkEmbeddingText`, vecteurs par le modèle d'Ollama, recherche exacte par distance cosinus.

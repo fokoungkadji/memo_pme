@@ -68,6 +68,14 @@ require __DIR__.'/../../vendor/autoload.php';
 $app = require __DIR__.'/../../bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
 
+// Garde-fou sur la base RÉELLEMENT utilisée (une configuration en cache ou DB_URL peut ignorer --db).
+$connectedDatabase = (string) config('database.connections.'.config('database.default').'.database');
+
+if (! preg_match('/^(test|bench)_/', $connectedDatabase)) {
+    fwrite(STDERR, "Refus : Laravel se connecte à la base « {$connectedDatabase} » (php artisan config:clear ? DB_URL ?).\n");
+    exit(1);
+}
+
 $root = dirname(__DIR__, 2);
 $resultsDir = __DIR__.'/results';
 @mkdir($resultsDir, 0775, true);
@@ -241,7 +249,7 @@ function describe(Question $question, array $order, array $scores, array $chunks
         $top[] = ['document' => $chunks[$index]['document'], 'content' => $chunks[$index]['content'], 'distance' => (float) ($lexical ? -$scores[$index] : $scores[$index])];
     }
 
-    $row = ['best' => $top[0]['distance'] ?? null, 'top' => array_map(fn (array $hit): array => ['document' => $hit['document'], 'preview' => mb_substr($hit['content'], 0, 90), 'distance' => round($hit['distance'], 4)], array_slice($top, 0, TOP_K))];
+    $row = ['best' => $top[0]['distance'] ?? 0.0, 'top' => array_map(fn (array $hit): array => ['document' => $hit['document'], 'preview' => mb_substr($hit['content'], 0, 90), 'distance' => round($hit['distance'], 4)], array_slice($top, 0, TOP_K))];
 
     if (! $question->isAnswerable()) {
         return $row;

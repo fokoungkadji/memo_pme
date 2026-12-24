@@ -374,7 +374,7 @@ Les places (`--concurrency`) comptent tous les documents en cours de traitement,
 
 ## 13. Qualité du découpage et de la recherche (tâche 19.6)
 
-Les essais de la 19.1 à la 19.3 utilisaient des extraits écrits à la main. La 19.6 mesure la chaîne réelle (extraction, découpage, embeddings, recherche) sur un **corpus de démonstration** fictif et un **jeu de 41 questions**, avec un banc versionné. Rapport complet : [scripts/rag-eval/RAPPORT.md](../scripts/rag-eval/RAPPORT.md).
+Les essais de la 19.1 à la 19.3 utilisaient des extraits écrits à la main. La 19.6 mesure la chaîne réelle (extraction, découpage, embeddings, recherche) sur un **corpus de démonstration** fictif et un **jeu de 42 questions**, avec un banc versionné. Rapport complet : [scripts/rag-eval/RAPPORT.md](../scripts/rag-eval/RAPPORT.md).
 
 - **Corpus** : [demo/corpus/](../demo/corpus/README.md), l'Ébénisterie Marnavelle (fictive) : 24 documents (12 PDF dont un scan, 7 DOCX, 5 TXT), environ 28 pages. Informations qui se recoupent (plafond de repas de 25 € dans la procédure, 28 € dans la note de service plus récente), tableaux, synonymes, questions sans réponse, un PDF scanné dont l'extraction échoue (`scanned_pdf`).
 - **Banc** : `scripts/rag-eval/bench.php` (rappel@4, MRR, meilleure distance des questions sans réponse), `report.php`, `build-corpus.php`. Le banc compare 36 réglages (taille 300 / 500 / 800, chevauchement 0 / 80 / 150, section et en-tête dans le texte embeddé, préfixes de nomic) et vérifie que `VectorSearch` rend les mêmes résultats que son calcul (42 questions sur 42).

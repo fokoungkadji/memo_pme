@@ -63,6 +63,21 @@ class QuestionSetTest extends TestCase
         $this->load([['id' => 'S1', 'category' => 'simple', 'question' => 'Q ?', 'expected' => []]]);
     }
 
+    public function test_a_passage_without_anchor_is_refused_with_the_question_id(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('S1');
+
+        $this->load([['id' => 'S1', 'category' => 'simple', 'question' => 'Q ?', 'expected' => [['document' => 'a.txt']]]]);
+    }
+
+    public function test_a_question_without_text_is_refused(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        $this->load([['id' => 'S1', 'category' => 'simple', 'expected' => [['document' => 'a.txt', 'anchor' => 'x']]]]);
+    }
+
     public function test_a_missing_file_is_refused(): void
     {
         $this->expectException(InvalidArgumentException::class);
