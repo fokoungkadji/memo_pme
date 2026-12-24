@@ -11,7 +11,7 @@ use App\Models\Document;
 /**
  * État d'un document tel que l'utilisateur le voit : étape, progression, estimation, message d'échec.
  *
- * « Utilisable par l'assistant » ne dépend que de `indexed_at` (comme la recherche vectorielle) : un
+ * « Utilisable par l'assistant » ne dépend que de `indexed_at` (comme la recherche vectorielle) : un
  * document déjà indexé qui est réindexé reste utilisable avec sa version précédente.
  */
 final readonly class DocumentProgress
@@ -109,7 +109,7 @@ final readonly class DocumentProgress
     }
 
     /**
-     * 99 % au plus tant que le passage n'est pas publié : 100 % veut dire « prêt ».
+     * 99 % au plus tant que le passage n'est pas publié : 100 % veut dire « prêt ».
      */
     private static function percentOf(int $processed, ?int $total): ?int
     {

@@ -3,7 +3,7 @@
 namespace App\Enums;
 
 /**
- * Où en est un document sur le parcours « extraction, indexation, prêt pour l'assistant ».
+ * Où en est un document sur le parcours « extraction, indexation, prêt pour l'assistant ».
  *
  * Une seule valeur résume les deux statuts stockés (`extraction_status`, `indexing_status`),
  * la pause du chat et `indexed_at` : la liste, la page du document et les tests lisent la même.
@@ -31,7 +31,23 @@ enum DocumentStage: string
     }
 
     /**
-     * L'indexation tourne ou attend son tour (utile pour dire « mise à jour en cours »).
+     * État des trois étapes du parcours : extraction, indexation, prêt pour l'assistant.
+     *
+     * @return list<StepState>
+     */
+    public function steps(): array
+    {
+        return match ($this) {
+            self::AwaitingExtraction, self::Extracting => [StepState::Current, StepState::Upcoming, StepState::Upcoming],
+            self::ExtractionFailed => [StepState::Failed, StepState::Upcoming, StepState::Upcoming],
+            self::AwaitingIndexing, self::Indexing, self::IndexingPaused => [StepState::Done, StepState::Current, StepState::Upcoming],
+            self::IndexingFailed => [StepState::Done, StepState::Failed, StepState::Upcoming],
+            self::Ready => [StepState::Done, StepState::Done, StepState::Done],
+        };
+    }
+
+    /**
+     * L'indexation tourne ou attend son tour (utile pour dire « mise à jour en cours »).
      */
     public function isIndexationRunning(): bool
     {

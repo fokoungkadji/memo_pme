@@ -54,4 +54,33 @@ return [
         'starting' => 'Indexation en cours…',
         'progress' => 'Indexation en cours : :processed / :total morceaux.',
     ],
+
+    'progress' => [
+        'steps_label' => 'Étapes de préparation du document',
+        'steps' => [
+            'extraction' => 'Extraction',
+            'indexing' => 'Indexation',
+            'ready' => 'Prêt pour l’assistant',
+        ],
+        'step_states' => [
+            'done' => 'Terminée',
+            'current' => 'En cours',
+            'upcoming' => 'À venir',
+            'failed' => 'Échec',
+        ],
+        'badge_prefix' => 'Statut :',
+        'badges' => [
+            'awaiting_extraction' => 'En attente',
+            'extracting' => 'Lecture du texte',
+            'extraction_failed' => 'Échec de la lecture',
+            'awaiting_indexing' => 'En attente d’indexation',
+            'indexing' => 'Indexation en cours',
+            'indexing_percent' => 'Indexation :percent %',
+            'indexing_paused' => 'Indexation en pause',
+            'indexing_failed' => 'Échec d’indexation',
+            'ready' => 'Prêt pour l’assistant',
+            'ready_updating' => 'Prêt pour l’assistant · mise à jour en cours',
+            'ready_updating_short' => 'Prêt · mise à jour en cours',
+        ],
+    ],
 ];

@@ -26,12 +26,12 @@ class DocumentProgressTest extends TestCase
      */
     private function document(array $attributes = []): Document
     {
-        return (new Document)->forceFill([
+        return Document::unguarded(fn (): Document => new Document([
             'extraction_status' => ExtractionStatus::Completed,
             'indexing_status' => IndexingStatus::Pending,
             'indexing_processed' => 0,
             ...$attributes,
-        ]);
+        ]));
     }
 
     public function test_each_state_maps_to_one_stage(): void
