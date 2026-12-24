@@ -23,8 +23,11 @@ class StreamingAnswerGenerator implements AnswerGenerator
     public function generate(AnswerContext $context, ?Closure $onWaiting = null): Generator
     {
         return $this->queue->run(
-            function () use ($context): Generator {
-                // Le flux n'est créé (requête envoyée) qu'une fois le tour venu.
+            function () use ($context, $onWaiting): Generator {
+                // Tour arrivé (position 1), annoncé AVANT l'envoi : le silence jusqu'au premier
+                // mot commence ici. Le flux n'est créé (requête envoyée) qu'une fois le tour venu.
+                $onWaiting?->__invoke(1);
+
                 return $this->generator->stream($context->prompt);
             },
             $context->user->id,

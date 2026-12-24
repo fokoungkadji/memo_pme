@@ -32,7 +32,7 @@ class AiConfigTest extends TestCase
         $this->assertSame(['max_attempts' => 2, 'base_delay_ms' => 500, 'max_delay_ms' => 2000], config('ai.llm.retry'));
         $this->assertSame(['max_attempts' => 3, 'base_delay_ms' => 300, 'max_delay_ms' => 2000], config('ai.embeddings.retry'));
         $this->assertSame(['failure_threshold' => 3, 'open_seconds' => 15], config('ai.circuit'));
-        $this->assertSame(['max_waiting' => 2, 'max_wait_seconds' => 90, 'poll_ms' => 1000, 'stale_seconds' => 10], config('ai.queue'));
+        $this->assertSame(['max_waiting' => 2, 'max_wait_seconds' => 90, 'poll_ms' => 1000, 'stale_seconds' => 10, 'streaming_stale_seconds' => 60], config('ai.queue'));
     }
 
     public function test_the_rag_block_is_defined(): void

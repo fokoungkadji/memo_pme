@@ -3,6 +3,7 @@
 namespace Database\Factories;
 
 use App\Enums\CreditSource;
+use App\Enums\ReservationPhase;
 use App\Enums\ReservationStatus;
 use App\Models\CreditReservation;
 use App\Models\User;
@@ -25,6 +26,8 @@ class CreditReservationFactory extends Factory
             'user_id' => User::factory(),
             'source' => CreditSource::Free,
             'status' => ReservationStatus::Reserved,
+            'alive_until' => now()->addSeconds(ReservationPhase::Searching->blockSeconds()),
+            'abandon_after' => now()->addSeconds(ReservationPhase::Searching->abandonSeconds()),
         ];
     }
 

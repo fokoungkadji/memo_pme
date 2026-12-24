@@ -19,7 +19,8 @@ use Generator;
 interface AnswerGenerator
 {
     /**
-     * @param  (Closure(int): void)|null  $onWaiting  Reçoit la position dans la file (1 = en cours).
+     * @param  (Closure(int): void)|null  $onWaiting  Reçoit la position dans la file pendant l'attente,
+     *                                                puis 1 quand le tour arrive, juste avant l'envoi au modèle.
      * @return Generator<int, TextChunk, mixed, GenerationResult>
      */
     public function generate(AnswerContext $context, ?Closure $onWaiting = null): Generator;

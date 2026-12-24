@@ -147,6 +147,9 @@ return [
         'max_wait_seconds' => $env->integer('AI_QUEUE_MAX_WAIT_SECONDS', 90, 1, 170),
         'poll_ms' => 1000,
         'stale_seconds' => 10,
+        // Ticket d'une question qui reçoit déjà du texte : perdu 60 s après le dernier morceau
+        // (un processus tué ne bloque pas la file de tous jusqu'au délai du modèle).
+        'streaming_stale_seconds' => 60,
     ],
 
     /*

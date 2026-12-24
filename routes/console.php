@@ -16,7 +16,7 @@ Schedule::command('documents:extract-pending')->everyTenMinutes()->withoutOverla
 Schedule::command('documents:recover-indexing')->everyTenMinutes()->withoutOverlapping();
 
 // Requêtes réservées par des questions abandonnées (processus tué) : rendues ; jamais deux fois.
-Schedule::command('ai:release-stale-reservations')->everyTenMinutes()->withoutOverlapping();
+Schedule::command('ai:release-stale-reservations')->everyMinute()->withoutOverlapping();
 
 // Factures manquantes (file arrêtée, PDF ou email en échec) ; idempotent, sans doublon.
 Schedule::command('billing:generate-missing-invoices')->everyTenMinutes()->withoutOverlapping();

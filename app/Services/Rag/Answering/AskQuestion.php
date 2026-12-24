@@ -4,6 +4,7 @@ namespace App\Services\Rag\Answering;
 
 use App\Enums\AnswerOutcome;
 use App\Enums\AnswerStage;
+use App\Enums\ReservationPhase;
 use App\Exceptions\InsufficientCreditsException;
 use App\Exceptions\QuestionAlreadyInProgressException;
 use App\Exceptions\TooManyQuestionsException;
@@ -44,6 +45,11 @@ use Throwable;
  */
 class AskQuestion
 {
+    /**
+     * Intervalle minimal entre deux signes de vie d'une même phase (écritures en base).
+     */
+    public const int SIGN_OF_LIFE_INTERVAL_SECONDS = 5;
+
     public function __construct(
         private readonly QuestionValidator $validator,
         private readonly QuestionRateLimiter $rateLimiter,
@@ -99,8 +105,13 @@ class AskQuestion
     private function answer(AnswerContext $context, ?Closure $onWaiting): Generator
     {
         $progress = new AnswerProgress;
+        $progress->lastSignOfLife = now()->getTimestamp();
         $reservation = $context->reservation;
         $this->onShutdown(fn () => $this->settleOnce($reservation, $progress));
+        $waiting = function (int $position) use ($reservation, $progress, $onWaiting): void {
+            $this->signOfLife($reservation, $progress, $position === 1 ? ReservationPhase::FirstWords : ReservationPhase::Queued);
+            $onWaiting?->__invoke($position);
+        };
 
         try {
             yield new StageReached(AnswerStage::Searching);
@@ -111,9 +122,11 @@ class AskQuestion
             $context = $context->withPrompt($this->promptBuilder->build($context));
             yield new StageReached(AnswerStage::Generating);
 
-            $stream = $this->generator->generate($context, $onWaiting);
+            $this->signOfLife($reservation, $progress, ReservationPhase::Queued);
+            $stream = $this->generator->generate($context, $waiting);
 
             foreach ($stream as $chunk) {
+                $this->signOfLife($reservation, $progress, ReservationPhase::Streaming);
                 $progress->receivedText .= $chunk->text;
                 yield new TextDelta($chunk->text);
             }
@@ -141,6 +154,29 @@ class AskQuestion
     protected function onShutdown(Closure $callback): void
     {
         register_shutdown_function($callback);
+    }
+
+    /**
+     * Signe de vie : à chaque changement de phase, puis au plus un toutes les
+     * SIGN_OF_LIFE_INTERVAL_SECONDS. Ne lève jamais : une panne du signe de vie ne doit pas
+     * couper la réponse (au pire, la question cesse de bloquer le compte plus tôt).
+     */
+    private function signOfLife(CreditReservation $reservation, AnswerProgress $progress, ReservationPhase $phase): void
+    {
+        $now = now()->getTimestamp();
+
+        if ($phase === $progress->phase && $now - $progress->lastSignOfLife < self::SIGN_OF_LIFE_INTERVAL_SECONDS) {
+            return;
+        }
+
+        $progress->phase = $phase;
+        $progress->lastSignOfLife = $now;
+
+        try {
+            $this->reservations->keepAlive($reservation, $phase);
+        } catch (Throwable $exception) {
+            report($exception);
+        }
     }
 
     /**

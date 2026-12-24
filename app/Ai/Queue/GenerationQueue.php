@@ -25,7 +25,10 @@ use Throwable;
  * question est en cours ; 2 = une question la précède.
  *
  * Un ticket abandonné (processus mort) expire seul : 10 s sans signe de vie s'il attend, délai
- * du modèle + 10 s s'il a commencé (`touch()` le prolonge). Aucun texte n'est stocké.
+ * du modèle + 10 s s'il a commencé sans texte reçu (`touch()` le prolonge), 60 s après le
+ * dernier morceau une fois le texte arrivé (`streaming_at`) : un processus tué au milieu
+ * d'une réponse ne bloque pas la file de tout le monde jusqu'au délai du modèle. Aucun texte
+ * n'est stocké.
  */
 final readonly class GenerationQueue
 {
@@ -45,6 +48,7 @@ final readonly class GenerationQueue
         private int $generationSeconds,
         private ?AiFailureLogger $logger = null,
         private string $model = '',
+        private int $streamingStaleSeconds = 60,
     ) {}
 
     public static function fromConfig(): self
@@ -57,6 +61,7 @@ final readonly class GenerationQueue
             generationSeconds: max(1, (int) config('ai.llm.timeout', 150)),
             logger: new AiFailureLogger,
             model: (string) config('ai.llm.model'),
+            streamingStaleSeconds: max(1, (int) config('ai.queue.streaming_stale_seconds', 60)),
         );
     }
 
@@ -211,7 +216,10 @@ final readonly class GenerationQueue
 
         try {
             foreach ($stream as $key => $value) {
-                if ($lastSignOfLife === null || now()->timestamp > $lastSignOfLife) {
+                if ($lastSignOfLife === null) {
+                    $this->markStreaming($ticket);
+                    $lastSignOfLife = now()->timestamp;
+                } elseif (now()->timestamp > $lastSignOfLife) {
                     $this->touch($ticket);
                     $lastSignOfLife = now()->timestamp;
                 }
@@ -261,12 +269,17 @@ final readonly class GenerationQueue
         return DB::table(self::TABLE)->where('id', $ticket->id)->update(['started_at' => now(), 'heartbeat_at' => now()]) > 0;
     }
 
+    /**
+     * Premier morceau reçu : signe de vie, et le ticket passe à l'expiration courte.
+     */
+    private function markStreaming(GenerationTicket $ticket): void
+    {
+        DB::table(self::TABLE)->where('id', $ticket->id)->update(['streaming_at' => now(), 'heartbeat_at' => now()]);
+    }
+
     private function deleteLostTickets(): void
     {
-        DB::table(self::TABLE)->where(function (Builder $query): void {
-            $query->where(fn (Builder $waiting) => $waiting->whereNull('started_at')->where('heartbeat_at', '<', $this->waitingLimit()))
-                ->orWhere(fn (Builder $started) => $started->whereNotNull('started_at')->where('heartbeat_at', '<', $this->startedLimit()));
-        })->delete();
+        DB::table(self::TABLE)->where(fn (Builder $query) => $this->whereHeartbeat($query, '<'))->delete();
     }
 
     /**
@@ -274,10 +287,18 @@ final readonly class GenerationQueue
      */
     private function liveTickets(): Builder
     {
-        return DB::table(self::TABLE)->where(function (Builder $query): void {
-            $query->where(fn (Builder $waiting) => $waiting->whereNull('started_at')->where('heartbeat_at', '>=', $this->waitingLimit()))
-                ->orWhere(fn (Builder $started) => $started->whereNotNull('started_at')->where('heartbeat_at', '>=', $this->startedLimit()));
-        });
+        return DB::table(self::TABLE)->where(fn (Builder $query) => $this->whereHeartbeat($query, '>='));
+    }
+
+    /**
+     * Les trois états d'un ticket et leur délai sans signe de vie : `>=` pour les vivants,
+     * `<` pour les perdus.
+     */
+    private function whereHeartbeat(Builder $query, string $operator): void
+    {
+        $query->where(fn (Builder $waiting) => $waiting->whereNull('started_at')->where('heartbeat_at', $operator, $this->waitingLimit()))
+            ->where(fn (Builder $silent) => $silent->whereNotNull('started_at')->whereNull('streaming_at')->where('heartbeat_at', $operator, $this->startedLimit()), boolean: 'or')
+            ->where(fn (Builder $streaming) => $streaming->whereNotNull('streaming_at')->where('heartbeat_at', $operator, $this->streamingLimit()), boolean: 'or');
     }
 
     private function waitingLimit(): string
@@ -288,5 +309,10 @@ final readonly class GenerationQueue
     private function startedLimit(): string
     {
         return now()->subSeconds($this->generationSeconds + $this->staleSeconds)->toDateTimeString();
+    }
+
+    private function streamingLimit(): string
+    {
+        return now()->subSeconds($this->streamingStaleSeconds)->toDateTimeString();
     }
 }

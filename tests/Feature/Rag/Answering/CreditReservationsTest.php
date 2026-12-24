@@ -3,6 +3,7 @@
 namespace Tests\Feature\Rag\Answering;
 
 use App\Enums\CreditSource;
+use App\Enums\ReservationPhase;
 use App\Enums\ReservationStatus;
 use App\Exceptions\InsufficientCreditsException;
 use App\Exceptions\QuestionAlreadyInProgressException;
@@ -10,7 +11,9 @@ use App\Models\CreditReservation;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Services\CreditReservations;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class CreditReservationsTest extends TestCase
@@ -101,15 +104,58 @@ class CreditReservationsTest extends TestCase
         $this->assertSame(3, $user->fresh()->free_requests_left);
     }
 
-    public function test_a_stale_reservation_no_longer_blocks_the_account(): void
+    public function test_reserving_starts_the_sign_of_life_with_the_search_delays(): void
+    {
+        $this->freezeSecond();
+
+        $reservation = $this->reservations->reserve($this->userWith(free: 1));
+
+        $this->assertEquals(now()->addSeconds(ReservationPhase::Searching->blockSeconds()), $reservation->alive_until);
+        $this->assertEquals(now()->addSeconds(ReservationPhase::Searching->abandonSeconds()), $reservation->abandon_after);
+    }
+
+    public function test_a_question_without_a_sign_of_life_no_longer_blocks_the_account(): void
     {
         $user = $this->userWith(free: 5);
         $this->reservations->reserve($user);
 
-        $this->travel(CreditReservations::staleAfterSeconds() + 1)->seconds();
+        $this->travel(ReservationPhase::Searching->blockSeconds() + 1)->seconds();
         $this->reservations->reserve($user);
 
         $this->assertDatabaseCount('credit_reservations', 2);
+    }
+
+    public function test_a_sign_of_life_keeps_blocking_the_account_for_the_delay_of_its_phase(): void
+    {
+        $user = $this->userWith(free: 5);
+        $reservation = $this->reservations->reserve($user);
+
+        $this->travel(25)->seconds();
+        $this->reservations->keepAlive($reservation, ReservationPhase::FirstWords);
+        $this->travel(ReservationPhase::FirstWords->blockSeconds() - 1)->seconds();
+
+        try {
+            $this->reservations->reserve($user);
+            $this->fail('Le modèle peut encore lire le prompt : la question est toujours en cours.');
+        } catch (QuestionAlreadyInProgressException) {
+            // attendu
+        }
+
+        $this->travel(2)->seconds();
+        $this->reservations->reserve($user);
+        $this->assertDatabaseCount('credit_reservations', 2);
+    }
+
+    public function test_a_sign_of_life_does_nothing_once_the_question_is_settled(): void
+    {
+        $reservation = $this->reservations->reserve($this->userWith(free: 1));
+        $this->reservations->confirm($reservation);
+        $aliveUntil = $reservation->fresh()->alive_until;
+
+        $this->travel(10)->seconds();
+        $this->reservations->keepAlive($reservation, ReservationPhase::Streaming);
+
+        $this->assertEquals($aliveUntil, $reservation->fresh()->alive_until);
     }
 
     public function test_confirming_keeps_the_request_consumed(): void
@@ -176,13 +222,13 @@ class CreditReservationsTest extends TestCase
         $this->assertSame(1, $user->fresh()->free_requests_left);
     }
 
-    public function test_releasing_stale_reservations_refunds_only_the_old_ones_still_reserved(): void
+    public function test_releasing_refunds_only_the_abandoned_questions_still_reserved(): void
     {
         $user = $this->userWith(free: 3);
         $old = $this->reservations->reserve($user);
         $oldConfirmed = CreditReservation::factory()->for($user)->confirmed()->create();
 
-        $this->travel(CreditReservations::staleAfterSeconds() + 1)->seconds();
+        $this->travel(ReservationPhase::Searching->abandonSeconds() + 1)->seconds();
         $recent = $this->reservations->reserve($user);
 
         $this->assertSame(1, $this->reservations->releaseStale());
@@ -194,36 +240,94 @@ class CreditReservationsTest extends TestCase
         $this->assertSame(2, $user->fresh()->free_requests_left);
     }
 
+    public function test_releasing_never_refunds_a_question_that_still_gives_signs_of_life(): void
+    {
+        $user = $this->userWith(free: 1);
+        $reservation = $this->reservations->reserve($user);
+
+        $this->travel(ReservationPhase::Searching->abandonSeconds() - 5)->seconds();
+        $this->reservations->keepAlive($reservation, ReservationPhase::Streaming);
+        $this->travel(ReservationPhase::Streaming->abandonSeconds() - 5)->seconds();
+
+        $this->assertSame(0, $this->reservations->releaseStale());
+        $this->assertSame(ReservationStatus::Reserved, $reservation->fresh()->status);
+
+        $this->travel(10)->seconds();
+        $this->assertSame(1, $this->reservations->releaseStale());
+    }
+
     public function test_releasing_refunds_every_stale_reservation_even_beyond_one_batch(): void
     {
         $user = $this->userWith(free: 0);
         CreditReservation::factory()->for($user)->count(CreditReservations::RELEASE_BATCH_SIZE + 5)->create();
 
-        $this->travel(CreditReservations::staleAfterSeconds() + 1)->seconds();
+        $this->travel(ReservationPhase::Searching->abandonSeconds() + 1)->seconds();
 
         $this->assertSame(CreditReservations::RELEASE_BATCH_SIZE + 5, $this->reservations->releaseStale());
         $this->assertSame(CreditReservations::RELEASE_BATCH_SIZE + 5, $user->fresh()->free_requests_left);
         $this->assertSame(0, CreditReservation::query()->where('status', ReservationStatus::Reserved->value)->count());
     }
 
-    public function test_the_stale_delay_covers_the_queue_the_embedding_and_the_generation(): void
+    public function test_each_phase_blocks_for_its_longest_normal_silence_and_gives_up_after_its_worst_case(): void
     {
         config([
-            'ai.queue.max_wait_seconds' => 90,
+            'ai.embeddings.connect_timeout' => 10,
             'ai.embeddings.timeout' => 60,
             'ai.embeddings.retry.max_attempts' => 3,
+            'ai.embeddings.retry.max_delay_ms' => 2000,
+            'ai.llm.connect_timeout' => 10,
             'ai.llm.timeout' => 150,
             'ai.llm.retry.max_attempts' => 2,
+            'ai.llm.retry.max_delay_ms' => 2000,
         ]);
+        $margin = ReservationPhase::ABANDON_MARGIN_SECONDS;
 
-        $this->assertSame(90 + 60 * 3 + 150 * 2 + CreditReservations::STALE_MARGIN_SECONDS, CreditReservations::staleAfterSeconds());
+        $this->assertSame([10 + 60, 3 * (10 + 60) + 2 * 2 + $margin], [ReservationPhase::Searching->blockSeconds(), ReservationPhase::Searching->abandonSeconds()]);
+        $this->assertSame([15, 15 + $margin], [ReservationPhase::Queued->blockSeconds(), ReservationPhase::Queued->abandonSeconds()]);
+        $this->assertSame([10 + 150, 2 * (10 + 150) + 2 + $margin], [ReservationPhase::FirstWords->blockSeconds(), ReservationPhase::FirstWords->abandonSeconds()]);
+        $this->assertSame([30, 150 + $margin], [ReservationPhase::Streaming->blockSeconds(), ReservationPhase::Streaming->abandonSeconds()]);
+    }
+
+    public function test_a_sign_of_life_arriving_after_the_batch_was_read_prevents_the_refund(): void
+    {
+        $user = $this->userWith(free: 0);
+        $reservation = CreditReservation::factory()->for($user)->create();
+        $this->travel(ReservationPhase::Searching->abandonSeconds() + 1)->seconds();
+
+        // Le processus donne signe de vie juste après la lecture du lot de réservations abandonnées.
+        $aliveAgain = false;
+        DB::listen(function (QueryExecuted $query) use (&$aliveAgain, $reservation): void {
+            if (! $aliveAgain && str_starts_with($query->sql, 'select') && str_contains($query->sql, 'abandon_after')) {
+                $aliveAgain = true;
+                $this->reservations->keepAlive($reservation, ReservationPhase::Streaming);
+            }
+        });
+
+        $this->assertSame(0, $this->reservations->releaseStale());
+        $this->assertTrue($aliveAgain);
+        $this->assertSame(ReservationStatus::Reserved, $reservation->fresh()->status);
+        $this->assertSame(0, $user->fresh()->free_requests_left);
+    }
+
+    public function test_a_reservation_written_without_a_sign_of_life_follows_the_previous_rule(): void
+    {
+        $user = $this->userWith(free: 0);
+        $old = CreditReservation::factory()->for($user)->create(['alive_until' => null, 'abandon_after' => null]);
+        $this->travel(CreditReservations::LEGACY_ABANDON_SECONDS - 10)->seconds();
+        $recent = CreditReservation::factory()->for($user)->create(['alive_until' => null, 'abandon_after' => null]);
+
+        $this->travel(11)->seconds();
+
+        $this->assertSame(1, $this->reservations->releaseStale());
+        $this->assertSame(ReservationStatus::Refunded, $old->fresh()->status);
+        $this->assertSame(ReservationStatus::Reserved, $recent->fresh()->status);
     }
 
     public function test_the_stale_releasing_command_reports_how_many_were_refunded(): void
     {
         $user = $this->userWith(free: 1);
         $this->reservations->reserve($user);
-        $this->travel(CreditReservations::staleAfterSeconds() + 1)->seconds();
+        $this->travel(ReservationPhase::Searching->abandonSeconds() + 1)->seconds();
 
         $this->artisan('ai:release-stale-reservations')
             ->expectsOutputToContain('1 réservation')

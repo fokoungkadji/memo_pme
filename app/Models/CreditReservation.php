@@ -19,6 +19,8 @@ use Illuminate\Support\Carbon;
  * @property int $user_id
  * @property CreditSource $source
  * @property ReservationStatus $status
+ * @property Carbon|null $alive_until
+ * @property Carbon|null $abandon_after
  * @property Carbon|null $settled_at
  * @property Carbon $created_at
  */
@@ -42,6 +44,8 @@ class CreditReservation extends Model
         return [
             'source' => CreditSource::class,
             'status' => ReservationStatus::class,
+            'alive_until' => 'datetime',
+            'abandon_after' => 'datetime',
             'settled_at' => 'datetime',
         ];
     }
