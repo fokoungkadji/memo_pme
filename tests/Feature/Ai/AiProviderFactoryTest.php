@@ -7,8 +7,8 @@ use App\Ai\Contracts\TextGenerator;
 use App\Ai\Data\ChatMessage;
 use App\Ai\Exceptions\AiConfigurationException;
 use App\Ai\Exceptions\AiProviderException;
-use App\Ai\Ollama\OllamaEmbeddingGenerator;
-use App\Ai\Ollama\OllamaTextGenerator;
+use App\Ai\ObservedEmbeddingGenerator;
+use App\Ai\ObservedTextGenerator;
 use App\Ai\Testing\FakeEmbeddingGenerator;
 use App\Ai\Testing\FakeTextGenerator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -54,11 +54,11 @@ class AiProviderFactoryTest extends TestCase
         app(EmbeddingGenerator::class);
     }
 
-    public function test_ollama_gives_the_ollama_text_generator(): void
+    public function test_ollama_gives_an_observed_text_generator(): void
     {
         $this->useOllamaForGeneration();
 
-        $this->assertInstanceOf(OllamaTextGenerator::class, app(TextGenerator::class));
+        $this->assertInstanceOf(ObservedTextGenerator::class, app(TextGenerator::class));
     }
 
     public function test_the_ollama_text_generator_uses_the_configured_server_and_model(): void
@@ -74,11 +74,11 @@ class AiProviderFactoryTest extends TestCase
             && $request['model'] === 'llama3.2');
     }
 
-    public function test_ollama_gives_the_ollama_embedding_generator(): void
+    public function test_ollama_gives_an_observed_embedding_generator(): void
     {
         $this->useOllamaForEmbeddings();
 
-        $this->assertInstanceOf(OllamaEmbeddingGenerator::class, app(EmbeddingGenerator::class));
+        $this->assertInstanceOf(ObservedEmbeddingGenerator::class, app(EmbeddingGenerator::class));
     }
 
     public function test_the_ollama_embedding_generator_checks_the_configured_dimension(): void

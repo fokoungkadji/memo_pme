@@ -23,6 +23,7 @@ final class AiProviderUnavailableException extends AiProviderException
         ?int $retryAfterSeconds = null,
         ?Throwable $previous = null,
         public readonly bool $outage = false,
+        public readonly bool $circuitOpen = false,
     ) {
         parent::__construct($message, $provider, $status, $retry, $providerError, $retryAfterSeconds, $previous);
     }
@@ -78,7 +79,11 @@ final class AiProviderUnavailableException extends AiProviderException
 
     public static function circuitOpen(string $provider): self
     {
-        return new self("Le serveur d’IA « {$provider} » est mis de côté un instant : plusieurs appels ont échoué.", $provider);
+        return new self(
+            "Le serveur d’IA « {$provider} » est mis de côté un instant : plusieurs appels ont échoué.",
+            $provider,
+            circuitOpen: true,
+        );
     }
 
     public function kind(): string
