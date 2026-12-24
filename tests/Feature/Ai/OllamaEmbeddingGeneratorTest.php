@@ -93,6 +93,45 @@ class OllamaEmbeddingGeneratorTest extends TestCase
         }
     }
 
+    /**
+     * @return array<string, array{list<string>}>
+     */
+    public static function blankTexts(): array
+    {
+        return [
+            'texte vide seul' => [['']],
+            'espaces et sauts de ligne' => [["  \n\t "]],
+            'espace insécable' => [["\u{00A0}"]],
+            'texte vide au milieu d’un lot' => [['Premier texte', '', 'Troisième texte']],
+        ];
+    }
+
+    /**
+     * @param  list<string>  $texts
+     */
+    #[DataProvider('blankTexts')]
+    public function test_a_blank_text_is_refused_without_any_request(array $texts): void
+    {
+        Http::fake();
+
+        try {
+            $this->generator()->embedMany($texts);
+            $this->fail('Un texte vide aurait dû être refusé.');
+        } catch (InvalidArgumentException $exception) {
+            $this->assertStringContainsString('vide', $exception->getMessage());
+            Http::assertNothingSent();
+        }
+    }
+
+    public function test_embed_refuses_a_blank_text_too(): void
+    {
+        Http::fake();
+
+        $this->expectException(InvalidArgumentException::class);
+
+        $this->generator()->embed('   ');
+    }
+
     public function test_keep_alive_and_timeouts_come_from_the_configuration(): void
     {
         Config::set('ai.embeddings.keep_alive', '-1');

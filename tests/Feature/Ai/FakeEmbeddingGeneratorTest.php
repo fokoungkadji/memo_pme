@@ -73,4 +73,16 @@ class FakeEmbeddingGeneratorTest extends TestCase
 
         (new FakeEmbeddingGenerator(dimensions: 8))->embedMany([]);
     }
+
+    public function test_a_blank_text_is_refused_like_the_real_adapter(): void
+    {
+        $fake = new FakeEmbeddingGenerator(dimensions: 8);
+
+        try {
+            $fake->embedMany(['Un texte', " \n "]);
+            $this->fail('Un texte vide aurait dû être refusé.');
+        } catch (InvalidArgumentException) {
+            $fake->assertNothingEmbedded();
+        }
+    }
 }

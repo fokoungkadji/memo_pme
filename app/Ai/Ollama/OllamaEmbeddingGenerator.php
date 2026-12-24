@@ -4,6 +4,7 @@ namespace App\Ai\Ollama;
 
 use App\Ai\Contracts\EmbeddingGenerator;
 use App\Ai\Data\EmbeddingResult;
+use App\Ai\EmbeddingInput;
 use App\Ai\Exceptions\AiInvalidResponseException;
 use InvalidArgumentException;
 
@@ -35,9 +36,7 @@ final class OllamaEmbeddingGenerator implements EmbeddingGenerator
 
     public function embedMany(array $texts): EmbeddingResult
     {
-        if ($texts === []) {
-            throw new InvalidArgumentException('Il faut au moins un texte pour calculer des embeddings.');
-        }
+        EmbeddingInput::assertUsable($texts);
 
         $vectors = [];
         $inputTokens = null;

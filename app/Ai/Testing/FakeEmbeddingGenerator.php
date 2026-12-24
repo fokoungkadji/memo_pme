@@ -4,6 +4,7 @@ namespace App\Ai\Testing;
 
 use App\Ai\Contracts\EmbeddingGenerator;
 use App\Ai\Data\EmbeddingResult;
+use App\Ai\EmbeddingInput;
 use InvalidArgumentException;
 use PHPUnit\Framework\Assert;
 
@@ -37,9 +38,7 @@ final class FakeEmbeddingGenerator implements EmbeddingGenerator
 
     public function embedMany(array $texts): EmbeddingResult
     {
-        if ($texts === []) {
-            throw new InvalidArgumentException('Il faut au moins un texte pour calculer des embeddings.');
-        }
+        EmbeddingInput::assertUsable($texts);
 
         $this->calls[] = $texts;
 
