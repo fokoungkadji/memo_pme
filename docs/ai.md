@@ -371,3 +371,28 @@ Les places (`--concurrency`) comptent tous les documents en cours de traitement,
 **Récupération.** `documents:recover-indexing` (toutes les 10 min) passe en échec (cause « délai dépassé », bouton « Réessayer ») un passage sans signe de vie depuis plus de 300 + 55 + 90 + 120 s, et efface les brouillons dont le passage n'est plus celui de leur document. Signes de vie : `documents.updated_at`, écrit à chaque lot et à chaque pause.
 
 **Suivi.** `ai:check` affiche une ligne d'information (en attente / en cours / en échec, morceaux d'un ancien modèle). L'espace admin montre le statut et le nombre de morceaux de chaque document, un filtre d'indexation et, pour un document en échec ou jamais indexé, un bouton « Relancer l'indexation » (journal `admin.document_reindexed`).
+
+## 13. Qualité du découpage et de la recherche (tâche 19.6)
+
+Les essais de la 19.1 à la 19.3 utilisaient des extraits écrits à la main. La 19.6 mesure la chaîne réelle (extraction, découpage, embeddings, recherche) sur un **corpus de démonstration** fictif et un **jeu de 41 questions**, avec un banc versionné. Rapport complet : [scripts/rag-eval/RAPPORT.md](../scripts/rag-eval/RAPPORT.md).
+
+- **Corpus** : [demo/corpus/](../demo/corpus/README.md), l'Ébénisterie Marnavelle (fictive) : 24 documents (12 PDF dont un scan, 7 DOCX, 5 TXT), environ 28 pages. Informations qui se recoupent (plafond de repas de 25 € dans la procédure, 28 € dans la note de service plus récente), tableaux, synonymes, questions sans réponse, un PDF scanné dont l'extraction échoue (`scanned_pdf`).
+- **Banc** : `scripts/rag-eval/bench.php` (rappel@4, MRR, meilleure distance des questions sans réponse), `report.php`, `build-corpus.php`. Le banc compare 36 réglages (taille 300 / 500 / 800, chevauchement 0 / 80 / 150, section et en-tête dans le texte embeddé, préfixes de nomic) et vérifie que `VectorSearch` rend les mêmes résultats que son calcul (42 questions sur 42).
+
+**Résultats (réglage retenu : 500, chevauchement 80, section et en-tête, préfixes : aucun changement de configuration).**
+
+| Recherche (réglage de référence, 34 questions avec réponse) | Rappel@4 | MRR |
+|---|---|---|
+| Vectorielle seule (en place) | 67,6 % | 0,505 |
+| Mots-clés `FULLTEXT` MariaDB | 73,5 % | 0,706 |
+| Fusion vectoriel + `FULLTEXT` | 82,4 % | 0,681 |
+
+- Les **préfixes** de nomic sont le seul réglage dont l'effet dépasse le bruit (+5,5 points). Taille, chevauchement et section / en-tête de tableau : écarts de 1 à 3 points, du bruit (une question vaut 2,9 points).
+- La **taille** change de sens selon la recherche : en vectoriel seul, 300 est meilleur (71,1 % en moyenne contre 63,5 % pour 800) ; avec les mots-clés, 800 l'est (87,7 % contre 76,5 %). Elle se choisira avec la recherche finale ; piste : 800 caractères et 3 morceaux (91,2 % pour 1 836 caractères envoyés au modèle).
+- **Recherche hybride recommandée** pour la tâche 20 : le vectoriel rate des questions simples dont le mot rare compte (« loyer », « 14 caractères »).
+- **Pas de seuil de distance** : les distances des questions sans réponse (0,255 à 0,358) recouvrent celles des bonnes (0,175 à 0,344) ; aucun seuil ne sépare les deux sur les 36 réglages. « Je ne trouve pas » viendra de la consigne au modèle, sources affichées.
+- **Dates** : la tâche 20 doit transmettre la date de chaque document avec les extraits, pour que le modèle privilégie l'information la plus récente (25 € contre 28 €).
+
+**Limites connues.** Corpus petit, écrit par l'auteur des questions : les valeurs absolues sont optimistes. Titres en minuscules non reconnus. Trois défauts d'extraction PDF repérés (« | » parasite après du gras, ligne vide au milieu d'une phrase, cellules de tableau sur plusieurs lignes) : voir le rapport, § 7. Synonymes purs (« travailler depuis chez moi » pour « télétravail ») non résolus. FULLTEXT mesuré sur MariaDB 13.1 seulement (production : 11.8).
+
+**Temps d'indexation du corpus entier sur la VM** (112 morceaux, worker au repos) : 38,9 s, extraction comprise (2,8 s).
