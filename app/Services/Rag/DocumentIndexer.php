@@ -59,7 +59,10 @@ class DocumentIndexer
                     'indexing_run' => $run,
                 ]);
 
-            if ($claimed !== 1) {
+            // MariaDB compte 0 ligne modifiée quand les valeurs sont identiques : le passage réservé par
+            // IndexingDispatcher la même seconde (même `updated_at`) ne change rien. Tester l'existence,
+            // pas `update() === 1` : sinon le job s'arrête en silence et le document reste « en cours ».
+            if ($claimed !== 1 && ! $this->ownsRun($documentId, $run)) {
                 return false;
             }
 
@@ -176,6 +179,11 @@ class DocumentIndexer
                 return false;
             }
 
+            // Aucun brouillon : il n'y a rien à publier, et remplacer les morceaux par rien effacerait l'index du document.
+            if (! DB::table('document_chunk_drafts')->where('run_id', $run)->exists()) {
+                return null;
+            }
+
             $now = now()->toDateTimeString();
 
             // Comparaison binaire : la collation du texte ignore la casse et les accents.
@@ -248,6 +256,16 @@ class DocumentIndexer
             'ai_status' => $exception instanceof AiProviderException ? $exception->status : null,
             'ai_attempts' => $exception instanceof AiProviderException ? $exception->attempts : null,
         ], fn (mixed $value): bool => $value !== null));
+    }
+
+    private function ownsRun(int $documentId, string $run): bool
+    {
+        return Document::query()
+            ->whereKey($documentId)
+            ->where('extraction_status', ExtractionStatus::Completed->value)
+            ->where('indexing_status', IndexingStatus::Processing->value)
+            ->where('indexing_run', $run)
+            ->exists();
     }
 
     private function currentRun(int $documentId, string $run): ?Document
