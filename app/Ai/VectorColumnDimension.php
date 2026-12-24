@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
  * Lié en singleton : la colonne n'est lue qu'une fois par processus (requête web
  * ou worker de la file), au premier usage des embeddings, jamais au démarrage.
  */
-final class VectorColumnDimension
+class VectorColumnDimension
 {
     private const string TABLE = 'document_chunks';
 
