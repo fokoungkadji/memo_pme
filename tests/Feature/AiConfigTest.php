@@ -43,6 +43,14 @@ class AiConfigTest extends TestCase
         );
     }
 
+    public function test_the_indexing_settings_have_their_defaults(): void
+    {
+        $this->assertSame(4, config('ai.rag.index_chunks_per_job'));
+        $this->assertSame('default', config('ai.rag.index_queue'));
+        $this->assertSame('search_document:', config('ai.embeddings.document_prefix'));
+        $this->assertSame('search_query:', config('ai.embeddings.query_prefix'));
+    }
+
     public function test_the_chunker_reads_its_sizes_from_the_configuration(): void
     {
         config([

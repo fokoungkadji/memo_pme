@@ -169,7 +169,7 @@ return [
         'chunk_characters' => $chunkCharacters,
         'chunk_max_characters' => $positiveInt('RAG_CHUNK_MAX_CHARACTERS', 2 * $chunkCharacters),
         'chunk_overlap_characters' => $chunkOverlap,
-        'index_chunks_per_job' => $positiveInt('RAG_INDEX_CHUNKS_PER_JOB', 8),
+        'index_chunks_per_job' => $positiveInt('RAG_INDEX_CHUNKS_PER_JOB', 4),
         'index_queue' => (string) (env('RAG_INDEX_QUEUE') ?: 'default'),
         'index_job_timeout' => 55,
     ],
