@@ -20,6 +20,8 @@ use Tests\TestCase;
 
 class AiProviderFactoryTest extends TestCase
 {
+    private const string KEEP_ALIVE_MESSAGE = 'LLM_KEEP_ALIVE n’est pas une durée comprise par Ollama : écrire par exemple 10m, 1h30m, -1 (toujours) ou 0 (décharger aussitôt), ou laisser vide.';
+
     use RefreshDatabase;
 
     public function test_the_fake_provider_gives_the_fake_text_generator(): void
@@ -137,12 +139,54 @@ class AiProviderFactoryTest extends TestCase
         app(TextGenerator::class);
     }
 
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function validKeepAlives(): array
+    {
+        return [
+            'minutes' => ['10m'],
+            'heures et minutes' => ['1h30m'],
+            'heures décimales' => ['2.5h'],
+            'toujours, en secondes' => ['-1'],
+            'toujours, en durée' => ['-1s'],
+            'décharger aussitôt' => ['0'],
+            'secondes' => ['300'],
+        ];
+    }
+
+    #[DataProvider('validKeepAlives')]
+    public function test_a_keep_alive_understood_by_ollama_is_accepted(string $keepAlive): void
+    {
+        $this->useOllamaForGeneration();
+        Config::set('ai.llm.keep_alive', $keepAlive);
+
+        $this->assertInstanceOf(ObservedTextGenerator::class, app(TextGenerator::class));
+    }
+
+    public function test_an_invalid_embeddings_keep_alive_names_its_variable_without_its_value(): void
+    {
+        $this->useOllamaForEmbeddings();
+        Config::set('ai.embeddings.keep_alive', 'motdepasse');
+
+        $this->expectExceptionObject(new AiConfigurationException(str_replace('LLM_', 'EMBED_', self::KEEP_ALIVE_MESSAGE)));
+
+        app(EmbeddingGenerator::class);
+    }
+
+    public function test_the_fake_provider_ignores_keep_alive(): void
+    {
+        Config::set('ai.llm.keep_alive', 'abc');
+
+        $this->assertInstanceOf(FakeTextGenerator::class, app(TextGenerator::class));
+    }
+
     public function test_embeddings_without_a_dimension_are_refused(): void
     {
         Config::set('ai.embeddings.dim', null);
 
         $this->expectExceptionObject(new AiConfigurationException(
-            'EMBED_DIM est vide : indiquer la taille des vecteurs du modèle d’embeddings (768 pour nomic-embed-text).',
+            'EMBED_DIM est vide ou invalide : indiquer la taille des vecteurs du modèle d’embeddings, un entier de 1 à 16383 (768 pour nomic-embed-text).',
         ));
 
         app(EmbeddingGenerator::class);

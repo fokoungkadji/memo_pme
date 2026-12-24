@@ -14,7 +14,13 @@ use App\Enums\AiProvider;
 final class AiConfiguration
 {
     /** Chemins de l'API compatible OpenAI ou de l'API native : l'adresse doit s'arrêter avant. */
-    private const string API_PATH = '#/(v1|api)(/|$)#';
+    private const string API_PATH = '#/(v1|api)(/|$)#i';
+
+    /**
+     * Ce qu'Ollama comprend dans keep_alive : un nombre de secondes (-1 = toujours, 0 = aussitôt),
+     * ou une durée Go (« 10m », « 1h30m », « 2.5h », « -1s »).
+     */
+    private const string KEEP_ALIVE = '/^(-?\d+|-?(\d+(\.\d+)?(ns|us|µs|ms|s|m|h))+)$/u';
 
     public function textGenerationProvider(): AiProvider
     {
@@ -56,6 +62,8 @@ final class AiConfiguration
             if (trim((string) config("ai.{$block}.model")) === '') {
                 throw AiConfigurationException::missingModel("{$prefix}_MODEL");
             }
+
+            $this->checkKeepAlive(config("ai.{$block}.keep_alive"), "{$prefix}_KEEP_ALIVE");
         }
 
         return $provider;
@@ -68,6 +76,21 @@ final class AiConfiguration
         }
 
         return AiProvider::tryFrom($value) ?? throw AiConfigurationException::unknownProvider($variable, $value);
+    }
+
+    /**
+     * Une valeur qu'Ollama refuserait ferait échouer chaque appel (HTTP 400) : refusée ici, au
+     * démarrage en production et par ai:check --quick. Le message ne recopie pas la valeur.
+     */
+    private function checkKeepAlive(mixed $keepAlive, string $variable): void
+    {
+        if ($keepAlive === null || $keepAlive === '') {
+            return;
+        }
+
+        if (! is_string($keepAlive) || preg_match(self::KEEP_ALIVE, $keepAlive) !== 1) {
+            throw AiConfigurationException::invalidKeepAlive($variable);
+        }
     }
 
     private function checkBaseUrl(string $url, string $variable): void

@@ -7,8 +7,8 @@ use Closure;
 /**
  * Lit les nombres et les booléens du .env pour config/ai.php.
  *
- * Une variable absente ou vide donne la valeur par défaut. Une valeur mal écrite (« 12abc »,
- * « 10.9 » pour un entier, « 1e3 ») ou hors bornes la donne aussi, et elle est notée dans
+ * Une variable absente ou vide donne la valeur par défaut. Une valeur mal écrite (« 12abc »,
+ * « 10.9 » pour un entier, « 1e3 ») ou hors bornes la donne aussi, et elle est notée dans
  * `ignored()` : nom de la variable, valeur réellement utilisée, valeurs acceptées. La valeur
  * écrite dans le .env n'est jamais recopiée (elle pourrait être un secret collé par erreur).
  * config/ai.php range cette liste sous `ai.ignored_variables` ; ai:check l'affiche.
@@ -122,7 +122,7 @@ final class AiEnvReader
     }
 
     /**
-     * La valeur sans espaces autour ; null si absente ou vide. env() rend déjà un booléen pour « true » ou « false ».
+     * La valeur sans espaces autour ; null si absente ou vide. env() rend déjà un booléen pour « true » ou « false ».
      */
     private function raw(string $variable): string|bool|null
     {

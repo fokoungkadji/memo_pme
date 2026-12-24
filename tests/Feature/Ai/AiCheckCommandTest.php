@@ -188,6 +188,8 @@ class AiCheckCommandTest extends TestCase
             'embeddings : adresse absente' => [['ai.embeddings.provider' => 'ollama', 'ai.embeddings.url' => ''], 'EMBED_API_URL'],
             'embeddings : modèle vide' => [['ai.embeddings.provider' => 'ollama', 'ai.embeddings.url' => 'http://ollama.test', 'ai.embeddings.model' => ''], 'EMBED_MODEL'],
             'embeddings : dimension absente' => [['ai.embeddings.dim' => null], 'EMBED_DIM'],
+            'génération : keep_alive illisible' => [['ai.llm.provider' => 'ollama', 'ai.llm.url' => 'http://ollama.test', 'ai.llm.model' => 'llama3.2', 'ai.llm.keep_alive' => 'abc'], 'LLM_KEEP_ALIVE'],
+            'embeddings : adresse avec /API' => [['ai.embeddings.provider' => 'ollama', 'ai.embeddings.url' => 'http://ollama.test/API', 'ai.embeddings.model' => 'nomic-embed-text'], 'EMBED_API_URL'],
         ];
     }
 
