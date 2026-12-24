@@ -22,7 +22,7 @@ class TextSegmenter
      * le numéro est suivi d'une majuscule (« 1. Champ d'application », « Article 2. Durée »).
      * « Article 12 du règlement… », début d'une phrase, n'en est pas un.
      */
-    private const INNER_HEADING = '/^(?:(?i:article|chapitre|section|annexe|titre|partie)\s+(?:\d+|[ivxlcIVXLC]+|premier|unique)(?:\s*[.:–—-]\s*\p{Lu}|$)|(?:\d+(?:\.\d+)*[.)]|[IVXLC]{1,6}[.)])\s+\p{Lu})/u';
+    private const INNER_HEADING = '/^(?:(?i:article|chapitre|section|annexe|titre|partie)\s+(?:\d+|[ivxlcIVXLC]+|premier|unique)(?:\s*[.:–—-]\s*\p{Lu}|$)|(?:\d{1,3}(?:\.\d{1,3})*[.)]|(?:I|[IVXLC]{2,6})[.)])\s+\p{Lu})/u';
 
     private const HEADING_MAX_CHARACTERS = 80;
 

@@ -363,6 +363,29 @@ class TextChunkerTest extends TestCase
         }
     }
 
+    public function test_an_initial_or_a_year_at_the_start_of_a_line_is_not_a_title(): void
+    {
+        $text = "Le contrat a été signé le 3 mars.\nC. Martin a représenté la société\nauprès du client.\n"
+            ."La première commande date de\n2024. Les suivantes ont été passées\nchaque trimestre.\n"
+            ."Le bon a été visé.\nL. Durand en garde une copie signée\ndans le dossier.";
+
+        $chunks = $this->chunker(40, 80, 0)->chunk($text);
+
+        foreach ($chunks as $chunk) {
+            $this->assertNull($chunk->section, $chunk->content);
+        }
+    }
+
+    public function test_roman_numbered_titles_inside_a_paragraph_are_recognised(): void
+    {
+        $text = "Présentation de l'atelier.\nI. Organisation\nL'atelier compte six postes.\nII. Sécurité\nLe port des lunettes est obligatoire.";
+
+        $chunks = $this->chunker(30, 60, 0)->chunk($text);
+
+        $this->assertSame('I. Organisation', $this->chunkContaining($chunks, 'six postes')->section);
+        $this->assertSame('II. Sécurité', $this->chunkContaining($chunks, 'lunettes')->section);
+    }
+
     public function test_an_article_number_never_ends_a_chunk(): void
     {
         $text = str_repeat("Le salarié respecte les consignes de l'atelier. ", 4)

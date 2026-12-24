@@ -90,6 +90,7 @@ class PdfPageTextBuilder
         $rows = [];
         $row = null;
         $columns = [];
+        $tableRowStep = 0.0;
         $previous = null;
 
         foreach ($fragments as $index => $fragment) {
@@ -103,9 +104,16 @@ class PdfPageTextBuilder
             } elseif ($this->returnsToRow($row, $fragment)) {
                 $row = $this->withNewCell($row, $fragment);
             } elseif ($this->wrapsCell($fragments, $index, $row, $previous)) {
-                $row = $this->withCellLine($row, $fragment['text']);
+                $row = $this->withCellLine($row, $fragment);
             } else {
-                $columns = count($row['cells']) > 1 ? [...$columns, ...array_column($row['cells'], 'x')] : [];
+                // Écart depuis la dernière ligne de la rangée plus grand que tout écart vu dans le tableau :
+                // la ligne suivante en est sortie (un paragraphe qui suit ne reprend pas ses colonnes).
+                $step = $row['bottom'] - $fragment['y'];
+                $leavesTable = $tableRowStep > 0.0 && $step > $tableRowStep + self::LINE_TOLERANCE;
+                [$columns, $tableRowStep] = count($row['cells']) > 1 && ! $leavesTable
+                    ? [[...$columns, ...array_column($row['cells'], 'x')], max($tableRowStep, $step)]
+                    : [[], 0.0];
+
                 $rows[] = $this->renderRow($row);
                 $row = $this->newRow($fragment);
             }
@@ -125,17 +133,17 @@ class PdfPageTextBuilder
      * et ses lignes (une cellule de tableau peut passer à la ligne).
      *
      * @param  array{x: float, y: float, text: string}  $fragment
-     * @return array{y: float, cells: non-empty-list<array{x: float, lines: non-empty-list<string>}>}
+     * @return array{y: float, bottom: float, cells: non-empty-list<array{x: float, lines: non-empty-list<string>}>}
      */
     private function newRow(array $fragment): array
     {
-        return ['y' => $fragment['y'], 'cells' => [['x' => $fragment['x'], 'lines' => [$fragment['text']]]]];
+        return ['y' => $fragment['y'], 'bottom' => $fragment['y'], 'cells' => [['x' => $fragment['x'], 'lines' => [$fragment['text']]]]];
     }
 
     /**
-     * @param  array{y: float, cells: non-empty-list<array{x: float, lines: non-empty-list<string>}>}  $row
+     * @param  array{y: float, bottom: float, cells: non-empty-list<array{x: float, lines: non-empty-list<string>}>}  $row
      * @param  array{x: float, y: float, text: string}  $fragment
-     * @return array{y: float, cells: non-empty-list<array{x: float, lines: non-empty-list<string>}>}
+     * @return array{y: float, bottom: float, cells: non-empty-list<array{x: float, lines: non-empty-list<string>}>}
      */
     private function withNewCell(array $row, array $fragment): array
     {
@@ -147,8 +155,8 @@ class PdfPageTextBuilder
     /**
      * Ajoute du texte à la dernière ligne de la dernière cellule.
      *
-     * @param  array{y: float, cells: non-empty-list<array{x: float, lines: non-empty-list<string>}>}  $row
-     * @return array{y: float, cells: non-empty-list<array{x: float, lines: non-empty-list<string>}>}
+     * @param  array{y: float, bottom: float, cells: non-empty-list<array{x: float, lines: non-empty-list<string>}>}  $row
+     * @return array{y: float, bottom: float, cells: non-empty-list<array{x: float, lines: non-empty-list<string>}>}
      */
     private function withText(array $row, string $text): array
     {
@@ -160,12 +168,14 @@ class PdfPageTextBuilder
     }
 
     /**
-     * @param  array{y: float, cells: non-empty-list<array{x: float, lines: non-empty-list<string>}>}  $row
-     * @return array{y: float, cells: non-empty-list<array{x: float, lines: non-empty-list<string>}>}
+     * @param  array{y: float, bottom: float, cells: non-empty-list<array{x: float, lines: non-empty-list<string>}>}  $row
+     * @param  array{x: float, y: float, text: string}  $fragment
+     * @return array{y: float, bottom: float, cells: non-empty-list<array{x: float, lines: non-empty-list<string>}>}
      */
-    private function withCellLine(array $row, string $text): array
+    private function withCellLine(array $row, array $fragment): array
     {
-        $row['cells'][array_key_last($row['cells'])]['lines'][] = $text;
+        $row['cells'][array_key_last($row['cells'])]['lines'][] = $fragment['text'];
+        $row['bottom'] = min($row['bottom'], $fragment['y']);
 
         return $row;
     }
@@ -174,7 +184,7 @@ class PdfPageTextBuilder
      * Après la suite d'une cellule, plus bas, le fragment suivant remonte à la hauteur de la ligne du
      * tableau, plus à droite : c'est la cellule suivante de la même ligne.
      *
-     * @param  array{y: float, cells: non-empty-list<array{x: float, lines: non-empty-list<string>}>}  $row
+     * @param  array{y: float, bottom: float, cells: non-empty-list<array{x: float, lines: non-empty-list<string>}>}  $row
      * @param  array{x: float, y: float, text: string}  $fragment
      */
     private function returnsToRow(array $row, array $fragment): bool
@@ -193,7 +203,7 @@ class PdfPageTextBuilder
      * elles aussi, ne remontent jamais : elles restent des lignes à part.
      *
      * @param  list<array{x: float, y: float, text: string}>  $fragments
-     * @param  array{y: float, cells: non-empty-list<array{x: float, lines: non-empty-list<string>}>}  $row
+     * @param  array{y: float, bottom: float, cells: non-empty-list<array{x: float, lines: non-empty-list<string>}>}  $row
      * @param  array{x: float, y: float, text: string}  $previous
      */
     private function wrapsCell(array $fragments, int $index, array $row, array $previous): bool
@@ -204,6 +214,9 @@ class PdfPageTextBuilder
             return false;
         }
 
+        // Limite connue : une rangée dont seule la dernière cellule est remplie se lit comme la suite de la
+        // cellule du dessus (même abscisse, rien à droite), indiscernable d'une dernière cellule passée à la ligne,
+        // bien plus fréquente (« 4 440,00 » puis « € »).
         if (count($row['cells']) > 1) {
             return true;
         }
@@ -242,7 +255,7 @@ class PdfPageTextBuilder
      * Les lignes d'une cellule sont recollées (sans espace après un trait d'union collé à un mot :
      * « PO-BAR- » puis « 160 » donnent « PO-BAR-160 ») ; les cellules sont séparées par « | ».
      *
-     * @param  array{y: float, cells: non-empty-list<array{x: float, lines: non-empty-list<string>}>}  $row
+     * @param  array{y: float, bottom: float, cells: non-empty-list<array{x: float, lines: non-empty-list<string>}>}  $row
      */
     private function renderRow(array $row): string
     {
