@@ -17,6 +17,18 @@ $keepAlive = static function (string $variable): ?string {
     return $value === '' ? null : $value;
 };
 
+/*
+ * Préfixes de tâche de nomic-embed-text : le modèle attend « search_document: » devant
+ * les textes indexés et « search_query: » devant les questions (fiche du modèle,
+ * Nomic). Variable absente = valeur par défaut ; variable présente mais vide = aucun
+ * préfixe (autre modèle). Écrire le préfixe sans espace final : l'espace est ajouté.
+ */
+$taskPrefix = static function (string $variable, string $default): string {
+    $value = env($variable);
+
+    return $value === null ? $default : trim((string) $value);
+};
+
 $temperature = env('LLM_TEMPERATURE');
 $chunkCharacters = $positiveInt('RAG_CHUNK_CHARACTERS', 500);
 // Seul le chevauchement accepte 0 (aucun chevauchement) ; une valeur absente ou illisible donne 80.
@@ -72,6 +84,8 @@ return [
     | celle de la colonne VECTOR de document_chunks, et changer de modèle impose
     | de recalculer les embeddings déjà enregistrés.
     | "batch_size" : nombre de textes envoyés en une seule requête.
+    | "document_prefix" et "query_prefix" : préfixes de tâche de nomic-embed-text,
+    | devant chaque morceau indexé et devant chaque question (vides : aucun préfixe).
     |
     */
 
@@ -85,6 +99,9 @@ return [
         'timeout' => $positiveInt('EMBED_TIMEOUT', 60),
         'keep_alive' => $keepAlive('EMBED_KEEP_ALIVE'),
         'batch_size' => $positiveInt('EMBED_BATCH_SIZE', 16),
+        'document_prefix' => $taskPrefix('EMBED_DOCUMENT_PREFIX', 'search_document:'),
+        // Pour la recherche (tâche 20) : à placer devant la question avant son embedding.
+        'query_prefix' => $taskPrefix('EMBED_QUERY_PREFIX', 'search_query:'),
         'retry' => [
             'max_attempts' => $positiveInt('EMBED_RETRY_MAX_ATTEMPTS', 3),
             'base_delay_ms' => $positiveInt('EMBED_RETRY_BASE_DELAY_MS', 300),
@@ -139,6 +156,11 @@ return [
     | "chunk_max_characters" : taille maximale stricte (le double de la taille visée par défaut).
     | "chunk_overlap_characters" : chevauchement de deux morceaux voisins (80 par défaut).
     | Les deux dernières sont facultatives ; une valeur incohérente est corrigée par TextChunker.
+    | "index_chunks_per_job" : morceaux dont l'embedding est calculé par job (indexation, tâche 19.2) ;
+    | un lot court laisse la place aux autres jobs du worker et fait avancer la progression.
+    | "index_queue" : file des jobs d'indexation. Sur la VM, le worker doit lire cette file
+    | (--queue=default,indexing) AVANT que RAG_INDEX_QUEUE ne la nomme, voir docs/deploy.md.
+    | "index_job_timeout" : délai d'un lot en secondes (sous le --timeout du worker et le retry_after).
     |
     */
 
@@ -147,6 +169,9 @@ return [
         'chunk_characters' => $chunkCharacters,
         'chunk_max_characters' => $positiveInt('RAG_CHUNK_MAX_CHARACTERS', 2 * $chunkCharacters),
         'chunk_overlap_characters' => $chunkOverlap,
+        'index_chunks_per_job' => $positiveInt('RAG_INDEX_CHUNKS_PER_JOB', 8),
+        'index_queue' => (string) (env('RAG_INDEX_QUEUE') ?: 'default'),
+        'index_job_timeout' => 55,
     ],
 
 ];

@@ -36,4 +36,20 @@ return [
         'in_progress' => 'Le texte du document est en cours de lecture. Cette page se met à jour toute seule.',
         'retry' => 'Réessayer',
     ],
+    'indexing' => [
+        'statuses' => [
+            'pending' => 'En attente',
+            'processing' => 'Indexation en cours',
+            'completed' => 'Indexé',
+            'failed' => 'Échec',
+        ],
+        'failures' => [
+            'ai_unavailable' => 'Le service d’analyse est momentanément indisponible. Réessayez dans quelques minutes.',
+            'ai_rejected' => 'Le service d’analyse n’a pas pu traiter ce document. Réessayez ; si le problème continue, contactez l’administrateur.',
+            'no_content' => 'Ce document ne contient pas assez de texte pour être indexé.',
+            'timeout' => 'L’indexation de ce document a pris trop de temps. Réessayez dans quelques minutes.',
+            'unknown' => 'L’indexation de ce document a échoué à cause d’une erreur. Réessayez dans quelques instants.',
+        ],
+        'retry' => 'Réessayer l’indexation',
+    ],
 ];

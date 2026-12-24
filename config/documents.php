@@ -81,4 +81,15 @@ return [
         'retries_per_minute' => 5,
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Indexation (jobs StartDocumentIndexing et EmbedDocumentChunks)
+    |--------------------------------------------------------------------------
+    */
+
+    'indexing' => [
+        // Clics sur « Réessayer l'indexation » par minute et par utilisateur.
+        'retries_per_minute' => 5,
+    ],
+
 ];

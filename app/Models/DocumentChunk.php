@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
-#[Fillable(['position', 'content', 'embedding'])]
+#[Fillable(['position', 'content', 'start_offset', 'end_offset', 'section', 'table_header', 'embedding_model', 'embedding'])]
 #[Hidden(['embedding'])]
 class DocumentChunk extends Model
 {

@@ -35,6 +35,7 @@ class ShowDocument extends Component
     private const COLUMNS = [
         'id', 'user_id', 'title', 'description', 'original_name', 'file_path', 'type', 'size_bytes',
         'extraction_status', 'extraction_failure', 'word_count', 'extracted_at', 'created_at', 'updated_at',
+        'indexing_status', 'indexing_failure', 'indexing_processed', 'indexing_total', 'indexed_at',
     ];
 
     private const RETRY_DECAY_SECONDS = 60;
@@ -104,6 +105,29 @@ class ShowDocument extends Component
         $this->hitLimits($limits);
 
         $documents->retryExtraction($document);
+    }
+
+    /**
+     * Relance l'indexation après un échec (embeddings), avec sa propre limite de clics.
+     * Le document vient de la relation de l'utilisateur : 404 pour celui d'un autre compte.
+     */
+    public function retryIndexing(DocumentService $documents): void
+    {
+        $document = $this->document();
+        $this->authorize('update', $document);
+
+        /** @var User $user */
+        $user = Auth::user();
+        $limits = [[
+            'key' => 'indexing-retry:'.$user->id,
+            'max' => (int) config('documents.indexing.retries_per_minute'),
+            'decay' => self::RETRY_DECAY_SECONDS,
+        ]];
+
+        $this->throwIfTooManyAttempts($limits, 'indexing');
+        $this->hitLimits($limits);
+
+        $documents->retryIndexing($document);
     }
 
     public function delete(DocumentService $documents): void

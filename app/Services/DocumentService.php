@@ -5,8 +5,10 @@ namespace App\Services;
 use App\Enums\ActivityAction;
 use App\Enums\DocumentType;
 use App\Enums\ExtractionStatus;
+use App\Enums\IndexingStatus;
 use App\Events\DocumentUploaded;
 use App\Jobs\ExtractDocumentText;
+use App\Jobs\StartDocumentIndexing;
 use App\Models\Document;
 use App\Models\User;
 use Illuminate\Filesystem\FilesystemAdapter;
@@ -100,6 +102,31 @@ class DocumentService
         }
 
         ExtractDocumentText::dispatch($document);
+
+        return true;
+    }
+
+    /**
+     * Relance l'indexation d'un document dont l'indexation a échoué (bouton
+     * « Réessayer l'indexation »). Les morceaux déjà publiés restent en place
+     * jusqu'au remplacement. Faux si le document n'est pas en échec d'indexation.
+     */
+    public function retryIndexing(Document $document): bool
+    {
+        $reset = Document::query()
+            ->whereKey($document->getKey())
+            ->where('extraction_status', ExtractionStatus::Completed->value)
+            ->where('indexing_status', IndexingStatus::Failed->value)
+            ->update([
+                'indexing_status' => IndexingStatus::Pending->value,
+                'indexing_failure' => null,
+            ]);
+
+        if ($reset !== 1) {
+            return false;
+        }
+
+        StartDocumentIndexing::dispatch($document->getKey());
 
         return true;
     }
