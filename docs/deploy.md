@@ -247,8 +247,8 @@ PHP-FPM, redémarrage du worker) ; puis, si des jobs attendent encore dans `inde
 `UPDATE jobs SET queue = 'default' WHERE queue = 'indexing';` ; et seulement après remettre l'ancien `ExecStart`
 (copie `.bak`).
 
-**Réglages** (tous facultatifs, voir `docs/ai.md` § 10) : `RAG_INDEX_CHUNKS_PER_JOB` (8 morceaux par job : un lot doit
-durer moins de 55 s même quand le chat sature les 4 vCPU), `RAG_INDEX_QUEUE`. Aucune variable n'est obligatoire :
+**Réglages** (tous facultatifs, voir `docs/ai.md` § 10) : `RAG_INDEX_CHUNKS_PER_JOB` (4 morceaux par job : un lot doit
+durer moins de 55 s même quand le chat sature les 4 vCPU ; mesuré sur la VM avec des lots de 8 : 2 à 5 s au repos, jusqu'à 28 s pendant une génération du chat), `RAG_INDEX_QUEUE`. Aucune variable n'est obligatoire :
 le `.env` de production n'a pas besoin de changer pour que la tâche 19.2 fonctionne (file `default`).
 
 Surveiller : `journalctl -u memo-queue -f` (une ligne `EmbedDocumentChunks` par lot) ; l'avancement d'un document :

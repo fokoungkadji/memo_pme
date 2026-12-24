@@ -274,13 +274,13 @@ Les titres écrits en minuscules sans numéro ne sont pas reconnus : les extract
 
 ## 10. Indexation : embeddings des morceaux
 
-Quand le texte d'un document est extrait (`DocumentTextExtracted`), le listener `QueueDocumentIndexing` met en file `StartDocumentIndexing`. Ce job découpe le texte (`TextChunker`), écrit les morceaux dans un **brouillon** (`document_chunk_drafts`), puis met en file `EmbedDocumentChunks`. Chaque lot calcule l'embedding de `RAG_INDEX_CHUNKS_PER_JOB` morceaux (8) en UN appel à `embedMany`, puis **se remet lui-même en file** pour le lot suivant. Le dernier lot publie : une transaction met les morceaux du document à jour depuis le brouillon (un morceau au texte inchangé garde son identifiant, donc les sources des anciennes réponses du chat).
+Quand le texte d'un document est extrait (`DocumentTextExtracted`), le listener `QueueDocumentIndexing` met en file `StartDocumentIndexing`. Ce job découpe le texte (`TextChunker`), écrit les morceaux dans un **brouillon** (`document_chunk_drafts`), puis met en file `EmbedDocumentChunks`. Chaque lot calcule l'embedding de `RAG_INDEX_CHUNKS_PER_JOB` morceaux (4) en UN appel à `embedMany`, puis **se remet lui-même en file** pour le lot suivant. Le dernier lot publie : une transaction met les morceaux du document à jour depuis le brouillon (un morceau au texte inchangé garde son identifiant, donc les sources des anciennes réponses du chat).
 
 Pourquoi des lots qui se relancent, plutôt qu'un long job ou un `Bus::batch` : les jobs d'un autre document ou une extraction qui arrivent entre deux lots passent avant la suite (file FIFO), et un seul job par document tourne à la fois. L'indexation d'un gros document ne bloque donc ni le worker ni les autres documents ; la progression (`indexing_processed / indexing_total`) avance à chaque lot.
 
 | Réglage (`.env`, facultatif) | Défaut | Rôle |
 |---|---|---|
-| `RAG_INDEX_CHUNKS_PER_JOB` | 8 | morceaux par lot (un lot doit rester sous 55 s, le `--timeout` du worker est de 60 s) |
+| `RAG_INDEX_CHUNKS_PER_JOB` | 4 | morceaux par lot (un lot doit rester sous 55 s, le `--timeout` du worker est de 60 s) |
 | `RAG_INDEX_QUEUE` | `default` | file des jobs d'indexation (`indexing` sur la VM : voir `docs/deploy.md` § 9, le worker doit la lire AVANT) |
 | `EMBED_DOCUMENT_PREFIX` | `search_document:` | préfixe de tâche devant chaque morceau indexé (vide = aucun) |
 | `EMBED_QUERY_PREFIX` | `search_query:` | préfixe de tâche devant chaque question (**à utiliser par la recherche, tâche 20**) |
@@ -301,5 +301,6 @@ Pourquoi des lots qui se relancent, plutôt qu'un long job ou un `Bus::batch` : 
 
 L'échec écrit seulement une cause dans `documents.indexing_failure` (le message français vient de `lang/fr/documents.php`) ; le détail technique (classe d'erreur, statut, nombre d'appels) va dans `laravel.log`, **jamais le contenu du document**. Un échec efface le brouillon et laisse en place les morceaux déjà publiés. « Réessayer l'indexation » (page du document, propriétaire seulement) relance tout depuis le début. L'indexation ne consomme aucune requête de l'utilisateur : elle n'appelle pas `CreditService`.
 
-**Mesures** (Ollama local, `nomic-embed-text`, 4 vCPU partagés) : un texte de 30 000 caractères donne 72 morceaux (moyenne 422 caractères, maximum 832), indexés en 21 s (lots de 8 : 1 à 3 s chacun). Une extraction mise en file pendant l'indexation passe entre deux lots (13 ms). Les mesures sur la VM sont dans le compte rendu de la tâche 19.2 (Notion).
+**Mesures** (Ollama local, `nomic-embed-text`, 4 vCPU partagés) : un texte de 30 000 caractères donne 72 morceaux (moyenne 422 caractères, maximum 832), indexés en 21 s (lots de 8 : 1 à 3 s chacun). Une extraction mise en file pendant l'indexation passe entre deux lots (13 ms). 
+**Mesures sur la VM** (même texte, 72 morceaux, lots de 8) : au repos, 32 s au total (lots de 2 à 5 s) ; pendant une génération du chat qui sature les 4 vCPU, 146 s au total, lots de 7 à 28 s. Une extraction mise en file en cours d'indexation est traitée entre deux lots (42 ms). Le plus gros lot sous charge (28 s) ne laissait que le double de marge sous le délai de 55 s : le défaut est donc passé à 4 morceaux par job (lots deux fois plus courts, environ 50 ms de surcoût par job).
 
