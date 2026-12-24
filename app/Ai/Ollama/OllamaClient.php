@@ -13,7 +13,7 @@ use Illuminate\Support\Sleep;
 use Throwable;
 
 /**
- * Seul endroit qui parle HTTP au serveur Ollama (API native : /api/chat,
+ * Seul endroit qui parle HTTP au serveur Ollama (API native : /api/chat,
  * /api/embed) et qui traduit ses échecs en AiProviderException, une sous-classe par
  * cas (OllamaErrorClassifier).
  */
@@ -36,7 +36,7 @@ final class OllamaClient
     ) {}
 
     /**
-     * Réglages d'une section de config/ai.php : « llm » ou « embeddings ».
+     * Réglages d'une section de config/ai.php : « llm » ou « embeddings ».
      */
     public static function fromConfig(string $section): self
     {
@@ -75,12 +75,12 @@ final class OllamaClient
     }
 
     /**
-     * Réponse en flux : la requête part tout de suite (une erreur HTTP est levée
+     * Réponse en flux : la requête part tout de suite (une erreur HTTP est levée
      * ici), les lignes sont lues à la demande.
      *
      * En flux, Guzzle coupe une réponse muette après 60 s si read_timeout n'est pas
-     * fixé : une demande qui attend son tour derrière une autre (OLLAMA_NUM_PARALLEL=1)
-     * serait abandonnée trop tôt. Le délai de réponse vaut donc aussi pour le silence ;
+     * fixé : une demande qui attend son tour derrière une autre (OLLAMA_NUM_PARALLEL=1)
+     * serait abandonnée trop tôt. Le délai de réponse vaut donc aussi pour le silence ;
      * Guzzle n'appliquant pas de durée totale en flux, NdjsonReader la limite au même délai.
      *
      * @param  array<string, mixed>  $payload
@@ -130,7 +130,7 @@ final class OllamaClient
 
     /**
      * Envoie la requête, en la retentant tant que l'erreur est passagère et que la
-     * politique le permet. Seul le début de l'échange est retenté : une fois la réponse
+     * politique le permet. Seul le début de l'échange est retenté : une fois la réponse
      * ouverte, plus aucun appel n'est refait (les erreurs de lecture sont levées plus loin).
      *
      * @param  array<string, mixed>  $payload

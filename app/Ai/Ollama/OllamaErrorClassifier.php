@@ -18,7 +18,7 @@ use Throwable;
 
 /**
  * Transforme un échec d'Ollama en l'exception du bon cas. Utilisé par OllamaClient
- * seulement : c'est le client qui classe, les adaptateurs ne voient que des
+ * seulement : c'est le client qui classe, les adaptateurs ne voient que des
  * AiProviderException déjà typées.
  */
 final class OllamaErrorClassifier
@@ -34,8 +34,8 @@ final class OllamaErrorClassifier
     public function __construct(private readonly ?string $apiKey = null) {}
 
     /**
-     * Échec avant toute réponse : connexion refusée, délai, DNS, SSL…
-     * Guzzle 8 type ses exceptions ; le code cURL du message sert quand le type est
+     * Échec avant toute réponse : connexion refusée, délai, DNS, SSL…
+     * Guzzle 8 type ses exceptions ; le code cURL du message sert quand le type est
      * générique (ConnectException), le texte du message en dernier recours (flux PHP).
      */
     public function fromConnection(ConnectionException $exception): AiProviderException

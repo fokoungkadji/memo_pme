@@ -7,10 +7,10 @@ use App\Enums\AiRetry;
 
 /**
  * Quand et combien de temps attendre avant de retenter un appel à Ollama. Réglé par
- * config/ai.php (section « retry ») ; la génération et les embeddings ont chacun le leur.
+ * config/ai.php (section « retry ») ; la génération et les embeddings ont chacun le leur.
  *
- * `$idempotent` : la demande est courte et sans effet de bord (embeddings) : elle peut
- * être retentée pour les erreurs qui ne sont « passagères » que pour elle.
+ * `$idempotent` : la demande est courte et sans effet de bord (embeddings) : elle peut
+ * être retentée pour les erreurs qui ne sont « passagères » que pour elle.
  */
 final readonly class RetryPolicy
 {
@@ -53,8 +53,8 @@ final readonly class RetryPolicy
     }
 
     /**
-     * Attente avant l'appel suivant, en millisecondes : elle double à chaque essai
-     * (plafonnée) ; un « Retry-After » du serveur peut l'allonger, dans le même plafond.
+     * Attente avant l'appel suivant, en millisecondes : elle double à chaque essai
+     * (plafonnée) ; un « Retry-After » du serveur peut l'allonger, dans le même plafond.
      */
     public function delayMs(int $attempt, ?int $retryAfterSeconds = null): int
     {
