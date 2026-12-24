@@ -9,6 +9,7 @@ MariaDB 11.7 ou plus (type `VECTOR`). Le schéma est défini par les migrations 
 erDiagram
     users ||--o{ documents : "possède"
     users ||--o{ document_chunks : "propriétaire"
+    users ||--o{ document_chunk_drafts : "propriétaire"
     users ||--o{ conversations : "ouvre"
     users |o--o{ ai_requests : "consomme"
     users |o--o{ ai_queue_tickets : "attend son tour"
@@ -18,6 +19,7 @@ erDiagram
     users |o--o{ activity_logs : "déclenche"
     users ||--o{ personal_access_tokens : "API"
     documents ||--o{ document_chunks : "découpé en"
+    documents ||--o{ document_chunk_drafts : "brouillon d'indexation"
     conversations ||--o{ messages : "contient"
     messages }o--o{ document_chunks : "sources (message_sources)"
     purchases ||--o| invoices : "facturé par"
@@ -41,14 +43,34 @@ erDiagram
         enum extraction_status "pending, processing, completed, failed"
         string extraction_failure "nullable"
         int word_count "nullable"
+        enum indexing_status "pending, processing, completed, failed"
+        string indexing_failure "nullable, cause seule"
+        int indexing_processed "morceaux calculés"
+        int indexing_total "nullable"
+        uuid indexing_run "nullable, passage en cours"
+        timestamp indexed_at "nullable"
     }
     document_chunks {
         bigint id PK
         bigint document_id FK
         bigint user_id FK
         int position
-        text content
+        text content "copie exacte du texte"
+        int start_offset "en caractères"
+        int end_offset "en caractères"
+        string section "nullable"
+        text table_header "nullable"
+        string embedding_model
         vector embedding "VECTOR(768) + index"
+    }
+    document_chunk_drafts {
+        bigint id PK
+        bigint document_id FK
+        bigint user_id FK
+        uuid run_id "passage d'indexation"
+        int position
+        text content
+        vector embedding "nullable tant que le lot n'est pas calculé"
     }
     conversations {
         bigint id PK
@@ -135,11 +157,35 @@ supprimé), `created_at`, `heartbeat_at` (signe de vie du processus qui attend o
 `started_at` (rempli quand c'est son tour). Un ticket sans signe de vie est supprimé à la prise
 de place suivante. Le tableau est presque toujours vide.
 
+## Indexation des documents
+
+`documents.indexing_status` (`pending`, `processing`, `completed`, `failed`) suit l'indexation,
+indépendante de l'extraction du texte (`extraction_status`) : un document est indexé après une
+extraction réussie. `indexing_processed` et `indexing_total` donnent la progression (« 40 / 100
+morceaux »), `indexing_failure` la cause d'un échec (jamais de texte libre : le message vient de
+`lang/fr/documents.php`), `indexed_at` la date de la dernière indexation réussie.
+`indexing_run` est l'identifiant du passage en cours : un job dont le passage n'est plus le
+bon (document réindexé, passage échoué) s'arrête sans rien écrire.
+
+`document_chunks` garde pour chaque morceau `content` (copie exacte du texte, pour les
+citations), sa place dans le texte (`start_offset` inclus, `end_offset` exclu, en caractères),
+`section` et `table_header` (contexte qui n'entre que dans le calcul du vecteur, jamais dans
+`content`) et `embedding_model` : si le modèle change, `WHERE embedding_model <> 'nouveau'`
+donne les vecteurs à recalculer.
+
+`document_chunk_drafts` est le brouillon d'une indexation en cours : le texte est découpé, les
+morceaux y sont écrits sans vecteur, puis chaque lot de morceaux reçoit le sien. Quand tous
+les vecteurs sont là, UNE transaction supprime les anciens morceaux du document, recopie le
+brouillon dans `document_chunks` (`INSERT … SELECT`, vecteurs copiés tels quels) et efface le
+brouillon. La recherche ne lit jamais le brouillon : un document n'est jamais à moitié indexé,
+et un échec au milieu laisse les anciens morceaux en place. Le brouillon disparaît aussi à la
+suppression du document ou du compte (clés étrangères en cascade) et à l'échec du passage.
+
 ## Suppression en cascade
 
 | Quand on supprime… | …la base supprime aussi | …et conserve |
 |---|---|---|
-| un document | ses morceaux (`document_chunks`) et leurs liens de sources | les messages qui les citaient |
+| un document | ses morceaux (`document_chunks`), son brouillon d'indexation et les liens de sources | les messages qui les citaient |
 | une conversation | ses messages | |
 | un compte | ses documents, morceaux, conversations, messages et abonnements | `ai_requests`, `purchases`, `invoices` et `activity_logs`, avec `user_id` à `NULL` |
 | un achat | sa facture | |
@@ -161,7 +207,13 @@ les jetons d'un compte sont supprimés par le code à la suppression du compte (
 ## Recherche vectorielle
 
 - `document_chunks.embedding` est un `VECTOR(768)` (modèle `nomic-embed-text`), `NOT NULL` :
-  un morceau n'est enregistré qu'avec son embedding.
+  un morceau n'est enregistré qu'avec son embedding (le brouillon, lui, accepte `NULL`).
+- Le vecteur est écrit par une requête paramétrée : `VEC_FromText(?)` avec le tableau JSON en
+  valeur liée. Relire un vecteur : `SELECT VEC_ToText(embedding) …`. MariaDB garde des flottants
+  sur 32 bits : comparer avec une tolérance d'environ 1e-6.
+- `nomic-embed-text` attend un préfixe de tâche : `search_document:` devant chaque morceau indexé
+  (`ai.embeddings.document_prefix`) et `search_query:` devant chaque question
+  (`ai.embeddings.query_prefix`, à utiliser par la recherche).
 - Il est indexé (`VECTOR INDEX`, distance cosinus).
 - `document_chunks.user_id` recopie le propriétaire du document : la recherche filtre sur
   ce champ pour qu'un utilisateur n'interroge que ses propres documents. Une clé étrangère

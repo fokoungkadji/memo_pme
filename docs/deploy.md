@@ -29,7 +29,7 @@ secret : les valeurs sont dans le `.env` du serveur et dans les secrets GitHub.
 | MariaDB 11.8 | Base `memo_pme`, utilisateur `memo_pme` (droits limités à cette base). Écoute en local seulement. Type `VECTOR` disponible. |
 | Ollama | Écoute sur `127.0.0.1:11434`. Modèles `llama3.2` (chat), `nomic-embed-text` (embeddings) et `qwen2.5:1.5b` (secours, voir § 7). `OLLAMA_NUM_PARALLEL=1`, deux modèles chargés en permanence (`OLLAMA_MAX_LOADED_MODELS=2`, `OLLAMA_KEEP_ALIVE=-1`). |
 | `memo-ollama-warmup.service` (systemd) | Après chaque démarrage d'Ollama, charge le modèle du chat et celui des embeddings lus dans le `.env` (copie de `.github/deploy/memo-ollama-warmup.sh` dans `/usr/local/bin/memo-ollama-warmup`). |
-| `memo-queue.service` (systemd) | Worker de la file d'attente (`queue:work`, 60 s, 1 essai), sous `www-data`, relancé s'il s'arrête. |
+| `memo-queue.service` (systemd) | Worker de la file d'attente (`queue:work --queue=default,indexing`, 60 s, 1 essai par défaut), sous `www-data`, relancé s'il s'arrête. Il lit `default` avant `indexing` (voir § 9). |
 | `/etc/cron.d/memo-pme` | `schedule:run` chaque minute (extraction en attente, etc.). |
 | Utilisateur `deploy` | Reçoit les déploiements. Pas de mot de passe. `sudo` limité à `systemctl reload php8.4-fpm` et `systemctl restart memo-queue`. |
 | `/usr/local/bin/memo-deploy` | Script de déploiement (copie de `.github/deploy/memo-deploy.sh`), propriété de root. |
@@ -143,6 +143,7 @@ Pour corriger la cause, faire un `git revert` sur `main` : le pipeline redéploi
 | Erreur 500 juste après une bascule | `.env` incomplet : l'application refuse de démarrer en production avec `MAIL_MAILER=log` ou `array`. |
 | Les emails ne partent pas | `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS` vides, ou adresse d'expéditeur non validée dans Brevo. Après modification du `.env`, `sudo -u deploy php artisan config:cache` dans `current`, puis `systemctl reload php8.4-fpm`. |
 | Un document reste « en attente » | `systemctl status memo-queue`, `journalctl -u memo-queue`. |
+| Un document reste « en attente d'indexation » alors que son texte est extrait | `SELECT queue, COUNT(*) FROM jobs GROUP BY queue;` : si des jobs attendent dans `indexing`, le worker ne lit pas cette file (`ps -o args= -C php` doit montrer `--queue=default,indexing`) ; voir § 9. |
 | La première question après un redémarrage est lente | Préchauffage en échec : `journalctl -u memo-ollama-warmup` (il lit `LLM_MODEL` et `EMBED_MODEL` dans `shared/.env`) ; `curl -s 127.0.0.1:11434/api/ps` doit lister les deux modèles. Relancer : `systemctl start memo-ollama-warmup`. |
 | Une facture reste sans email | Chercher `Email de facture abandonné` dans `storage/logs/laravel.log` (et « Facture : email abandonné » dans le journal d'administration) : après `billing.invoices.email_max_attempts` essais (5), l'envoi n'est plus retenté ; la facture reste téléchargeable. Corriger le SMTP, puis remettre `email_attempts` à 0 sur la facture (`UPDATE invoices SET email_attempts = 0 WHERE id = …`) : le cron renvoie l'email. |
 | Une facture reste « en cours de préparation » | Même cause (worker arrêté) ou PDF en échec : chercher `Facture non générée` dans `storage/logs/laravel.log`. Le cron relance seul `billing:generate-missing-invoices` toutes les 10 minutes ; pour forcer : `sudo -u www-data php artisan billing:generate-missing-invoices --sync --grace=0`. |
@@ -214,3 +215,43 @@ sudo -u deploy sh -c 'umask 002 && php artisan memo:make-admin prenom.nom@exampl
 - Retirer le rôle : il n'y a pas de commande ; en dernier recours, `php artisan tinker` puis
   `User::where('email', '…')->first()->forceFill(['role' => App\Enums\UserRole::User])->save();`.
   Le modèle refuse de rétrograder, désactiver ou supprimer le **dernier administrateur actif**.
+
+## 9. File d'indexation des documents (`indexing`)
+
+L'indexation (calcul des embeddings, tâche 19.2) tourne en petits jobs sur une file à part, `indexing`. Un
+worker lit les files dans l'ordre donné : avec `--queue=default,indexing`, une extraction ou une facture qui
+arrive attend au plus UN lot d'indexation (quelques secondes) au lieu de tous les lots d'un gros document.
+
+**Ordre à respecter** (sinon les jobs d'indexation attendent dans une file que personne ne lit) :
+
+1. **Worker d'abord.** Copie de sauvegarde, puis ajout de l'option :
+   ```bash
+   cp -a /etc/systemd/system/memo-queue.service /root/memo-queue.service.bak-AAAAMMJJ
+   # ExecStart=/usr/bin/php -d memory_limit=512M artisan queue:work --queue=default,indexing --timeout=60 --tries=1 --sleep=3 --max-time=3600
+   systemctl daemon-reload && systemctl restart memo-queue
+   ```
+2. **Vérifier que le worker lit les deux files** : `ps -o args= -C php | grep queue:work`, puis envoyer un job d'essai
+   dans `indexing` et constater qu'il est consommé :
+   ```bash
+   cd /var/www/memo_pme/current
+   sudo -u www-data env HOME=/tmp php artisan tinker --execute 'dispatch(function () { logger()->info("essai file indexing"); })->onQueue("indexing");'
+   sleep 6; journalctl -u memo-queue --since "1 min ago" | tail -3
+   sudo -u www-data env HOME=/tmp php artisan tinker --execute 'echo DB::table("jobs")->where("queue", "indexing")->count();'   # 0
+   ```
+3. **Seulement ensuite**, dans `shared/.env` : `RAG_INDEX_QUEUE=indexing` (en tant que `deploy`, pour garder propriétaire et droits :
+   `sudo -u deploy sed -i` ou ajout de la ligne), puis `sudo -u deploy php artisan config:cache` dans `current`,
+   `systemctl reload php8.4-fpm` et `systemctl restart memo-queue`. Le prochain déploiement refait `config:cache` lui-même.
+
+**Retour en arrière** : dans l'ordre inverse. D'abord retirer `RAG_INDEX_QUEUE` du `.env` (+ `config:cache`, rechargement
+PHP-FPM, redémarrage du worker) ; puis, si des jobs attendent encore dans `indexing`,
+`UPDATE jobs SET queue = 'default' WHERE queue = 'indexing';` ; et seulement après remettre l'ancien `ExecStart`
+(copie `.bak`).
+
+**Réglages** (tous facultatifs, voir `docs/ai.md` § 10) : `RAG_INDEX_CHUNKS_PER_JOB` (8 morceaux par job : un lot doit
+durer moins de 55 s même quand le chat sature les 4 vCPU), `RAG_INDEX_QUEUE`. Aucune variable n'est obligatoire :
+le `.env` de production n'a pas besoin de changer pour que la tâche 19.2 fonctionne (file `default`).
+
+Surveiller : `journalctl -u memo-queue -f` (une ligne `EmbedDocumentChunks` par lot) ; l'avancement d'un document :
+`SELECT id, indexing_status, indexing_processed, indexing_total FROM documents;`. Un échec se lit dans
+`documents.indexing_failure` et dans `storage/logs/laravel.log` (« Indexation du document impossible. », sans contenu).
+

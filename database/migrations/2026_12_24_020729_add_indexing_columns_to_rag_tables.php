@@ -68,7 +68,6 @@ return new class extends Migration
             $table->string('embedding_model', 100)->nullable();
 
             $table->unique(['run_id', 'position']);
-            $table->index('document_id');
             $table->foreign(['document_id', 'user_id'])->references(['id', 'user_id'])->on('documents')->cascadeOnDelete();
         });
     }
