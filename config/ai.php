@@ -18,6 +18,10 @@ $keepAlive = static function (string $variable): ?string {
 };
 
 $temperature = env('LLM_TEMPERATURE');
+$chunkCharacters = $positiveInt('RAG_CHUNK_CHARACTERS', 500);
+// Seul le chevauchement accepte 0 (aucun chevauchement) ; une valeur absente ou illisible donne 80.
+$chunkOverlapSetting = env('RAG_CHUNK_OVERLAP');
+$chunkOverlap = is_numeric($chunkOverlapSetting) && (int) $chunkOverlapSetting >= 0 ? (int) $chunkOverlapSetting : 80;
 
 return [
 
@@ -132,12 +136,17 @@ return [
     |
     | "top_k" : nombre de morceaux de documents envoyés au LLM.
     | "chunk_characters" : taille visée d'un morceau (découpage, tâche 19).
+    | "chunk_max_characters" : taille maximale stricte (le double de la taille visée par défaut).
+    | "chunk_overlap_characters" : chevauchement de deux morceaux voisins (80 par défaut).
+    | Les deux dernières sont facultatives ; une valeur incohérente est corrigée par TextChunker.
     |
     */
 
     'rag' => [
         'top_k' => $positiveInt('RAG_TOP_K', 4),
-        'chunk_characters' => $positiveInt('RAG_CHUNK_CHARACTERS', 500),
+        'chunk_characters' => $chunkCharacters,
+        'chunk_max_characters' => $positiveInt('RAG_CHUNK_MAX_CHARACTERS', 2 * $chunkCharacters),
+        'chunk_overlap_characters' => $chunkOverlap,
     ],
 
 ];

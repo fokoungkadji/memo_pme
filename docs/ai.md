@@ -252,3 +252,22 @@ Sur la VM (mesures de la tâche 18.3, modèles préchargés) : premier morceau 
   tentatives, disjoncteur, file d'attente, messages, `ai:check` (chaque vérification en `OK` et en `KO`, les deux options,
   aucune donnée sensible dans la sortie).
 - `phpunit.xml` force `LLM_PROVIDER=fake` et `EMBED_PROVIDER=fake` : aucun test n'appelle Ollama.
+
+## 9. Découpage du texte en morceaux (`TextChunker`)
+
+`App\Services\Rag\TextChunker::chunk($texte)` renvoie une liste de `App\Ai\Data\DocumentChunk`. Il ne touche ni à la base ni à l'IA.
+
+| Réglage (`.env`, facultatif) | Défaut | Rôle |
+|---|---|---|
+| `RAG_CHUNK_CHARACTERS` | 500 | taille visée d'un morceau |
+| `RAG_CHUNK_MAX_CHARACTERS` | le double | taille maximale stricte : aucun morceau ne la dépasse |
+| `RAG_CHUNK_OVERLAP` | 80 | chevauchement de deux morceaux voisins (jamais sur une ligne de tableau) |
+
+Règles : coupure de préférence entre deux paragraphes, puis deux phrases, puis deux mots ; jamais dans un mot, sauf un « mot » plus long que le maximum (une adresse), tranché à la limite.
+Les phrases suivent le français (pas de coupure après `M.`, `Mme`, `art.`, `n°`, `etc.`, dans `1 250,00 €`, `1,5` ou une date).
+Une ligne de tableau (` | `) reste entière, coupée entre deux cellules seulement si elle dépasse le maximum. Un élément de liste reste entier s'il tient.
+
+Chaque morceau garde le texte d'origine tel quel (`content`) et ses positions en caractères (`start`, `end`) : `mb_substr($texte, $start, $end - $start) === $content`.
+Deux informations de contexte sont données **à part**, pour l'embedding de la tâche 19.2 et jamais recopiées dans `content` :
+`section` (dernier titre rencontré : ligne seule, courte, numérotée, en majuscules ou terminée par « : ») et `tableHeader` (ligne d'en-tête du tableau quand le morceau commence au milieu de celui-ci).
+Les titres écrits en minuscules sans numéro ne sont pas reconnus : les extracteurs PDF et DOCX ne gardent pas les styles.
