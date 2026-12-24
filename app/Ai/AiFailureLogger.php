@@ -26,7 +26,7 @@ final class AiFailureLogger
     public const string CONFIGURATION_ERROR = 'configuration';
 
     /**
-     * @param  string  $operation  « chat », « stream » ou « embed »
+     * @param  string  $operation  « chat », « stream », « embed » ou « queue » (refus de la file d'attente)
      * @param  int  $startedAt  Départ de l'appel, en nanosecondes (hrtime).
      * @param  int  $partialCharacters  Nombre de caractères déjà reçus quand l'erreur est arrivée.
      */
@@ -46,6 +46,10 @@ final class AiFailureLogger
             'duration_ms' => intdiv(max(0, hrtime(true) - $startedAt), self::NANOSECONDS_PER_MILLISECOND),
             'phase' => $partialCharacters > 0 ? 'during_response' : 'before_response',
         ];
+
+        if ($exception instanceof AiQueueTimeoutException) {
+            $context['reason'] = $exception->reason;
+        }
 
         if ($exception->providerError !== null) {
             $context['provider_error'] = $exception->providerError;

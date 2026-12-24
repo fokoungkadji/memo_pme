@@ -101,6 +101,24 @@ class OllamaCircuitBreakerTest extends TestCase
         Carbon::setTestNow();
     }
 
+    public function test_outages_spread_over_more_than_two_minutes_do_not_open_the_circuit(): void
+    {
+        Carbon::setTestNow('2026-12-24 10:00:00');
+        $this->serverIsDown();
+        $this->failCalls(2);
+
+        Carbon::setTestNow('2026-12-24 10:02:01');
+        $this->failCalls(2);
+
+        $this->callLlm();
+        $this->assertSame(5, $this->calls, 'Les deux premières pannes sont sorties de la fenêtre de 120 s : le circuit reste fermé.');
+
+        $this->callLlm();
+        $this->assertSame(5, $this->calls, 'Trois pannes dans la fenêtre : le circuit s’ouvre.');
+
+        Carbon::setTestNow();
+    }
+
     public function test_a_success_in_between_resets_the_count(): void
     {
         $this->serverIsDown();
@@ -238,7 +256,8 @@ class OllamaCircuitBreakerTest extends TestCase
         $opened = array_values(array_filter($logged, fn (MessageLogged $event): bool => $event->level === 'error'));
         $this->assertCount(1, $opened);
         $this->assertSame('ollama', $opened[0]->context['provider']);
-        $this->assertSame('llm', $opened[0]->context['operation']);
+        $this->assertSame('llm', $opened[0]->context['section']);
+        $this->assertArrayNotHasKey('operation', $opened[0]->context);
         $this->assertSame(15, $opened[0]->context['open_seconds']);
     }
 

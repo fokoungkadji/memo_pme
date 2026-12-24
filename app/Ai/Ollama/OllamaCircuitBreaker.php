@@ -96,7 +96,7 @@ final readonly class OllamaCircuitBreaker
             Cache::put($this->key('open'), true, $this->openSeconds);
             Log::error('Fournisseur d’IA mis de côté après plusieurs pannes.', [
                 'provider' => OllamaClient::PROVIDER,
-                'operation' => $this->section,
+                'section' => $this->section,
                 'consecutive_failures' => $failures,
                 'open_seconds' => $this->openSeconds,
                 'error' => $exception->kind(),

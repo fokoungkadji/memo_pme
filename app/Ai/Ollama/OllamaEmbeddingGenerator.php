@@ -44,7 +44,7 @@ final class OllamaEmbeddingGenerator implements EmbeddingGenerator
 
         foreach (array_chunk($texts, $this->batchSize) as $batch) {
             $startedAt = hrtime(true);
-            $data = $this->client->postJson(self::PATH, ['model' => $this->model, 'input' => $batch] + OllamaPayload::keepAlive($this->keepAlive));
+            $data = $this->client->postJson(self::PATH, ['model' => $this->model, 'input' => $batch] + OllamaPayload::keepAlive($this->keepAlive), 'embed');
             array_push($vectors, ...$this->vectors($data, count($batch)));
 
             $tokens = OllamaPayload::counter($data, 'prompt_eval_count');

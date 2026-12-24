@@ -28,7 +28,7 @@ final class OllamaTextGenerator implements TextGenerator
     public function generate(array $messages, ?GenerationOptions $options = null): GenerationResult
     {
         $startedAt = hrtime(true);
-        $data = $this->client->postJson(self::PATH, $this->payload($messages, $options, stream: false));
+        $data = $this->client->postJson(self::PATH, $this->payload($messages, $options, stream: false), 'chat');
 
         return $this->result(OllamaPayload::string($data, 'message.content'), $data, $startedAt);
     }
@@ -40,7 +40,7 @@ final class OllamaTextGenerator implements TextGenerator
     public function stream(array $messages, ?GenerationOptions $options = null): Generator
     {
         $startedAt = hrtime(true);
-        $lines = $this->client->postStream(self::PATH, $this->payload($messages, $options, stream: true));
+        $lines = $this->client->postStream(self::PATH, $this->payload($messages, $options, stream: true), 'stream');
 
         return $this->chunks($lines, $startedAt);
     }

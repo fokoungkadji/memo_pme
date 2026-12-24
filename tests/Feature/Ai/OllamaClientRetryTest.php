@@ -2,9 +2,12 @@
 
 namespace Tests\Feature\Ai;
 
+use App\Ai\Data\ChatMessage;
 use App\Ai\Exceptions\AiProviderException;
 use App\Ai\Exceptions\AiQuotaExceededException;
 use App\Ai\Ollama\OllamaClient;
+use App\Ai\Ollama\OllamaEmbeddingGenerator;
+use App\Ai\Ollama\OllamaTextGenerator;
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Exception\ConnectTimeoutException;
 use GuzzleHttp\Exception\NetworkTimeoutException;
@@ -213,13 +216,55 @@ class OllamaClientRetryTest extends TestCase
         $retries = array_values(array_filter($logged, fn (MessageLogged $event): bool => $event->level === 'warning'));
         $this->assertCount(2, $retries);
         $this->assertSame(
-            ['provider' => 'ollama', 'model' => 'modele-test', 'operation' => 'llm', 'error' => 'quota_exceeded', 'status' => 503, 'attempt' => 1, 'max_attempts' => 3, 'delay_ms' => 500],
-            array_intersect_key($retries[0]->context, array_flip(['provider', 'model', 'operation', 'error', 'status', 'attempt', 'max_attempts', 'delay_ms'])),
+            ['provider' => 'ollama', 'model' => 'modele-test', 'operation' => 'chat', 'section' => 'llm', 'error' => 'quota_exceeded', 'status' => 503, 'attempt' => 1, 'max_attempts' => 3, 'delay_ms' => 500],
+            array_intersect_key($retries[0]->context, array_flip(['provider', 'model', 'operation', 'section', 'error', 'status', 'attempt', 'max_attempts', 'delay_ms'])),
         );
 
         foreach ($logged as $event) {
             $this->assertStringNotContainsString(self::SECRET, $event->message.json_encode($event->context));
             $this->assertStringNotContainsString('cle-secrete-123', $event->message.json_encode($event->context));
+        }
+    }
+
+    /**
+     * Le journal des nouvelles tentatives nomme l'opération comme celui des échecs
+     * (AiFailureLogger) : « chat », « stream » ou « embed ».
+     *
+     * @return array<string, array{\Closure(): mixed, string, string}>
+     */
+    public static function operations(): array
+    {
+        return [
+            'génération complète' => [fn (): mixed => new OllamaTextGenerator(OllamaClient::fromConfig('llm'), 'modele-test')->generate([ChatMessage::user('Bonjour')]), 'chat', 'llm'],
+            'génération en flux' => [fn (): mixed => new OllamaTextGenerator(OllamaClient::fromConfig('llm'), 'modele-test')->stream([ChatMessage::user('Bonjour')])->current(), 'stream', 'llm'],
+            'embeddings' => [fn (): mixed => new OllamaEmbeddingGenerator(OllamaClient::fromConfig('embeddings'), 'modele-test', 4, 16)->embed('Bonjour'), 'embed', 'embeddings'],
+        ];
+    }
+
+    /**
+     * @param  \Closure(): mixed  $call
+     */
+    #[DataProvider('operations')]
+    public function test_the_retry_log_names_the_same_operation_as_the_failure_log(\Closure $call, string $operation, string $section): void
+    {
+        $logged = [];
+        Event::listen(MessageLogged::class, function (MessageLogged $event) use (&$logged): void {
+            $logged[] = $event;
+        });
+        Http::fake(fn () => Http::response([], 503));
+
+        try {
+            $call();
+            $this->fail('Une AiProviderException était attendue.');
+        } catch (AiProviderException) {
+        }
+
+        $retries = array_values(array_filter($logged, fn (MessageLogged $event): bool => $event->level === 'warning'));
+        $this->assertNotEmpty($retries);
+
+        foreach ($retries as $retry) {
+            $this->assertSame($operation, $retry->context['operation']);
+            $this->assertSame($section, $retry->context['section']);
         }
     }
 

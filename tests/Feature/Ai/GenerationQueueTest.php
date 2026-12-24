@@ -7,10 +7,12 @@ use App\Ai\Exceptions\AiQueueTimeoutException;
 use App\Ai\Queue\GenerationQueue;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Sleep;
 use LogicException;
 use Tests\Fixtures\ScriptedTextGenerator;
@@ -351,6 +353,103 @@ class GenerationQueueTest extends TestCase
 
         $this->assertSame(['running' => 0, 'waiting' => 0], $queue->snapshot());
         $this->assertSame(1, DB::table('ai_queue_tickets')->count());
+    }
+
+    public function test_a_full_queue_is_logged_as_a_warning(): void
+    {
+        $logged = $this->listenToLogs();
+        $queue = $this->queue();
+        $queue->awaitTurn($queue->enter());
+        $queue->enter();
+        $queue->enter();
+
+        try {
+            $queue->enter(userId: null);
+        } catch (AiQueueTimeoutException) {
+        }
+
+        $this->assertQueueRefusalLogged($logged, 'full');
+    }
+
+    public function test_a_wait_that_is_too_long_is_logged_as_a_warning(): void
+    {
+        $logged = $this->listenToLogs();
+        $queue = $this->queue();
+        $queue->awaitTurn($queue->enter());
+
+        try {
+            $queue->awaitTurn($queue->enter());
+        } catch (AiQueueTimeoutException) {
+        }
+
+        $this->assertQueueRefusalLogged($logged, 'waited_too_long');
+        $this->assertGreaterThanOrEqual(0, $logged->events[0]->context['duration_ms']);
+    }
+
+    public function test_a_lost_place_is_logged_as_a_warning(): void
+    {
+        $logged = $this->listenToLogs();
+        $queue = $this->queue();
+        $ticket = $queue->enter();
+        $queue->release($ticket);
+
+        try {
+            $queue->awaitTurn($ticket);
+        } catch (AiQueueTimeoutException) {
+        }
+
+        $this->assertQueueRefusalLogged($logged, 'lost_place');
+    }
+
+    public function test_a_contended_lock_is_logged_as_a_warning(): void
+    {
+        $logged = $this->listenToLogs();
+        $lock = Cache::lock('ai-queue:enter', 60);
+        $lock->get();
+
+        try {
+            $this->queue()->enter();
+        } catch (AiQueueTimeoutException) {
+        } finally {
+            $lock->release();
+        }
+
+        $this->assertQueueRefusalLogged($logged, 'lock_contended');
+    }
+
+    public function test_a_question_served_normally_logs_nothing(): void
+    {
+        $logged = $this->listenToLogs();
+
+        $this->queue()->run(fn (): string => 'ok');
+
+        $this->assertSame([], $logged->events);
+    }
+
+    private function listenToLogs(): object
+    {
+        $logged = new class
+        {
+            /** @var list<MessageLogged> */
+            public array $events = [];
+        };
+        Event::listen(MessageLogged::class, function (MessageLogged $event) use ($logged): void {
+            $logged->events[] = $event;
+        });
+
+        return $logged;
+    }
+
+    private function assertQueueRefusalLogged(object $logged, string $reason): void
+    {
+        $this->assertCount(1, $logged->events);
+        $event = $logged->events[0];
+        $this->assertSame('warning', $event->level);
+        $this->assertSame('Appel à l’IA échoué.', $event->message);
+        $this->assertSame('queue', $event->context['operation']);
+        $this->assertSame('queue_timeout', $event->context['error']);
+        $this->assertSame($reason, $event->context['reason']);
+        $this->assertSame(config('ai.llm.model'), $event->context['model']);
     }
 
     private function queue(): GenerationQueue
