@@ -36,6 +36,7 @@ class DocumentIndexer
     public function __construct(
         private readonly TextChunker $chunker,
         private readonly ChunkEmbeddingText $embeddingText,
+        private readonly IndexingTimer $timer,
     ) {}
 
     /**
@@ -44,7 +45,7 @@ class DocumentIndexer
      */
     public function prepare(int $documentId, string $run): bool
     {
-        return $this->guard(function () use ($documentId, $run): bool {
+        $prepared = $this->guard(function () use ($documentId, $run): bool {
             $claimed = Document::query()
                 ->whereKey($documentId)
                 ->where('extraction_status', ExtractionStatus::Completed->value)
@@ -102,6 +103,13 @@ class DocumentIndexer
                 return true;
             });
         });
+
+        if ($prepared) {
+            // Les calculs d'embeddings commencent : point de départ de l'estimation du temps restant.
+            $this->timer->markStarted($run);
+        }
+
+        return $prepared;
     }
 
     /**
