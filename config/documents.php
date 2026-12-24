@@ -90,6 +90,12 @@ return [
     'indexing' => [
         // Clics sur « Réessayer l'indexation » par minute et par utilisateur.
         'retries_per_minute' => 5,
+
+        // Minutes pendant lesquelles un document extrait mais pas encore indexé est surveillé (wire:poll).
+        // Au-delà, la liste affiche « En attente d'indexation » sans se rafraîchir : sans cela, un document
+        // jamais pris en charge (ancien document avant `documents:index-pending`) ferait tourner le poll sans fin.
+        // Une variable vide (`.env.example`, CI) vaut la valeur par défaut.
+        'watch_minutes' => max(1, (int) (env('DOCUMENT_INDEXING_WATCH_MINUTES') ?: 10)),
     ],
 
 ];

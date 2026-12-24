@@ -119,6 +119,7 @@ jobs:
           RAG_INDEX_PAUSE_MAX_SECONDS=
           DOCUMENT_DISK=documents
           DOCUMENT_MAX_SIZE_KB=10240
+          DOCUMENT_INDEXING_WATCH_MINUTES=
           BILLING_GATEWAY=simulated
           EOF
           php artisan key:generate

@@ -100,7 +100,7 @@ class DocumentProgressTest extends TestCase
         $running = [
             ['extraction_status' => ExtractionStatus::Pending],
             ['extraction_status' => ExtractionStatus::Processing],
-            ['indexing_status' => IndexingStatus::Pending],
+            ['indexing_status' => IndexingStatus::Pending, 'extracted_at' => now()->subMinute()],
             ['indexing_status' => IndexingStatus::Processing],
         ];
         $settled = [
@@ -116,6 +116,64 @@ class DocumentProgressTest extends TestCase
         foreach ($settled as $attributes) {
             $this->assertFalse(DocumentProgress::for($this->document($attributes))->isInProgress(), json_encode($attributes) ?: '');
         }
+    }
+
+    public function test_a_recently_extracted_document_waiting_for_indexing_is_watched(): void
+    {
+        config(['documents.indexing.watch_minutes' => 10]);
+
+        $progress = DocumentProgress::for($this->document(['extracted_at' => now()->subMinutes(9)]));
+
+        $this->assertSame(DocumentStage::AwaitingIndexing, $progress->stage);
+        $this->assertTrue($progress->isInProgress());
+    }
+
+    public function test_an_old_document_still_waiting_for_indexing_is_no_longer_watched(): void
+    {
+        config(['documents.indexing.watch_minutes' => 10]);
+
+        $progress = DocumentProgress::for($this->document(['extracted_at' => now()->subMinutes(11)]));
+
+        $this->assertSame(DocumentStage::AwaitingIndexing, $progress->stage);
+        $this->assertFalse($progress->isInProgress());
+    }
+
+    public function test_a_document_waiting_for_indexing_without_extraction_date_is_not_watched(): void
+    {
+        $this->assertFalse(DocumentProgress::for($this->document(['extracted_at' => null]))->isInProgress());
+    }
+
+    public function test_the_watch_window_is_configurable(): void
+    {
+        $document = $this->document(['extracted_at' => now()->subMinutes(30)]);
+
+        config(['documents.indexing.watch_minutes' => 10]);
+        $this->assertFalse(DocumentProgress::for($document)->isInProgress());
+
+        config(['documents.indexing.watch_minutes' => 60]);
+        $this->assertTrue(DocumentProgress::for($document)->isInProgress());
+    }
+
+    public function test_an_empty_environment_variable_keeps_the_default_window(): void
+    {
+        putenv('DOCUMENT_INDEXING_WATCH_MINUTES=');
+
+        try {
+            $this->assertSame(10, (require config_path('documents.php'))['indexing']['watch_minutes']);
+        } finally {
+            putenv('DOCUMENT_INDEXING_WATCH_MINUTES');
+        }
+    }
+
+    public function test_a_run_in_progress_is_watched_whatever_the_age_of_the_extraction(): void
+    {
+        $document = $this->document([
+            'indexing_status' => IndexingStatus::Processing,
+            'indexing_total' => 40,
+            'extracted_at' => now()->subDays(3),
+        ]);
+
+        $this->assertTrue(DocumentProgress::for($document)->isInProgress());
     }
 
     public function test_percent_and_counts_come_from_the_chunks(): void

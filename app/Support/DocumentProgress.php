@@ -36,6 +36,7 @@ final readonly class DocumentProgress
         public ?int $percent,
         public ?int $estimatedSecondsRemaining,
         public ?string $failureMessage,
+        private bool $isWatched,
     ) {}
 
     /**
@@ -61,12 +62,29 @@ final readonly class DocumentProgress
             failureMessage: $stage === DocumentStage::IndexingFailed
                 ? ($document->indexing_failure ?? IndexingFailure::Unknown)->message()
                 : null,
+            isWatched: self::isWatched($stage, $document),
         );
     }
 
+    /**
+     * Vrai tant que la page doit se rafraîchir (wire:poll). Un document qui attend son indexation depuis
+     * plus longtemps que `documents.indexing.watch_minutes` après son extraction n'est plus surveillé.
+     */
     public function isInProgress(): bool
     {
-        return $this->stage->isInProgress();
+        return $this->isWatched;
+    }
+
+    private static function isWatched(DocumentStage $stage, Document $document): bool
+    {
+        if ($stage !== DocumentStage::AwaitingIndexing) {
+            return $stage->isInProgress();
+        }
+
+        $extractedAt = $document->extracted_at;
+
+        return $extractedAt !== null
+            && $extractedAt->greaterThan(now()->subMinutes((int) config('documents.indexing.watch_minutes')));
     }
 
     private static function stageOf(Document $document, bool $paused): DocumentStage
