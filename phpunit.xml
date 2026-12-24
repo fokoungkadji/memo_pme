@@ -39,6 +39,7 @@
         <env name="EMBED_PROVIDER" value="fake"/>
         <env name="EMBED_API_URL" value=""/>
         <env name="EMBED_MODEL" value="fake-embed"/>
+        <env name="LOG_CHANNEL" value="null"/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>

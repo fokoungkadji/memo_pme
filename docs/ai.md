@@ -110,7 +110,39 @@ une autre machine.
 | `LLM_TIMEOUT`, `EMBED_TIMEOUT` | Délai de réponse (aussi le silence maximal d'un flux) | `150 s`, `60 s` |
 | `RAG_TOP_K` | Nombre d'extraits envoyés au modèle | `4` |
 
-La liste complète, avec les valeurs par défaut, est dans `config/ai.php` et `.env.example`.
+**Tous les réglages chiffrés.** Une variable absente ou vide prend sa valeur par défaut. Une valeur mal écrite
+(`12abc`, `10.9` pour un entier, `1e3`) ou hors bornes la prend aussi, et `ai:check` (même `--quick`) le signale par
+une ligne `INFO Variable ignorée` qui donne le nom de la variable et la valeur utilisée, jamais la valeur écrite.
+
+| Variable | Défaut | Bornes | Rôle |
+|---|---|---|---|
+| `LLM_TEMPERATURE` | 0.2 | 0 à 2 | créativité de la réponse |
+| `LLM_MAX_TOKENS` | 300 | 1 à 4096 | longueur maximale de la réponse (4096 : contexte du modèle) |
+| `LLM_CONNECT_TIMEOUT`, `EMBED_CONNECT_TIMEOUT` | 10 s | 1 à 60 | délai de connexion |
+| `LLM_TIMEOUT` | 150 s | 1 à 170 | délai de réponse et silence maximal du flux (sous les 180 s du navigateur) |
+| `EMBED_TIMEOUT` | 60 s | 1 à 300 | délai de réponse des embeddings |
+| `LLM_KEEP_ALIVE`, `EMBED_KEEP_ALIVE` | vide (le serveur décide) | durée Ollama (`10m`, `1h30m`) ou secondes (`-1`, `0`) | durée de présence du modèle en mémoire ; une autre valeur est refusée par `AiConfiguration` |
+| `LLM_RETRY_MAX_ATTEMPTS`, `EMBED_RETRY_MAX_ATTEMPTS` | 2, 3 | 1 à 5 | appels au plus (1 = aucune nouvelle tentative) |
+| `LLM_RETRY_BASE_DELAY_MS`, `EMBED_RETRY_BASE_DELAY_MS` | 500, 300 | 1 à 10000 | première attente, doublée à chaque essai |
+| `LLM_RETRY_MAX_DELAY_MS`, `EMBED_RETRY_MAX_DELAY_MS` | 2000 | 1 à 30000 | plafond de l'attente |
+| `EMBED_DIM` | aucun | 1 à 16383 | taille des vecteurs ; mal écrite ou hors bornes : refusée par `AiConfiguration` |
+| `EMBED_BATCH_SIZE` | 16 | 1 à 256 | textes par requête d'embeddings |
+| `EMBED_DOCUMENT_PREFIX`, `EMBED_QUERY_PREFIX` | `search_document:`, `search_query:` | texte ; vide = aucun préfixe | préfixes de tâche de nomic-embed-text |
+| `AI_CIRCUIT_FAILURES` | 3 | 1 à 20 | pannes avant d'ouvrir le disjoncteur |
+| `AI_CIRCUIT_OPEN_SECONDS` | 15 s | 1 à 600 | durée d'ouverture du disjoncteur |
+| `AI_QUEUE_MAX_WAITING` | 2 | 1 à 10 | questions en attente derrière celle en cours (chacune occupe un processus PHP-FPM) |
+| `AI_QUEUE_MAX_WAIT_SECONDS` | 90 s | 1 à 170 | attente maximale dans la file |
+| `RAG_TOP_K` | 4 | 1 à 20 | extraits envoyés au modèle |
+| `RAG_CHUNK_CHARACTERS` | 500 | 50 à 5000 | taille visée d'un morceau |
+| `RAG_CHUNK_MAX_CHARACTERS` | le double | 50 à 10000 | taille maximale d'un morceau |
+| `RAG_CHUNK_OVERLAP` | 80 | 0 à 2000 | chevauchement de deux morceaux voisins |
+| `RAG_INDEX_CHUNKS_PER_JOB` | 4 | 1 à 32 | morceaux par lot d'indexation (un lot doit finir en 55 s) |
+| `RAG_INDEX_QUEUE` | `default` | nom de file | file des jobs d'indexation |
+| `RAG_INDEX_PAUSE` | actif | `true` ou `false` | pause de l'indexation pendant le chat |
+| `RAG_INDEX_PAUSE_DELAY_SECONDS` | 10 s | 1 à 120 | attente avant de revérifier le chat |
+| `RAG_INDEX_PAUSE_MAX_SECONDS` | 600 s | 1 à 1800 | pause maximale |
+
+Les noms et les valeurs d'exemple sont aussi dans `.env.example`.
 
 **Passer au modèle de secours** (deux fois plus rapide, moins fiable : `docs/deploy.md` § 7) : sur la VM, mettre
 `LLM_MODEL=qwen2.5:1.5b` dans `shared/.env`, vider le cache de configuration, relancer le worker (`memo-queue`) et
@@ -132,6 +164,12 @@ Une seule famille d'exceptions (`App\Ai\Exceptions\AiProviderException`), class�
 le corps de la réponse ou une clé. L'utilisateur ne voit que `lang/fr/ai.php` (via `AiErrorMessage`) ;
 le détail technique va dans le journal (une ligne par erreur).
 
+Une **erreur de configuration** (modèle absent d'Ollama, clé refusée en 401 ou 403) ne se corrige pas en réessayant :
+elle n'est jamais retentée, ne compte pas pour le disjoncteur, et le journal l'écrit au niveau `error` avec son propre
+message, « Configuration de l'IA à corriger. » (champ `error` = `configuration`), pour la repérer d'un coup d'œil
+(`grep 'Configuration de l' storage/logs/laravel.log`). Le champ `provider_error` (texte d'erreur d'Ollama) est filtré,
+tronqué à 120 caractères, sans la clé ni les identifiants d'une adresse (`http://utilisateur:motdepasse@…`).
+
 Nouvelles tentatives : 2 appels au plus pour la génération, 3 pour les embeddings, attente 500 ms (300 ms) qui double,
 plafonnée à 2 s ; un `Retry-After` du serveur peut l'allonger dans ce plafond. Seules les erreurs qui arrivent
 **avant le premier octet** sont retentées : après, le texte est déjà en route vers l'utilisateur. « Embeddings
@@ -143,7 +181,8 @@ seulement » : la demande est courte et sans effet de bord.
 | Erreur 503 d'Ollama | `unavailable` | oui | oui | idem |
 | Autre erreur 5xx | `unavailable` | embeddings seulement | oui | idem |
 | 429, ou 503 « server busy » | `quota_exceeded` | oui | non | « L'assistant est très sollicité en ce moment. Réessayez dans une minute. » |
-| Modèle introuvable (404), refus (401, 403, 4xx), champ `error` | `unavailable` | non | non | « … momentanément indisponible… » |
+| Modèle introuvable (404), accès refusé (401, 403) : **erreur de configuration** | `unavailable` (journal : `error` = `configuration`) | non | non | « L'assistant est indisponible pour le moment. » (aucun délai promis) |
+| Autre refus (400…), champ `error` | `unavailable` | non | non | « … momentanément indisponible… » |
 | Disjoncteur ouvert | `unavailable` | non (aucun appel part) | — | idem |
 | Délai de connexion dépassé | `timeout` | embeddings seulement | oui | « L'assistant met trop de temps à répondre. Réessayez dans un instant. » |
 | Silence trop long, ou durée totale dépassée | `timeout` | non | non | idem |
@@ -152,6 +191,18 @@ seulement » : la demande est courte et sans effet de bord.
 | Réponse illisible, champ manquant, mauvaise dimension | `invalid_response` | non | non | « L'assistant a renvoyé une réponse inutilisable. Réessayez dans un instant. » |
 | File pleine, ou attente de plus de 90 s | `queue_timeout` | non | — | « De nombreuses questions sont en cours. Réessayez dans une minute. » |
 | Crédits épuisés | (hors famille : `InsufficientCreditsException`) | — | : | message propre aux crédits |
+
+**Journal** (`storage/logs/laravel.log`, jamais de prompt, de texte ni de clé) :
+
+| Message | Niveau | Quand |
+|---|---|---|
+| « Appel à l'IA échoué. » | `error` (`warning` pour un quota ou un refus de la file) | une ligne par appel qui échoue ; champs `provider`, `model`, `operation`, `error`, `status`, `attempts`, `duration_ms`, `phase` |
+| « Configuration de l'IA à corriger. » | `error` | modèle introuvable, 401 ou 403 (`error` = `configuration`) |
+| « Appel au fournisseur d'IA retenté. » | `warning` | avant chaque nouvelle tentative ; `attempt`, `max_attempts`, `delay_ms` |
+| « Fournisseur d'IA mis de côté après plusieurs pannes. » | `error` | ouverture du disjoncteur ; `section`, `consecutive_failures`, `open_seconds` |
+
+`operation` vaut toujours `chat`, `stream`, `embed` ou `queue` (refus de la file, avec `reason` : `full`, `waited_too_long`,
+`lost_place`, `lock_contended`) ; `section` (`llm`, `embeddings`) nomme le bloc de `config/ai.php` et le disjoncteur.
 
 **Disjoncteur** : un par section (génération, embeddings), partagé entre les processus par le cache. 3 pannes du
 serveur en 2 minutes l'ouvrent 15 s ; ensuite un seul appel d'essai passe, un succès le referme. Un délai de génération,
@@ -176,7 +227,7 @@ corpus et réponses : [`scripts/llm-bench/RAPPORT.md`](../scripts/llm-bench/RAP
 | Extraits | 4 de ≈ 500 caractères | Le goulot est la **lecture du prompt**, pas la génération : la longueur des extraits compte plus que leur nombre. |
 | `num_thread`, `num_ctx` (4096) | défauts | 3 threads : +40 % d'attente ; 2048 : aucun gain, risque de couper la consigne. |
 | Flash attention, cache KV `f16` | défauts | Flash attention : lecture 10 à 15 % plus rapide ; KV `q8_0` : 200 Mo de moins mais génération 20 % plus lente. |
-| `OLLAMA_MAX_LOADED_MODELS=2`, `OLLAMA_KEEP_ALIVE=-1`, préchauffage | sur la VM | Avec un seul modèle chargé, chaque embedding déchargeait le chat (+4 à 8 s par question). Les deux modèles occupent ≈ 3 Go, il reste plus de 4 Go. |
+| `OLLAMA_MAX_LOADED_MODELS=2`, `OLLAMA_KEEP_ALIVE=-1`, préchauffage | sur la VM | Avec un seul modèle chargé, chaque embedding déchargeait le chat (+4 à 8 s par question). Les deux modèles occupent ≈ 3 Go ; il reste ≈ 3,7 Go de mémoire disponible (mesuré le 24/12/2026). |
 | `OLLAMA_NUM_PARALLEL=1` | sur la VM | Le CPU est saturé par une seule génération : la file d'attente de l'application remplace l'attente muette d'Ollama. |
 | Pool PHP-FPM | 6 processus | Chaque personne en attente en occupe un : 1 en cours + 2 en attente = 3 occupés, 3 libres pour le reste du site. |
 
@@ -206,7 +257,9 @@ sortie `0` si tout va bien, `1` dès qu'un `KO` apparaît (utilisable par un con
 |---|---|
 | Configuration de la génération, des embeddings | `AiConfiguration` : fournisseur, adresse de base, modèle, `EMBED_DIM` ; chaque bloc est vérifié seul |
 | Colonne VECTOR | `EMBED_DIM` égale la taille de la colonne `document_chunks.embedding` |
+| Variable ignorée (`INFO`) | une ligne par variable du `.env` mal écrite ou hors bornes : son nom, les valeurs acceptées, la valeur utilisée (même avec `--quick`) |
 | Disjoncteur (génération, embeddings) | `OK` fermé, `INFO` en essai, `KO` ouvert (lecture seule, ne change rien) |
+| Modèle de génération, d'embeddings | le modèle est installé dans Ollama (`/api/tags`) : `KO` s'il manque, avec la commande `ollama pull` à lancer, et la mesure est sautée ; vérifié même quand la file est occupée ou le disjoncteur ouvert ; `INFO` si `/api/tags` ne répond pas |
 | Embedding court | un vrai appel ; dimensions reçues égales à `EMBED_DIM` ; durée ; modèle déjà chargé ou non (`/api/ps`) |
 | File d'attente | questions en cours et en attente (lecture seule) |
 | Génération courte | 8 tokens en streaming : temps avant le premier morceau, temps total, tokens, modèle déjà chargé ou non |
@@ -219,7 +272,8 @@ Options :
   utilisateur ; l'embedding est toujours mesuré.
 
 Le diagnostic ne passe pas par la file (il doit marcher même quand elle est bloquée) et ses deux appels comptent
-dans le disjoncteur comme tout appel réel. Si `/api/ps` ne répond pas, c'est une ligne `INFO`, pas un échec.
+dans le disjoncteur comme tout appel réel. Si `/api/ps` ou `/api/tags` ne répond pas, c'est une ligne `INFO`, pas un échec
+(ces lectures ne comptent pas pour le disjoncteur).
 Aucune clé, aucun identifiant d'adresse (seuls schéma, hôte et port s'affichent), aucun texte envoyé ou reçu.
 
 Exemple (poste de développement, modèles déjà chargés) :
@@ -229,9 +283,11 @@ OK   Configuration de la génération : ollama, modèle llama3.2, serveur http:/
 OK   Configuration des embeddings : ollama, modèle nomic-embed-text, serveur http://localhost:11434
 OK   Colonne VECTOR de document_chunks : 768 dimensions, comme EMBED_DIM
 OK   Disjoncteur des embeddings : fermé
+OK   Modèle d'embeddings : nomic-embed-text installé dans Ollama
 OK   Embedding court : 768 dimensions en 473 ms (modèle déjà chargé)
 OK   Disjoncteur de la génération : fermé
 OK   File d'attente : 0 en cours, 0 en attente
+OK   Modèle de génération : llama3.2 installé dans Ollama
 OK   Génération courte : premier morceau en 926 ms, total 2,6 s, 8 tokens (modèle déjà chargé)
 
 Tout est en ordre.
@@ -357,8 +413,8 @@ limite de `nomic-embed-text` en français à suivre à la tâche 20.
 | Variable (facultative) | Défaut | Rôle |
 |---|---|---|
 | `RAG_INDEX_PAUSE` | actif | `false` désactive la pause |
-| `RAG_INDEX_PAUSE_DELAY_SECONDS` | 10 (plafond 120) | attente avant de revérifier le chat |
-| `RAG_INDEX_PAUSE_MAX_SECONDS` | 600 (plafond 1800) | pause maximale avant reprise forcée |
+| `RAG_INDEX_PAUSE_DELAY_SECONDS` | 10 (de 1 à 120 ; hors bornes : 10) | attente avant de revérifier le chat |
+| `RAG_INDEX_PAUSE_MAX_SECONDS` | 600 (de 1 à 1800 ; hors bornes : 600) | pause maximale avant reprise forcée |
 
 **Commandes** (toutes : `--dry-run`, `--concurrency=3` documents à la fois, `--max-wait=900` s avant d'abandonner si aucune place ne se libère) :
 

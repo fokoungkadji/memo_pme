@@ -264,6 +264,69 @@ class OllamaClientErrorsTest extends TestCase
         $this->assertStringNotContainsString('cle-secrete-123', (string) $exception->providerError);
     }
 
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function errorsWithUrlCredentials(): array
+    {
+        return [
+            'utilisateur et mot de passe' => ['Post "http://admin:mot2passe@ollama:11434/api/chat": dial tcp', 'mot2passe'],
+            'utilisateur seul' => ['upstream https://jeton-secret@proxy.local/api failed', 'jeton-secret'],
+            'schéma en majuscules' => ['HTTP://u:p4ss@h/api refused', 'p4ss'],
+            'mot de passe avec une barre oblique' => ['dial http://user:pa/ss@proxy:3128 failed', 'pa/ss'],
+            'mot de passe avec un arobase' => ['dial http://user:p@ssw0rd@proxy:3128 failed', 'ssw0rd'],
+        ];
+    }
+
+    #[DataProvider('errorsWithUrlCredentials')]
+    public function test_url_credentials_are_removed_from_the_error_field(string $error, string $secret): void
+    {
+        Http::fake(['*' => Http::response(['error' => $error], 500)]);
+
+        $exception = $this->catchJson();
+
+        $this->assertNotNull($exception->providerError);
+        $this->assertStringNotContainsString($secret, $exception->providerError);
+        $this->assertStringContainsString('://', $exception->providerError);
+    }
+
+    public function test_url_credentials_are_removed_from_an_error_line_of_the_stream(): void
+    {
+        $exception = $this->catchStreamLines(['{"error":"proxy http://u:secret9@h/api down"}'."\n"]);
+
+        $this->assertStringNotContainsString('secret9', (string) $exception->providerError);
+    }
+
+    /**
+     * @return array<string, array{int, bool}>
+     */
+    public static function configurationStatuses(): array
+    {
+        return [
+            'modèle introuvable (404)' => [404, true],
+            'non authentifié (401)' => [401, true],
+            'accès refusé (403)' => [403, true],
+            'demande invalide (400)' => [400, false],
+            'erreur serveur (500)' => [500, false],
+            'quota (429)' => [429, false],
+        ];
+    }
+
+    #[DataProvider('configurationStatuses')]
+    public function test_a_missing_model_or_a_refused_access_is_a_configuration_error(int $status, bool $misconfigured): void
+    {
+        Http::fake(['*' => Http::response(['error' => 'x'], $status)]);
+
+        $exception = $this->catchJson();
+
+        $this->assertSame($misconfigured, $exception->isMisconfiguration());
+
+        if ($misconfigured) {
+            $this->assertSame(AiRetry::Never, $exception->retry);
+            $this->assertFalse($exception->isOutage());
+        }
+    }
+
     public function test_a_body_that_is_not_json_gives_no_error_text(): void
     {
         Http::fake(['*' => Http::response('<html>'.self::SECRET.'</html>', 502)]);

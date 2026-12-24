@@ -104,6 +104,8 @@ jobs:
           EMBED_RETRY_MAX_ATTEMPTS=3
           EMBED_RETRY_BASE_DELAY_MS=300
           EMBED_RETRY_MAX_DELAY_MS=2000
+          EMBED_DOCUMENT_PREFIX=search_document:
+          EMBED_QUERY_PREFIX=search_query:
           AI_CIRCUIT_FAILURES=3
           AI_CIRCUIT_OPEN_SECONDS=15
           AI_QUEUE_MAX_WAITING=2

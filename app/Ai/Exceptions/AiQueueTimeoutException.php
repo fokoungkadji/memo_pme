@@ -10,14 +10,22 @@ final class AiQueueTimeoutException extends AiProviderException
 {
     public const string PROVIDER = 'file d’attente';
 
+    /**
+     * Cause du refus, écrite dans le journal : full, waited_too_long, lost_place, lock_contended.
+     */
+    private function __construct(string $message, public readonly string $reason)
+    {
+        parent::__construct($message, self::PROVIDER);
+    }
+
     public static function full(int $maxWaiting): self
     {
-        return new self("La file d’attente des questions est pleine ({$maxWaiting} personnes en attente).", self::PROVIDER);
+        return new self("La file d’attente des questions est pleine ({$maxWaiting} personnes en attente).", 'full');
     }
 
     public static function waitedTooLong(int $seconds): self
     {
-        return new self("Le tour de la question n’est pas venu après {$seconds} s d’attente.", self::PROVIDER);
+        return new self("Le tour de la question n’est pas venu après {$seconds} s d’attente.", 'waited_too_long');
     }
 
     /**
@@ -25,7 +33,7 @@ final class AiQueueTimeoutException extends AiProviderException
      */
     public static function lostPlace(): self
     {
-        return new self('La place dans la file d’attente a été perdue (ticket supprimé pendant l’attente).', self::PROVIDER);
+        return new self('La place dans la file d’attente a été perdue (ticket supprimé pendant l’attente).', 'lost_place');
     }
 
     /**
@@ -33,7 +41,7 @@ final class AiQueueTimeoutException extends AiProviderException
      */
     public static function lockContended(): self
     {
-        return new self('Le verrou de la file d’attente est resté occupé : impossible de prendre une place.', self::PROVIDER);
+        return new self('Le verrou de la file d’attente est resté occupé : impossible de prendre une place.', 'lock_contended');
     }
 
     public function kind(): string

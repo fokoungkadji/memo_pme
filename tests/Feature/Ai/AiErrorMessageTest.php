@@ -40,8 +40,10 @@ class AiErrorMessageTest extends TestCase
             'durée totale' => [AiTimeoutException::totalDurationExceeded('ollama'), 'L’assistant met trop de temps à répondre. Réessayez dans un instant.'],
             'connexion refusée' => [AiProviderUnavailableException::connectionRefused('ollama'), 'L’assistant est momentanément indisponible. Réessayez dans quelques minutes.'],
             'erreur 5xx' => [AiProviderUnavailableException::serverError('ollama', 500, null, self::TECHNICAL_ERROR), 'L’assistant est momentanément indisponible. Réessayez dans quelques minutes.'],
-            'modèle introuvable' => [AiProviderUnavailableException::modelNotFound('ollama', self::TECHNICAL_ERROR), 'L’assistant est momentanément indisponible. Réessayez dans quelques minutes.'],
-            'accès refusé' => [AiProviderUnavailableException::rejected('ollama', 401, self::TECHNICAL_ERROR), 'L’assistant est momentanément indisponible. Réessayez dans quelques minutes.'],
+            'modèle introuvable' => [AiProviderUnavailableException::modelNotFound('ollama', self::TECHNICAL_ERROR), 'L’assistant est indisponible pour le moment.'],
+            'non authentifié' => [AiProviderUnavailableException::rejected('ollama', 401, self::TECHNICAL_ERROR), 'L’assistant est indisponible pour le moment.'],
+            'accès refusé' => [AiProviderUnavailableException::rejected('ollama', 403, self::TECHNICAL_ERROR), 'L’assistant est indisponible pour le moment.'],
+            'demande invalide' => [AiProviderUnavailableException::rejected('ollama', 400, self::TECHNICAL_ERROR), 'L’assistant est momentanément indisponible. Réessayez dans quelques minutes.'],
             'erreur signalée' => [AiProviderUnavailableException::reportedError('ollama', self::TECHNICAL_ERROR), 'L’assistant est momentanément indisponible. Réessayez dans quelques minutes.'],
             'disjoncteur ouvert' => [AiProviderUnavailableException::circuitOpen('ollama'), 'L’assistant est momentanément indisponible. Réessayez dans quelques minutes.'],
             'erreur réseau' => [AiNetworkException::failed('ollama'), 'L’assistant est momentanément indisponible. Réessayez dans quelques minutes.'],
@@ -71,6 +73,14 @@ class AiErrorMessageTest extends TestCase
 
         $this->assertSame(0, preg_match('/\d{3}/', $message), 'Aucun code numérique dans le message.');
         $this->assertNotSame($exception->getMessage(), $message);
+    }
+
+    public function test_a_configuration_error_promises_no_delay(): void
+    {
+        $message = AiErrorMessage::for(AiProviderUnavailableException::modelNotFound('ollama'));
+
+        $this->assertStringNotContainsString('Réessayez', $message);
+        $this->assertStringNotContainsString('minute', $message);
     }
 
     public function test_every_exception_class_of_the_ai_layer_is_covered_by_a_message(): void

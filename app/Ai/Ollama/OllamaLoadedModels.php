@@ -5,8 +5,9 @@ namespace App\Ai\Ollama;
 use App\Ai\Exceptions\AiProviderException;
 
 /**
- * Dit si un modèle est déjà en mémoire dans Ollama (/api/ps). Sert aux diagnostics :
- * un modèle déjà chargé répond en quelques secondes, un modèle à charger en demande dix de plus.
+ * Modèles d'Ollama, pour les diagnostics : installés (/api/tags ; un modèle absent fait
+ * échouer toute demande en 404) et déjà en mémoire (/api/ps ; un modèle déjà chargé répond
+ * en quelques secondes, un modèle à charger en demande dix de plus).
  */
 final readonly class OllamaLoadedModels
 {
@@ -19,8 +20,21 @@ final readonly class OllamaLoadedModels
      */
     public function isLoaded(string $model): bool
     {
+        return $this->isListed('/api/ps', $model);
+    }
+
+    /**
+     * @throws AiProviderException si Ollama ne répond pas ou répond mal
+     */
+    public function isInstalled(string $model): bool
+    {
+        return $this->isListed('/api/tags', $model);
+    }
+
+    private function isListed(string $path, string $model): bool
+    {
         $wanted = $this->withTag($model);
-        $models = $this->client->getJson('/api/ps')['models'] ?? [];
+        $models = $this->client->getJson($path)['models'] ?? [];
 
         foreach (is_array($models) ? $models : [] as $loaded) {
             if (! is_array($loaded)) {

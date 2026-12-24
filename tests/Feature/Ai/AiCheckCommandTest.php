@@ -77,6 +77,55 @@ class AiCheckCommandTest extends TestCase
         $this->embeddings->assertEmbedded('Bonjour, ceci est un test de diagnostic.');
     }
 
+    public function test_each_ignored_variable_is_an_information_line_with_the_value_used_in_both_modes(): void
+    {
+        Config::set('ai.ignored_variables', [
+            ['variable' => 'LLM_TIMEOUT', 'used' => '150', 'expected' => 'un entier de 1 à 170'],
+            ['variable' => 'RAG_INDEX_PAUSE', 'used' => 'true', 'expected' => 'true ou false'],
+        ]);
+
+        foreach ([[], ['--quick' => true]] as $options) {
+            $output = $this->check($options);
+
+            $this->assertSame(0, $output['code']);
+            $this->assertStringContainsString(
+                'INFO Variable ignorée'.self::NBSP.': LLM_TIMEOUT mal écrite ou hors bornes (attendu'.self::NBSP.': un entier de 1 à 170), valeur utilisée'.self::NBSP.': 150',
+                $output['text'],
+            );
+            $this->assertStringContainsString('INFO Variable ignorée'.self::NBSP.': RAG_INDEX_PAUSE mal écrite ou hors bornes', $output['text']);
+        }
+    }
+
+    public function test_no_ignored_variable_means_no_line(): void
+    {
+        Config::set('ai.ignored_variables', []);
+
+        $this->assertStringNotContainsString('Variable ignorée', $this->check(['--quick' => true])['text']);
+    }
+
+    public function test_a_variable_ignored_in_the_env_file_is_reported_without_its_written_value(): void
+    {
+        // env() lit $_SERVER et $_ENV avant getenv() : en CI, le .env y a déjà mis LLM_MAX_TOKENS=300.
+        $previous = [getenv('LLM_MAX_TOKENS'), $_ENV['LLM_MAX_TOKENS'] ?? null, $_SERVER['LLM_MAX_TOKENS'] ?? null];
+        putenv('LLM_MAX_TOKENS=secret-colle-ici');
+        $_ENV['LLM_MAX_TOKENS'] = $_SERVER['LLM_MAX_TOKENS'] = 'secret-colle-ici';
+
+        try {
+            Config::set('ai', require config_path('ai.php'));
+        } finally {
+            putenv($previous[0] === false ? 'LLM_MAX_TOKENS' : "LLM_MAX_TOKENS={$previous[0]}");
+            $this->restoreVariable($_ENV, $previous[1]);
+            $this->restoreVariable($_SERVER, $previous[2]);
+        }
+
+        Config::set('ai.embeddings.dim', 768);
+        $output = $this->check(['--quick' => true]);
+
+        $this->assertStringContainsString('INFO Variable ignorée'.self::NBSP.': LLM_MAX_TOKENS', $output['text']);
+        $this->assertStringContainsString('valeur utilisée'.self::NBSP.': 300', $output['text']);
+        $this->assertStringNotContainsString('secret', $output['text']);
+    }
+
     public function test_it_reports_the_indexing_state_as_information_only(): void
     {
         config(['ai.embeddings.model' => 'nomic-embed-text']);
@@ -143,6 +192,8 @@ class AiCheckCommandTest extends TestCase
             'embeddings : adresse absente' => [['ai.embeddings.provider' => 'ollama', 'ai.embeddings.url' => ''], 'EMBED_API_URL'],
             'embeddings : modèle vide' => [['ai.embeddings.provider' => 'ollama', 'ai.embeddings.url' => 'http://ollama.test', 'ai.embeddings.model' => ''], 'EMBED_MODEL'],
             'embeddings : dimension absente' => [['ai.embeddings.dim' => null], 'EMBED_DIM'],
+            'génération : keep_alive illisible' => [['ai.llm.provider' => 'ollama', 'ai.llm.url' => 'http://ollama.test', 'ai.llm.model' => 'llama3.2', 'ai.llm.keep_alive' => 'abc'], 'LLM_KEEP_ALIVE'],
+            'embeddings : adresse avec /API' => [['ai.embeddings.provider' => 'ollama', 'ai.embeddings.url' => 'http://ollama.test/API', 'ai.embeddings.model' => 'nomic-embed-text'], 'EMBED_API_URL'],
         ];
     }
 
@@ -409,6 +460,79 @@ class AiCheckCommandTest extends TestCase
         $this->assertMatchesRegularExpression('/OK   Génération courte.*premier morceau en .*total .*9 tokens.*\(modèle déjà chargé\)/mu', $output['text']);
     }
 
+    public function test_installed_models_are_ok_lines(): void
+    {
+        $this->useOllama();
+        $this->fakeOllama(loaded: []);
+
+        $output = $this->check();
+
+        $this->assertStringContainsString('OK   Modèle de génération'.self::NBSP.': llama3.2 installé dans Ollama', $output['text']);
+        $this->assertStringContainsString('OK   Modèle d’embeddings'.self::NBSP.': nomic-embed-text installé dans Ollama', $output['text']);
+    }
+
+    public function test_a_missing_generation_model_is_a_ko_even_when_the_queue_is_busy(): void
+    {
+        $this->useOllama();
+        $this->fakeOllama(loaded: [], installed: ['nomic-embed-text:latest']);
+        $this->ticket(started: true);
+
+        $output = $this->check();
+
+        $this->assertSame(1, $output['code']);
+        $this->assertStringContainsString('KO   Modèle de génération'.self::NBSP.': llama3.2 absent d’Ollama', $output['text']);
+        $this->assertStringContainsString('ollama pull llama3.2', $output['text']);
+        $this->assertStringNotContainsString('Tout est en ordre', $output['text']);
+    }
+
+    public function test_a_missing_generation_model_is_a_ko_even_when_the_circuit_is_open(): void
+    {
+        $this->useOllama();
+        $this->fakeOllama(loaded: [], installed: ['nomic-embed-text:latest']);
+        Cache::put('ai:circuit:llm:open', true, 15);
+
+        $output = $this->check();
+
+        $this->assertStringContainsString('KO   Modèle de génération'.self::NBSP.': llama3.2 absent d’Ollama', $output['text']);
+    }
+
+    public function test_a_missing_model_skips_its_measure(): void
+    {
+        $this->useOllama();
+        $this->fakeOllama(loaded: [], installed: []);
+
+        $output = $this->check();
+
+        $this->assertSame(1, $output['code']);
+        $this->assertStringContainsString('KO   Modèle d’embeddings'.self::NBSP.': nomic-embed-text absent d’Ollama', $output['text']);
+        $this->assertStringContainsString('INFO Embedding court'.self::NBSP.': mesure ignorée (modèle absent)', $output['text']);
+        $this->assertStringContainsString('INFO Génération courte'.self::NBSP.': mesure ignorée (modèle absent)', $output['text']);
+        Http::assertNotSent(fn (Request $request): bool => str_ends_with($request->url(), '/api/chat') || str_ends_with($request->url(), '/api/embed'));
+    }
+
+    public function test_an_unreachable_model_list_is_an_info_line_and_the_measures_go_ahead(): void
+    {
+        $this->useOllama();
+        $this->fakeOllama(loaded: [], installed: null);
+
+        $output = $this->check();
+
+        $this->assertSame(0, $output['code']);
+        $this->assertStringContainsString('INFO Modèle de génération'.self::NBSP.': présence inconnue (Ollama ne répond pas à /api/tags)', $output['text']);
+        $this->assertStringContainsString('OK   Génération courte', $output['text']);
+        $this->assertStringContainsString('OK   Embedding court', $output['text']);
+    }
+
+    public function test_quick_does_not_ask_ollama_for_its_models(): void
+    {
+        $this->useOllama();
+        $this->fakeOllama(loaded: []);
+
+        $this->check(['--quick' => true]);
+
+        Http::assertNothingSent();
+    }
+
     public function test_a_model_that_is_not_in_memory_is_reported_as_loaded_on_the_call(): void
     {
         $this->useOllama();
@@ -513,6 +637,20 @@ class AiCheckCommandTest extends TestCase
         return ['code' => $code, 'text' => Artisan::output()];
     }
 
+    /**
+     * @param  array<string, mixed>  $variables
+     */
+    private function restoreVariable(array &$variables, mixed $previous): void
+    {
+        if ($previous === null) {
+            unset($variables['LLM_MAX_TOKENS']);
+
+            return;
+        }
+
+        $variables['LLM_MAX_TOKENS'] = $previous;
+    }
+
     private function ticket(bool $started): void
     {
         DB::table('ai_queue_tickets')->insert([
@@ -544,11 +682,15 @@ class AiCheckCommandTest extends TestCase
 
     /**
      * @param  list<string>|null  $loaded  Modèles que /api/ps annonce ; null : /api/ps est en panne.
+     * @param  list<string>|null  $installed  Modèles que /api/tags annonce ; null : /api/tags est en panne.
      */
-    private function fakeOllama(?array $loaded): void
+    private function fakeOllama(?array $loaded, ?array $installed = ['nomic-embed-text:latest', 'llama3.2:latest']): void
     {
-        Http::fake(function (Request $request) use ($loaded) {
+        Http::fake(function (Request $request) use ($loaded, $installed) {
             return match (true) {
+                str_ends_with($request->url(), '/api/tags') => $installed === null
+                    ? Http::response('boom', 500)
+                    : Http::response(['models' => array_map(fn (string $name): array => ['name' => $name], $installed)]),
                 str_ends_with($request->url(), '/api/ps') => $loaded === null
                     ? Http::response('boom', 500)
                     : Http::response(['models' => array_map(fn (string $name): array => ['name' => $name], $loaded)]),

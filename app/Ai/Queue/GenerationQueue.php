@@ -2,6 +2,7 @@
 
 namespace App\Ai\Queue;
 
+use App\Ai\AiFailureLogger;
 use App\Ai\Exceptions\AiQueueTimeoutException;
 use Closure;
 use Generator;
@@ -42,6 +43,8 @@ final readonly class GenerationQueue
         private int $pollMilliseconds,
         private int $staleSeconds,
         private int $generationSeconds,
+        private ?AiFailureLogger $logger = null,
+        private string $model = '',
     ) {}
 
     public static function fromConfig(): self
@@ -52,6 +55,8 @@ final readonly class GenerationQueue
             pollMilliseconds: max(1, (int) config('ai.queue.poll_ms', 1000)),
             staleSeconds: max(1, (int) config('ai.queue.stale_seconds', 10)),
             generationSeconds: max(1, (int) config('ai.llm.timeout', 150)),
+            logger: new AiFailureLogger,
+            model: (string) config('ai.llm.model'),
         );
     }
 
@@ -62,11 +67,15 @@ final readonly class GenerationQueue
      */
     public function enter(?int $userId = null): GenerationTicket
     {
+        $startedAt = hrtime(true);
+
         try {
             return Cache::lock('ai-queue:enter', self::ENTER_LOCK_SECONDS)
                 ->block(self::ENTER_LOCK_WAIT_SECONDS, fn (): GenerationTicket => $this->createTicket($userId));
         } catch (LockTimeoutException) {
-            throw AiQueueTimeoutException::lockContended();
+            $this->refuse(AiQueueTimeoutException::lockContended(), $startedAt);
+        } catch (AiQueueTimeoutException $exception) {
+            $this->refuse($exception, $startedAt);
         }
     }
 
@@ -80,15 +89,15 @@ final readonly class GenerationQueue
      */
     public function awaitTurn(GenerationTicket $ticket, ?Closure $onWaiting = null): void
     {
-        $startedWaiting = now();
-        $deadline = $startedWaiting->copy()->addSeconds($this->maxWaitSeconds);
+        $startedAt = hrtime(true);
+        $deadline = now()->addSeconds($this->maxWaitSeconds);
 
         while (true) {
             $position = $this->position($ticket);
 
             if ($position === 1) {
                 if (! $this->start($ticket)) {
-                    throw AiQueueTimeoutException::lostPlace();
+                    $this->refuse(AiQueueTimeoutException::lostPlace(), $startedAt);
                 }
 
                 return;
@@ -97,11 +106,11 @@ final readonly class GenerationQueue
             if (now()->greaterThanOrEqualTo($deadline)) {
                 $this->release($ticket);
 
-                throw AiQueueTimeoutException::waitedTooLong($this->maxWaitSeconds);
+                $this->refuse(AiQueueTimeoutException::waitedTooLong($this->maxWaitSeconds), $startedAt);
             }
 
             if (! $this->touch($ticket)) {
-                throw AiQueueTimeoutException::lostPlace();
+                $this->refuse(AiQueueTimeoutException::lostPlace(), $startedAt);
             }
 
             $onWaiting?->__invoke($position);
@@ -214,6 +223,20 @@ final readonly class GenerationQueue
         } finally {
             $this->release($ticket);
         }
+    }
+
+    /**
+     * Journalise le refus (niveau warning, opération « queue ») puis le lève.
+     *
+     * @param  int  $startedAt  Début de la prise de place ou de l'attente, en nanosecondes (hrtime).
+     *
+     * @throws AiQueueTimeoutException
+     */
+    private function refuse(AiQueueTimeoutException $exception, int $startedAt): never
+    {
+        $this->logger?->failed($exception, 'queue', $this->model, $startedAt);
+
+        throw $exception;
     }
 
     private function createTicket(?int $userId): GenerationTicket

@@ -24,6 +24,7 @@ final class AiErrorMessage
     {
         return __('ai.errors.'.match (true) {
             $exception instanceof AiStreamInterruptedException => 'interrupted',
+            $exception->isMisconfiguration() => 'misconfigured',
             $exception instanceof AiQueueTimeoutException => 'queue',
             $exception instanceof AiQuotaExceededException => 'busy',
             $exception instanceof AiTimeoutException => 'timeout',

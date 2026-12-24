@@ -11,6 +11,7 @@ return [
         'busy' => 'L’assistant est très sollicité en ce moment. Réessayez dans une minute.',
         'queue' => 'De nombreuses questions sont en cours. Réessayez dans une minute.',
         'timeout' => 'L’assistant met trop de temps à répondre. Réessayez dans un instant.',
+        'misconfigured' => 'L’assistant est indisponible pour le moment.',
         'unavailable' => 'L’assistant est momentanément indisponible. Réessayez dans quelques minutes.',
         'invalid' => 'L’assistant a renvoyé une réponse inutilisable. Réessayez dans un instant.',
         'interrupted' => 'La réponse a été interrompue. Voici ce qui a pu être généré :',

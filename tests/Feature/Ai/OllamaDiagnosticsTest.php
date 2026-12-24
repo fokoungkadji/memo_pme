@@ -98,6 +98,19 @@ class OllamaDiagnosticsTest extends TestCase
         $this->assertTrue($loaded->isLoaded('llama3.2:latest'));
     }
 
+    public function test_a_model_listed_by_api_tags_is_installed(): void
+    {
+        Http::fake(['ollama.test:11434/api/tags' => Http::response(['models' => [['name' => 'nomic-embed-text:latest', 'model' => 'nomic-embed-text:latest'], ['name' => 'qwen2.5:1.5b']]])]);
+
+        $models = new OllamaLoadedModels(OllamaClient::fromConfig('llm'));
+
+        $this->assertTrue($models->isInstalled('nomic-embed-text'));
+        $this->assertTrue($models->isInstalled('qwen2.5:1.5b'));
+        $this->assertFalse($models->isInstalled('llama3.2'));
+        $this->assertFalse($models->isInstalled('qwen2.5:7b'));
+        Http::assertSent(fn ($request): bool => $request->method() === 'GET' && $request->url() === 'http://ollama.test:11434/api/tags');
+    }
+
     public function test_a_model_that_is_not_listed_is_not_loaded(): void
     {
         Http::fake(['*' => Http::response(['models' => [['name' => 'llama3.2:latest']]])]);

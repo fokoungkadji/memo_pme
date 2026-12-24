@@ -14,15 +14,19 @@ use Illuminate\Support\Facades\Log;
  * durée, moment (avant ou pendant la réponse).
  *
  * N'écrit jamais le prompt, le contenu des documents, le texte déjà reçu (seulement sa
- * longueur) ni la clé. Le champ « error » du serveur (`provider_error`) est déjà filtré
+ * longueur) ni la clé. Une erreur de configuration (modèle introuvable, 401, 403) a son
+ * propre message, « Configuration de l’IA à corriger. », toujours au niveau error. Le champ « error » du serveur (`provider_error`) est déjà filtré
  * et tronqué par OllamaClient.
  */
 final class AiFailureLogger
 {
     private const int NANOSECONDS_PER_MILLISECOND = 1_000_000;
 
+    /** Valeur du champ « error » d'une erreur de configuration (modèle introuvable, 401, 403). */
+    public const string CONFIGURATION_ERROR = 'configuration';
+
     /**
-     * @param  string  $operation  « chat », « stream » ou « embed »
+     * @param  string  $operation  « chat », « stream », « embed » ou « queue » (refus de la file d'attente)
      * @param  int  $startedAt  Départ de l'appel, en nanosecondes (hrtime).
      * @param  int  $partialCharacters  Nombre de caractères déjà reçus quand l'erreur est arrivée.
      */
@@ -36,12 +40,16 @@ final class AiFailureLogger
             'provider' => $exception->provider,
             'model' => $model,
             'operation' => $operation,
-            'error' => $exception->kind(),
+            'error' => $exception->isMisconfiguration() ? self::CONFIGURATION_ERROR : $exception->kind(),
             'status' => $exception->status,
             'attempts' => $exception->attempts,
             'duration_ms' => intdiv(max(0, hrtime(true) - $startedAt), self::NANOSECONDS_PER_MILLISECOND),
             'phase' => $partialCharacters > 0 ? 'during_response' : 'before_response',
         ];
+
+        if ($exception instanceof AiQueueTimeoutException) {
+            $context['reason'] = $exception->reason;
+        }
 
         if ($exception->providerError !== null) {
             $context['provider_error'] = $exception->providerError;
@@ -49,6 +57,12 @@ final class AiFailureLogger
 
         if ($partialCharacters > 0) {
             $context['partial_characters'] = $partialCharacters;
+        }
+
+        if ($exception->isMisconfiguration()) {
+            Log::error('Configuration de l’IA à corriger.', $context);
+
+            return;
         }
 
         $busy = $exception instanceof AiQuotaExceededException || $exception instanceof AiQueueTimeoutException;

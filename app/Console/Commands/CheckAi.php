@@ -54,6 +54,7 @@ class CheckAi extends Command
         $embeddingsProvider = $this->checkConfiguration('Configuration des embeddings', 'embeddings', fn (): AiProvider => $configuration->embeddingsProvider());
         $this->checkVectorColumn($vectorColumn, $embeddingsProvider !== null);
         $this->checkIndexing($indexing);
+        $this->reportIgnoredVariables();
 
         if (! $this->option('quick')) {
             if ($embeddingsProvider !== null) {
@@ -145,14 +146,40 @@ class CheckAi extends Command
         $this->note($label, "{$summary['pending']} en attente, {$summary['processing']} en cours, {$summary['failed']} en échec ; {$summary['staleChunks']} morceau(x) d’un ancien modèle");
     }
 
+    /**
+     * Variables du .env mal écrites ou hors bornes (config/ai.php les a remplacées par leur valeur
+     * par défaut) : une ligne d'information chacune, avec la valeur utilisée, jamais la valeur écrite.
+     */
+    private function reportIgnoredVariables(): void
+    {
+        $ignored = config('ai.ignored_variables', []);
+
+        foreach (is_array($ignored) ? $ignored : [] as $entry) {
+            if (! is_array($entry) || ! isset($entry['variable'], $entry['used'], $entry['expected'])) {
+                continue;
+            }
+
+            $this->note('Variable ignorée', "{$entry['variable']} mal écrite ou hors bornes (attendu\u{00A0}: {$entry['expected']}), valeur utilisée\u{00A0}: {$entry['used']}");
+        }
+    }
+
     private function checkEmbeddings(AiProvider $provider): void
     {
         $label = 'Embedding court';
         $loaded = null;
 
         if ($provider === AiProvider::Ollama) {
-            if (! $this->circuitIsUsable('Disjoncteur des embeddings', 'embeddings')) {
+            $circuitUsable = $this->circuitIsUsable('Disjoncteur des embeddings', 'embeddings');
+            $installed = $this->installedState('Modèle d’embeddings', 'embeddings');
+
+            if (! $circuitUsable) {
                 $this->note($label, 'mesure ignorée (disjoncteur ouvert)');
+
+                return;
+            }
+
+            if ($installed === false) {
+                $this->note($label, 'mesure ignorée (modèle absent)');
 
                 return;
             }
@@ -196,8 +223,18 @@ class CheckAi extends Command
 
         $busy = $this->checkQueue();
 
+        // Vérifié même quand la mesure est sautée (file occupée, disjoncteur ouvert) : un modèle
+        // absent fait échouer toutes les questions, ai:check ne doit pas dire « Tout est en ordre ».
+        $installed = $provider === AiProvider::Ollama ? $this->installedState('Modèle de génération', 'llm') : null;
+
         if (! $circuitUsable) {
             $this->note($label, 'mesure ignorée (disjoncteur ouvert)');
+
+            return;
+        }
+
+        if ($installed === false) {
+            $this->note($label, 'mesure ignorée (modèle absent)');
 
             return;
         }
@@ -328,6 +365,29 @@ class CheckAi extends Command
 
             return null;
         }
+    }
+
+    /**
+     * Le modèle est-il installé dans Ollama (/api/tags) ? KO s'il manque ; null (ligne
+     * d'information) si Ollama ne répond pas : la mesure qui suit dira si le serveur est en panne.
+     */
+    private function installedState(string $label, string $section): ?bool
+    {
+        $model = (string) config("ai.{$section}.model");
+
+        try {
+            $installed = (new OllamaLoadedModels(OllamaClient::fromConfig($section)))->isInstalled($model);
+        } catch (AiProviderException) {
+            $this->note($label, 'présence inconnue (Ollama ne répond pas à /api/tags)');
+
+            return null;
+        }
+
+        $installed
+            ? $this->ok($label, "{$model} installé dans Ollama")
+            : $this->ko($label, "{$model} absent d’Ollama\u{00A0}: toutes les demandes échoueront (sur le serveur\u{00A0}: ollama pull {$model})");
+
+        return $installed;
     }
 
     private function loadedNote(?bool $loaded): string

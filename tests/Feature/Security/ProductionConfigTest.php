@@ -188,6 +188,8 @@ class ProductionConfigTest extends TestCase
             'adresse en /v1' => ['ai.embeddings.url', 'http://localhost:11434/v1', 'EMBED_API_URL'],
             'modèle manquant' => ['ai.llm.model', null, 'LLM_MODEL'],
             'dimension manquante' => ['ai.embeddings.dim', null, 'EMBED_DIM'],
+            'keep_alive illisible' => ['ai.llm.keep_alive', 'abc', 'LLM_KEEP_ALIVE'],
+            'adresse en /V1 majuscules' => ['ai.llm.url', 'http://localhost:11434/V1', 'LLM_API_URL'],
         ];
     }
 

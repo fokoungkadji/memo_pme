@@ -43,7 +43,12 @@ class AiConfigurationException extends RuntimeException
 
     public static function missingDimension(): self
     {
-        return new self('EMBED_DIM est vide : indiquer la taille des vecteurs du modèle d’embeddings (768 pour nomic-embed-text).');
+        return new self('EMBED_DIM est vide ou invalide : indiquer la taille des vecteurs du modèle d’embeddings, un entier de 1 à 16383 (768 pour nomic-embed-text).');
+    }
+
+    public static function invalidKeepAlive(string $variable): self
+    {
+        return new self("{$variable} n’est pas une durée comprise par Ollama : écrire par exemple 10m, 1h30m, -1 (toujours) ou 0 (décharger aussitôt), ou laisser vide.");
     }
 
     public static function fakeInProduction(string $variable): self

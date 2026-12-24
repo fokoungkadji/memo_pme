@@ -62,11 +62,12 @@ final class OllamaClient
      * Réponse complète, décodée.
      *
      * @param  array<string, mixed>  $payload
+     * @param  string  $operation  « chat » ou « embed » : nom écrit dans le journal des nouvelles tentatives.
      * @return array<string, mixed>
      */
-    public function postJson(string $path, array $payload): array
+    public function postJson(string $path, array $payload, string $operation = 'chat'): array
     {
-        $response = $this->send($this->request(), $path, $payload);
+        $response = $this->send($this->request(), $path, $payload, $operation);
 
         $data = NdjsonReader::decode($response->body(), self::PROVIDER);
 
@@ -119,10 +120,10 @@ final class OllamaClient
      * @param  array<string, mixed>  $payload
      * @return Generator<int, array<string, mixed>>
      */
-    public function postStream(string $path, array $payload): Generator
+    public function postStream(string $path, array $payload, string $operation = 'stream'): Generator
     {
         $request = $this->request()->withOptions(['stream' => true, 'read_timeout' => $this->timeoutSeconds]);
-        $response = $this->send($request, $path, $payload);
+        $response = $this->send($request, $path, $payload, $operation);
 
         return $this->guardStream(
             NdjsonReader::lines($response->toPsrResponse()->getBody(), self::PROVIDER, $this->timeoutSeconds),
@@ -175,12 +176,12 @@ final class OllamaClient
      *
      * @param  array<string, mixed>  $payload
      */
-    private function send(PendingRequest $request, string $path, array $payload): Response
+    private function send(PendingRequest $request, string $path, array $payload, string $operation): Response
     {
         $this->circuit->assertClosed();
 
         try {
-            $response = $this->sendWithRetries($request, $path, $payload);
+            $response = $this->sendWithRetries($request, $path, $payload, $operation);
         } catch (AiProviderException $exception) {
             $this->circuit->recordFailure($exception);
 
@@ -195,7 +196,7 @@ final class OllamaClient
     /**
      * @param  array<string, mixed>  $payload
      */
-    private function sendWithRetries(PendingRequest $request, string $path, array $payload): Response
+    private function sendWithRetries(PendingRequest $request, string $path, array $payload, string $operation): Response
     {
         $attempt = 0;
 
@@ -215,18 +216,23 @@ final class OllamaClient
                 }
 
                 $delayMs = $this->retryPolicy->delayMs($attempt, $exception->retryAfterSeconds);
-                $this->logRetry($exception, $attempt, $delayMs);
+                $this->logRetry($exception, $operation, $attempt, $delayMs);
                 Sleep::usleep($delayMs * self::MICROSECONDS_PER_MILLISECOND);
             }
         }
     }
 
-    private function logRetry(AiProviderException $exception, int $attempt, int $delayMs): void
+    /**
+     * Mêmes noms que AiFailureLogger : `operation` (chat, stream, embed) et `model` ;
+     * `section` (llm, embeddings) nomme le bloc de config/ai.php et le disjoncteur.
+     */
+    private function logRetry(AiProviderException $exception, string $operation, int $attempt, int $delayMs): void
     {
         Log::warning('Appel au fournisseur d’IA retenté.', [
             'provider' => self::PROVIDER,
             'model' => $this->model,
-            'operation' => $this->section,
+            'operation' => $operation,
+            'section' => $this->section,
             'error' => $exception->kind(),
             'status' => $exception->status,
             'attempt' => $attempt,
