@@ -439,11 +439,14 @@ Les essais de la 19.1 à la 19.3 utilisaient des extraits écrits à la main. La
 
 **Résultats (réglage retenu : 500, chevauchement 80, section et en-tête, préfixes : aucun changement de configuration).**
 
-| Recherche (réglage de référence, 34 questions avec réponse) | Rappel@4 | MRR |
-|---|---|---|
-| Vectorielle seule (en place) | 67,6 % | 0,505 |
-| Mots-clés `FULLTEXT` MariaDB | 73,5 % | 0,706 |
-| Fusion vectoriel + `FULLTEXT` | 82,4 % | 0,681 |
+| Recherche (réglage de référence, 34 questions avec réponse) | Rappel@4 | MRR | Après les corrections PDF et titres |
+|---|---|---|---|
+| Vectorielle seule (en place) | 67,6 % | 0,505 | 73,5 % / 0,548 |
+| Mots-clés `FULLTEXT` MariaDB | 73,5 % | 0,706 | 82,4 % / 0,766 |
+| Fusion vectoriel + `FULLTEXT` | 82,4 % | 0,681 | 88,2 % / 0,709 |
+
+Les corrections de l'extraction PDF (ponctuation après le gras, phrases coupées, cellules sur plusieurs lignes) font
+le gain ; la reconnaissance des titres est neutre sur ces questions (détail : `scripts/rag-eval/RAPPORT.md` § 12).
 
 - Les **préfixes** de nomic sont le seul réglage dont l'effet dépasse le bruit (+5,5 points). Taille, chevauchement et section / en-tête de tableau : écarts de 1 à 3 points, du bruit (une question vaut 2,9 points).
 - La **taille** change de sens selon la recherche : en vectoriel seul, 300 est meilleur (71,1 % en moyenne contre 63,5 % pour 800) ; avec les mots-clés, 800 l'est (87,7 % contre 76,5 %). Elle se choisira avec la recherche finale ; piste : 800 caractères et 3 morceaux (91,2 % pour 1 836 caractères envoyés au modèle).

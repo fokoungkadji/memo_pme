@@ -155,7 +155,7 @@ Titres en minuscules (document 21, AtelierPlan) : non reconnus comme titres par 
 Sans effet mesurable ici : les questions sur ce document (Y05, T05) échouent pour d'autres raisons (T05 : mot
 rare et cellules « Oui | Oui | Non » sans texte).
 
-## 7. Défauts d'extraction trouvés grâce au corpus (non corrigés dans cette tâche)
+## 7. Défauts d'extraction trouvés grâce au corpus (corrigés ensuite : voir § 12)
 
 1. **Séparateur « | » parasite après un texte en gras** dans les PDF : « 4 250 € hors taxes par mois | , payable »,
    « dans les 24 heures | . Une déclaration ». `PdfPageTextBuilder` prend l'espace laissé après un passage en
@@ -254,3 +254,31 @@ php scripts/rag-eval/report.php full --marginals
 
 Le banc refuse toute base dont le nom ne commence pas par `test_` ou `bench_`. Les résultats
 (`scripts/rag-eval/results/`) ne sont pas versionnés.
+
+## 12. Après les corrections de la recette (branche `fix/recette-rag`, 24/12/2026)
+
+Corrigés : les trois défauts PDF du § 7 (ponctuation après le gras, phrase coupée par une ligne vide, y compris
+d'une page à l'autre, cellules sur plusieurs lignes : une ligne par rangée du tableau, ce qui touchait aussi les
+plafonds de repas du document 02) ; titres numérotés reconnus au milieu d'un paragraphe ; « Article N. » jamais
+séparé de son titre ; en-têtes de tableau des documents 08 et 10 retrouvés. Mêmes questions (ancres de M05 mises
+à jour : elles recopiaient les lignes abîmées), même cache de vecteurs, chaque état mesuré dans son propre code.
+
+| Réglage de référence (34 questions) | Avant | PDF corrigé | PDF + titres |
+|---|---|---|---|
+| Morceaux | 112 | 114 | 116 (61 avec une section, 26 avant) |
+| Vectoriel rappel@4 / MRR | 67,6 % / 0,505 | 73,5 % / 0,552 | 73,5 % / 0,548 |
+| BM25 rappel@4 | 79,4 % | 82,4 % | 82,4 % |
+| `FULLTEXT` MariaDB rappel@4 / MRR | 73,5 % / 0,706 | 82,4 % / 0,751 | 82,4 % / 0,766 |
+| Fusion vectoriel + `FULLTEXT` rappel@4 / MRR | 82,4 % / 0,681 | 88,2 % / 0,717 | 88,2 % / 0,709 |
+
+- **La correction PDF compte** : +5,9 points en vectoriel (S06 et M03 passent au 1er rang, Y08 du 5e au 3e),
+  +8,8 en `FULLTEXT`, +5,8 en fusion.
+- **Les titres sont neutres** sur ces 34 questions : M05 entre dans les 4 premiers (6e → 4e), T03 monte (8e → 7e,
+  et entre dans les 4 premiers avec la recherche hybride du banc), mais Y06 sort (4e → au-delà) et T07 recule (2e → 4e).
+- Avec les titres, « sans section ni en-tête » fait mieux que la référence en vectoriel (79,4 % contre 73,5 %,
+  deux questions) : à remesurer avec la recherche hybride avant de changer `ChunkEmbeddingText`.
+- S01 (question de soutenance) reste ratée en vectoriel seul (5e) et trouvée au 2e rang en BM25 / hybride :
+  à vérifier une fois la recherche hybride en place (tâche 20.2).
+- `VectorSearch` (SQL) donne toujours les mêmes 4 documents dans le même ordre que le calcul du banc (42 / 42).
+- Limite restante : 11 documents sans aucune section, leurs titres ne sont pas numérotés (« Missions principales »).
+
