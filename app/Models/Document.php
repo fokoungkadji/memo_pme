@@ -5,6 +5,8 @@ namespace App\Models;
 use App\Enums\DocumentType;
 use App\Enums\ExtractionFailure;
 use App\Enums\ExtractionStatus;
+use App\Enums\IndexingFailure;
+use App\Enums\IndexingStatus;
 use App\Support\LikePattern;
 use Database\Factories\DocumentFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -16,8 +18,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
- * Le texte extrait et l'état de l'extraction ne sont écrits que par le serveur
- * (job ExtractDocumentText) : ils ne sont pas dans #[Fillable].
+ * Le texte extrait, l'état de l'extraction et celui de l'indexation ne sont écrits
+ * que par le serveur (jobs ExtractDocumentText, StartDocumentIndexing,
+ * EmbedDocumentChunks) : ils ne sont pas dans #[Fillable].
  *
  * @property DocumentType $type
  * @property int|null $size_bytes Taille du fichier stocké, écrite par DocumentService::store().
@@ -25,6 +28,12 @@ use Illuminate\Support\Carbon;
  * @property ExtractionFailure|null $extraction_failure
  * @property int|null $word_count
  * @property Carbon|null $extracted_at
+ * @property IndexingStatus $indexing_status
+ * @property IndexingFailure|null $indexing_failure
+ * @property int $indexing_processed Morceaux dont l'embedding est calculé (passage en cours).
+ * @property int|null $indexing_total Morceaux à calculer (connu une fois le texte découpé).
+ * @property string|null $indexing_run Identifiant du passage en cours (jobs d'indexation).
+ * @property Carbon|null $indexed_at
  */
 #[Fillable(['title', 'description', 'original_name', 'file_path', 'type'])]
 class Document extends Model
@@ -35,10 +44,12 @@ class Document extends Model
     /**
      * Valeur par défaut de la colonne, connue aussi d'un modèle tout juste créé.
      *
-     * @var array<string, string>
+     * @var array<string, int|string>
      */
     protected $attributes = [
         'extraction_status' => 'pending',
+        'indexing_status' => 'pending',
+        'indexing_processed' => 0,
     ];
 
     /**
@@ -55,6 +66,11 @@ class Document extends Model
             'extraction_failure' => ExtractionFailure::class,
             'word_count' => 'integer',
             'extracted_at' => 'datetime',
+            'indexing_status' => IndexingStatus::class,
+            'indexing_failure' => IndexingFailure::class,
+            'indexing_processed' => 'integer',
+            'indexing_total' => 'integer',
+            'indexed_at' => 'datetime',
         ];
     }
 

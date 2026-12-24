@@ -112,6 +112,8 @@ jobs:
           RAG_CHUNK_CHARACTERS=500
           RAG_CHUNK_MAX_CHARACTERS=
           RAG_CHUNK_OVERLAP=
+          RAG_INDEX_CHUNKS_PER_JOB=
+          RAG_INDEX_QUEUE=
           DOCUMENT_DISK=documents
           DOCUMENT_MAX_SIZE_KB=10240
           BILLING_GATEWAY=simulated

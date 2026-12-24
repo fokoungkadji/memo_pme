@@ -22,7 +22,7 @@ class AiConfigTest extends TestCase
     {
         $this->assertIsArray(config('ai.embeddings'));
         $this->assertSame(
-            ['provider', 'url', 'key', 'model', 'dim', 'connect_timeout', 'timeout', 'keep_alive', 'batch_size', 'retry'],
+            ['provider', 'url', 'key', 'model', 'dim', 'connect_timeout', 'timeout', 'keep_alive', 'batch_size', 'document_prefix', 'query_prefix', 'retry'],
             array_keys(config('ai.embeddings')),
         );
     }
@@ -38,7 +38,7 @@ class AiConfigTest extends TestCase
     public function test_the_rag_block_is_defined(): void
     {
         $this->assertSame(
-            ['top_k', 'chunk_characters', 'chunk_max_characters', 'chunk_overlap_characters'],
+            ['top_k', 'chunk_characters', 'chunk_max_characters', 'chunk_overlap_characters', 'index_chunks_per_job', 'index_queue', 'index_job_timeout'],
             array_keys(config('ai.rag')),
         );
     }

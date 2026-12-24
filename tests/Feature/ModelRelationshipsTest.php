@@ -58,6 +58,9 @@ class ModelRelationshipsTest extends TestCase
         $chunk = $document->chunks()->create([
             'position' => 0,
             'content' => 'Délai de préavis : trois mois.',
+            'start_offset' => 0,
+            'end_offset' => 30,
+            'embedding_model' => 'fake-embed',
             'embedding' => array_fill(0, config('ai.embeddings.dim'), 0.5),
         ]);
 

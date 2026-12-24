@@ -23,6 +23,9 @@ class DocumentChunkFactory extends Factory
             'user_id' => fn (array $attributes) => Document::query()->whereKey($attributes['document_id'])->value('user_id'),
             'position' => fake()->unique()->numberBetween(0, 1_000_000),
             'content' => fake()->paragraph(),
+            'start_offset' => 0,
+            'end_offset' => 0,
+            'embedding_model' => (string) config('ai.embeddings.model', 'fake-embed'),
             'embedding' => array_map(
                 fn (): float => fake()->randomFloat(4, -1, 1),
                 range(1, (int) config('ai.embeddings.dim')),

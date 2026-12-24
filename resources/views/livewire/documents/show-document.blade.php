@@ -77,6 +77,40 @@
                     <div class="mt-2 max-h-80 overflow-y-auto whitespace-pre-line break-words rounded-md border border-line bg-surface-muted p-3 text-sm text-ink">{{ $preview['text'] }}@if ($preview['isTruncated'])<span class="text-muted"> …</span>@endif</div>
                 @endif
             </div>
+
+            @if ($document->extraction_status === \App\Enums\ExtractionStatus::Completed && $document->indexing_status === \App\Enums\IndexingStatus::Processing)
+                {{-- Rafraîchit la page pendant l'indexation (la page complète viendra à la tâche 19.5). --}}
+                <div class="mt-4 border-t border-line pt-4" wire:poll.3s>
+                    <p class="text-sm text-muted">
+                        @if ($document->indexing_total)
+                            {{ __('documents.indexing.progress', ['processed' => $document->indexing_processed, 'total' => $document->indexing_total]) }}
+                        @else
+                            {{ __('documents.indexing.starting') }}
+                        @endif
+                    </p>
+                </div>
+            @endif
+
+            @if ($document->extraction_status === \App\Enums\ExtractionStatus::Completed && $document->indexing_status === \App\Enums\IndexingStatus::Failed)
+                @php($indexingFailure = $document->indexing_failure ?? \App\Enums\IndexingFailure::Unknown)
+                <div class="mt-4 border-t border-line pt-4" aria-live="polite">
+                    <x-alert type="error" role="none">{{ $indexingFailure->message() }}</x-alert>
+
+                    @if (auth()->user()?->can('update', $document))
+                        <x-button wire:click="retryIndexing" wire:loading.attr="disabled"
+                                  :aria-describedby="$errors->has('indexing') ? 'indexing-error' : null"
+                                  class="mt-4 w-full sm:w-auto">
+                            <x-icon name="arrow-path" />
+                            <span wire:loading.remove wire:target="retryIndexing">{{ __('documents.indexing.retry') }}</span>
+                            <span wire:loading wire:target="retryIndexing">Relance…</span>
+                        </x-button>
+                    @endif
+
+                    @error('indexing')
+                        <p id="indexing-error" role="alert" class="mt-2 text-sm text-danger">{{ $message }}</p>
+                    @enderror
+                </div>
+            @endif
         </x-card>
 
         @can('update', $document)

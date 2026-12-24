@@ -271,3 +271,35 @@ Chaque morceau garde le texte d'origine tel quel (`content`) et ses positions en
 Deux informations de contexte sont données **à part**, pour l'embedding de la tâche 19.2 et jamais recopiées dans `content` :
 `section` (dernier titre rencontré : ligne seule, courte, numérotée, en majuscules ou terminée par « : ») et `tableHeader` (ligne d'en-tête du tableau quand le morceau commence au milieu de celui-ci).
 Les titres écrits en minuscules sans numéro ne sont pas reconnus : les extracteurs PDF et DOCX ne gardent pas les styles.
+
+## 10. Indexation : embeddings des morceaux
+
+Quand le texte d'un document est extrait (`DocumentTextExtracted`), le listener `QueueDocumentIndexing` met en file `StartDocumentIndexing`. Ce job découpe le texte (`TextChunker`), écrit les morceaux dans un **brouillon** (`document_chunk_drafts`), puis met en file `EmbedDocumentChunks`. Chaque lot calcule l'embedding de `RAG_INDEX_CHUNKS_PER_JOB` morceaux (8) en UN appel à `embedMany`, puis **se remet lui-même en file** pour le lot suivant. Le dernier lot publie : une transaction met les morceaux du document à jour depuis le brouillon (un morceau au texte inchangé garde son identifiant, donc les sources des anciennes réponses du chat).
+
+Pourquoi des lots qui se relancent, plutôt qu'un long job ou un `Bus::batch` : les jobs d'un autre document ou une extraction qui arrivent entre deux lots passent avant la suite (file FIFO), et un seul job par document tourne à la fois. L'indexation d'un gros document ne bloque donc ni le worker ni les autres documents ; la progression (`indexing_processed / indexing_total`) avance à chaque lot.
+
+| Réglage (`.env`, facultatif) | Défaut | Rôle |
+|---|---|---|
+| `RAG_INDEX_CHUNKS_PER_JOB` | 8 | morceaux par lot (un lot doit rester sous 55 s, le `--timeout` du worker est de 60 s) |
+| `RAG_INDEX_QUEUE` | `default` | file des jobs d'indexation (`indexing` sur la VM : voir `docs/deploy.md` § 9, le worker doit la lire AVANT) |
+| `EMBED_DOCUMENT_PREFIX` | `search_document:` | préfixe de tâche devant chaque morceau indexé (vide = aucun) |
+| `EMBED_QUERY_PREFIX` | `search_query:` | préfixe de tâche devant chaque question (**à utiliser par la recherche, tâche 20**) |
+
+**Texte envoyé au modèle** : `<préfixe> <section>\n<en-tête de tableau>\n<content>` (la section est omise quand le morceau commence par elle). `nomic-embed-text` est entraîné avec ces préfixes de tâche : sans eux, la qualité de la recherche baisse. `content` n'est jamais modifié : c'est la copie exacte du texte, celle qu'on cite.
+
+**Erreurs** (exceptions de la tâche 18.5, `app/Ai/Exceptions/`) :
+
+| Cas | Ce qui se passe |
+|---|---|
+| Erreur passagère (serveur d'IA arrêté, 503, délai) | Le job est retenté après 30 s, 2 min puis 5 min (3 erreurs au plus, une heure au plus) ; le document reste « en cours ». Ensuite : échec `ai_unavailable`. |
+| Disjoncteur ouvert | Le job est remis à plus tard (`release`), sans compter une erreur. |
+| Erreur définitive (réponse invalide, modèle introuvable, refus 4xx) | Échec immédiat : `ai_rejected`. |
+| Délai du job dépassé | Échec `timeout`. |
+| Erreur réseau, file d'attente pleine | Traitées comme une erreur passagère ou un service indisponible (`ai_unavailable`). |
+| Texte sans aucun morceau | Échec `no_content`. |
+| Document supprimé ou réindexé pendant le travail | Les jobs de l'ancien passage s'arrêtent sans erreur ni écriture. |
+
+L'échec écrit seulement une cause dans `documents.indexing_failure` (le message français vient de `lang/fr/documents.php`) ; le détail technique (classe d'erreur, statut, nombre d'appels) va dans `laravel.log`, **jamais le contenu du document**. Un échec efface le brouillon et laisse en place les morceaux déjà publiés. « Réessayer l'indexation » (page du document, propriétaire seulement) relance tout depuis le début. L'indexation ne consomme aucune requête de l'utilisateur : elle n'appelle pas `CreditService`.
+
+**Mesures** (Ollama local, `nomic-embed-text`, 4 vCPU partagés) : un texte de 30 000 caractères donne 72 morceaux (moyenne 422 caractères, maximum 832), indexés en 21 s (lots de 8 : 1 à 3 s chacun). Une extraction mise en file pendant l'indexation passe entre deux lots (13 ms). Les mesures sur la VM sont dans le compte rendu de la tâche 19.2 (Notion).
+

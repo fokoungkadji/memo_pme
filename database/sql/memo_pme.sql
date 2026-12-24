@@ -117,12 +117,40 @@ CREATE TABLE `conversations` (
 SET character_set_client = @saved_cs_client;
 SET @saved_cs_client     = @@character_set_client;
 SET character_set_client = utf8mb4;
+CREATE TABLE `document_chunk_drafts` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `document_id` bigint(20) unsigned NOT NULL,
+  `user_id` bigint(20) unsigned NOT NULL,
+  `run_id` uuid NOT NULL,
+  `position` int(10) unsigned NOT NULL,
+  `content` text NOT NULL,
+  `start_offset` int(10) unsigned NOT NULL,
+  `end_offset` int(10) unsigned NOT NULL,
+  `section` varchar(255) DEFAULT NULL,
+  `table_header` text DEFAULT NULL,
+  `embedding` vector(768) DEFAULT NULL,
+  `embedding_model` varchar(100) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `document_chunk_drafts_run_id_position_unique` (`run_id`,`position`),
+  KEY `document_chunk_drafts_user_id_foreign` (`user_id`),
+  KEY `document_chunk_drafts_document_id_user_id_foreign` (`document_id`,`user_id`),
+  CONSTRAINT `document_chunk_drafts_document_id_user_id_foreign` FOREIGN KEY (`document_id`, `user_id`) REFERENCES `documents` (`id`, `user_id`) ON DELETE CASCADE,
+  CONSTRAINT `document_chunk_drafts_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+SET character_set_client = @saved_cs_client;
+SET @saved_cs_client     = @@character_set_client;
+SET character_set_client = utf8mb4;
 CREATE TABLE `document_chunks` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `document_id` bigint(20) unsigned NOT NULL,
   `user_id` bigint(20) unsigned NOT NULL,
   `position` int(10) unsigned NOT NULL,
   `content` text NOT NULL,
+  `start_offset` int(10) unsigned NOT NULL,
+  `end_offset` int(10) unsigned NOT NULL,
+  `section` varchar(255) DEFAULT NULL,
+  `table_header` text DEFAULT NULL,
+  `embedding_model` varchar(100) NOT NULL,
   `embedding` vector(768) NOT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
@@ -130,6 +158,7 @@ CREATE TABLE `document_chunks` (
   UNIQUE KEY `document_chunks_document_id_position_unique` (`document_id`,`position`),
   KEY `document_chunks_user_id_foreign` (`user_id`),
   KEY `document_chunks_document_id_user_id_foreign` (`document_id`,`user_id`),
+  KEY `document_chunks_embedding_model_index` (`embedding_model`),
   VECTOR KEY `document_chunks_embedding_vectorindex` (`embedding`) `M`='6' `DISTANCE`='cosine',
   CONSTRAINT `document_chunks_document_id_user_id_foreign` FOREIGN KEY (`document_id`, `user_id`) REFERENCES `documents` (`id`, `user_id`) ON DELETE CASCADE,
   CONSTRAINT `document_chunks_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
@@ -151,12 +180,19 @@ CREATE TABLE `documents` (
   `extraction_failure` varchar(32) DEFAULT NULL,
   `word_count` int(10) unsigned DEFAULT NULL,
   `extracted_at` timestamp NULL DEFAULT NULL,
+  `indexing_status` enum('pending','processing','completed','failed') NOT NULL DEFAULT 'pending',
+  `indexing_failure` varchar(32) DEFAULT NULL,
+  `indexing_processed` int(10) unsigned NOT NULL DEFAULT 0,
+  `indexing_total` int(10) unsigned DEFAULT NULL,
+  `indexing_run` uuid DEFAULT NULL,
+  `indexed_at` timestamp NULL DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `documents_id_user_id_unique` (`id`,`user_id`),
   KEY `documents_user_id_created_at_index` (`user_id`,`created_at`),
   KEY `documents_extraction_status_index` (`extraction_status`),
+  KEY `documents_indexing_status_index` (`indexing_status`),
   CONSTRAINT `documents_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 SET character_set_client = @saved_cs_client;
@@ -272,7 +308,7 @@ CREATE TABLE `migrations` (
   `migration` varchar(255) NOT NULL,
   `batch` int(11) NOT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=24 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=27 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 SET character_set_client = @saved_cs_client;
 SET @saved_cs_client     = @@character_set_client;
 SET character_set_client = utf8mb4;
@@ -420,6 +456,7 @@ INSERT INTO `migrations` VALUES
 (22,'2026_12_23_005147_allow_invoice_subjects_in_activity_logs',1),
 (23,'2026_12_23_015345_add_channel_to_activity_logs_table',1),
 (24,'2026_12_23_152524_add_subject_label_to_activity_logs_table',1),
-(25,'2026_12_24_005002_create_ai_queue_tickets_table',1);
+(25,'2026_12_24_005002_create_ai_queue_tickets_table',1),
+(26,'2026_12_24_020729_add_indexing_columns_to_rag_tables',1);
 COMMIT;
 SET AUTOCOMMIT=@OLD_AUTOCOMMIT;
