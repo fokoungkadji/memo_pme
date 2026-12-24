@@ -228,9 +228,10 @@ class CheckAi extends Command
     {
         $options = GenerationOptions::fromConfig()->withMaxTokens(self::MAX_TOKENS);
         $prompt = 'Réponds par un seul mot. Diagnostic n°'.bin2hex(random_bytes(4));
-        $stream = app(TextGenerator::class)->stream([ChatMessage::user($prompt)], $options);
 
+        // La requête part dès l'appel de stream() : le chronomètre démarre avant, pas après.
         $start = hrtime(true);
+        $stream = app(TextGenerator::class)->stream([ChatMessage::user($prompt)], $options);
         $first = 0;
         $chunks = 0;
 
@@ -258,7 +259,7 @@ class CheckAi extends Command
             $snapshot = GenerationQueue::fromConfig()->snapshot();
         } catch (Throwable $exception) {
             report($exception);
-            $this->ko($label, 'illisible, base de données injoignable (détail dans le journal)');
+            $this->ko($label, 'illisible, base de données ou table ai_queue_tickets inaccessible (php artisan migrate ?). Détail dans le journal');
 
             return false;
         }

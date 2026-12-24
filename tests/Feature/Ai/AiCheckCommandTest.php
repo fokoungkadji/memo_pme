@@ -4,10 +4,12 @@ namespace Tests\Feature\Ai;
 
 use App\Ai\Contracts\EmbeddingGenerator;
 use App\Ai\Contracts\TextGenerator;
+use App\Ai\Data\GenerationOptions;
 use App\Ai\Exceptions\AiProviderUnavailableException;
 use App\Ai\Testing\FakeEmbeddingGenerator;
 use App\Ai\Testing\FakeTextGenerator;
 use App\Ai\VectorColumnDimension;
+use Generator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
@@ -213,6 +215,29 @@ class AiCheckCommandTest extends TestCase
         $this->assertSame(1, $output['code']);
         $this->assertMatchesRegularExpression('/^KO   Embedding court.*échec «\x{00A0}.+\x{00A0}».*appel\(s\)\. Message affiché à l’utilisateur.*indisponible/mu', $output['text']);
         $this->assertStringContainsString('OK   Génération courte', $output['text'], 'Un échec n’empêche pas les autres mesures.');
+    }
+
+    public function test_the_time_to_first_piece_includes_the_request_sent_when_the_stream_is_opened(): void
+    {
+        $this->app->instance(TextGenerator::class, new class extends ScriptedTextGenerator
+        {
+            public function __construct()
+            {
+                parent::__construct(['Bon']);
+            }
+
+            public function stream(array $messages, ?GenerationOptions $options = null): Generator
+            {
+                usleep(120_000);
+
+                return parent::stream($messages, $options);
+            }
+        });
+
+        $output = $this->check();
+
+        $this->assertSame(1, preg_match('/premier morceau en (\d+)\x{00A0}ms/u', $output['text'], $matches), $output['text']);
+        $this->assertGreaterThanOrEqual(100, (int) $matches[1]);
     }
 
     public function test_a_failure_before_the_first_piece_is_a_ko(): void
