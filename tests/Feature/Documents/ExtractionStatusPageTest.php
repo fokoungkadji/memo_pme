@@ -23,7 +23,8 @@ class ExtractionStatusPageTest extends TestCase
     public function test_the_detail_page_shows_a_preview_and_the_word_count_once_extracted(): void
     {
         $user = User::factory()->create();
-        $document = Document::factory()->for($user)->create([
+        // Indexé : sans quoi la page se rafraîchirait en attendant l'indexation (surveillance de 10 minutes).
+        $document = Document::factory()->for($user)->indexed()->create([
             'extracted_text' => "Procédure d’accueil.\n\nRemettre le badge.",
             'word_count' => 1234,
         ]);
