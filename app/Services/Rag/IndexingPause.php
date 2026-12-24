@@ -3,6 +3,7 @@
 namespace App\Services\Rag;
 
 use App\Ai\Queue\GenerationQueue;
+use App\Enums\IndexingStatus;
 use App\Models\Document;
 use Illuminate\Support\Facades\Cache;
 use Throwable;
@@ -39,7 +40,8 @@ class IndexingPause
             return false;
         }
 
-        if (! $this->chatIsBusy()) {
+        if (! $this->chatIsBusy() || ! $this->runIsCurrent($run)) {
+            // Chat libre, ou passage remplacé / document supprimé : rien à attendre, le job s'arrêtera de lui-même.
             $this->clear($run);
 
             return false;
@@ -89,6 +91,14 @@ class IndexingPause
     public function clear(string $run): void
     {
         Cache::forget(self::KEY_PREFIX.$run);
+    }
+
+    private function runIsCurrent(string $run): bool
+    {
+        return Document::query()
+            ->where('indexing_run', $run)
+            ->where('indexing_status', IndexingStatus::Processing->value)
+            ->exists();
     }
 
     /**

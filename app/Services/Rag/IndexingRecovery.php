@@ -27,13 +27,15 @@ class IndexingRecovery
     /**
      * Silence (en secondes) à partir duquel un passage est jugé bloqué : plus que le plus long
      * temps normal entre deux signes de vie, soit l'attente avant une nouvelle tentative, plus la
-     * durée du job, plus le temps que met la file à reprendre un job dont le worker est mort.
+     * durée du job, plus le temps que met la file à reprendre un job dont le worker est mort,
+     * plus l'attente d'une pause du chat.
      */
     public function stalledAfterSeconds(): int
     {
         return EmbedDocumentChunks::MAX_BACKOFF_SECONDS
             + (int) config('ai.rag.index_job_timeout')
             + (int) config('queue.connections.database.retry_after')
+            + (int) config('ai.rag.index_pause.delay_seconds')
             + self::MARGIN_SECONDS;
     }
 

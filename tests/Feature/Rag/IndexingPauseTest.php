@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Rag;
 
+use App\Ai\Contracts\EmbeddingGenerator;
+use App\Ai\Exceptions\AiInvalidResponseException;
 use App\Ai\Queue\GenerationQueue;
 use App\Enums\IndexingStatus;
 use App\Jobs\EmbedDocumentChunks;
@@ -11,6 +13,7 @@ use App\Services\Rag\IndexingPause;
 use Illuminate\Contracts\Queue\Job;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 use Mockery;
 use RuntimeException;
 
@@ -207,6 +210,36 @@ class IndexingPauseTest extends IndexingTestCase
         $this->assertFalse($pause->isPaused($job->run));
     }
 
+    public function test_a_replaced_run_is_not_paused_and_leaves_no_state(): void
+    {
+        [$document, $job] = $this->startedRun();
+        $this->questionInProgress();
+        $document->forceFill(['indexing_run' => (string) Str::uuid()])->save();
+        $this->expectNoRelease($job);
+
+        $this->app->call([$job, 'handle']);
+
+        $this->assertFalse($this->app->make(IndexingPause::class)->isPaused($job->run));
+        $this->assertSame(0, count($this->embeddings->calls()), 'Le passage remplacé s’arrête sans appeler le modèle.');
+    }
+
+    public function test_a_definitive_error_clears_the_paused_state(): void
+    {
+        [, $job] = $this->startedRun();
+        $pause = $this->app->make(IndexingPause::class);
+        $this->questionInProgress();
+        $this->expectRelease($job, 10);
+        $this->app->call([$job, 'handle']);
+        $this->assertTrue($pause->isPaused($job->run));
+        DB::table('ai_queue_tickets')->delete();
+        $this->app->instance(EmbeddingGenerator::class, new FailingEmbeddings($this->embeddings, failOnCall: 1, exception: AiInvalidResponseException::wrongDimension('fake', 768, 512)));
+        $this->expectNoRelease($job);
+
+        $this->app->call([$job, 'handle']);
+
+        $this->assertFalse($pause->isPaused($job->run));
+    }
+
     public function test_a_failing_snapshot_does_not_block_the_indexing(): void
     {
         [, $job] = $this->startedRun();
@@ -225,5 +258,6 @@ class IndexingPauseTest extends IndexingTestCase
     public function test_the_maximum_pause_stays_below_the_job_lifetime(): void
     {
         $this->assertLessThanOrEqual(1800, (int) config('ai.rag.index_pause.max_seconds'));
+        $this->assertLessThanOrEqual(120, (int) config('ai.rag.index_pause.delay_seconds'));
     }
 }

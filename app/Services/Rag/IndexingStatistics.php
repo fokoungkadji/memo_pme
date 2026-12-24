@@ -14,9 +14,10 @@ use App\Models\DocumentChunk;
 class IndexingStatistics
 {
     /**
+     * `pending` : documents extraits qui attendent leur indexation ; `staleChunks` : morceaux
+     * calculés par un autre modèle que EMBED_MODEL (la colonne n'est jamais nulle).
+     *
      * @return array{pending: int, processing: int, failed: int, staleChunks: int}
-     *                                                                             pending : documents extraits qui attendent leur indexation ;
-     *                                                                             staleChunks : morceaux calculés par un autre modèle que EMBED_MODEL
      */
     public function summary(): array
     {

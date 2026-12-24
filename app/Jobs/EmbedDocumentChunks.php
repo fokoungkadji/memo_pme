@@ -124,5 +124,6 @@ class EmbedDocumentChunks implements ShouldQueue
         }
 
         $indexer->fail($this->documentId, $this->run, IndexingFailure::fromException($exception), $exception);
+        app(IndexingPause::class)->clear($this->run);
     }
 }

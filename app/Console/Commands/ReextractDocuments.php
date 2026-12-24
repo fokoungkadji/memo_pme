@@ -6,11 +6,13 @@ use App\Console\Commands\Concerns\QueuesDocumentsProgressively;
 use App\Console\Commands\Concerns\SelectsDocuments;
 use App\Enums\DocumentType;
 use App\Enums\ExtractionStatus;
+use App\Enums\IndexingStatus;
 use App\Jobs\ExtractDocumentText;
 use App\Models\Document;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
+use Throwable;
 
 /**
  * Réextrait le texte de documents déjà extraits (extracteur amélioré : tableaux des PDF…), puis
@@ -46,7 +48,9 @@ class ReextractDocuments extends Command
             $query->where('type', $documentType->value);
         }
 
-        $query->where('extraction_status', ExtractionStatus::Completed->value);
+        // Comme documents:reindex : un document en cours d'indexation est laissé (sinon le nouveau texte ne serait jamais indexé).
+        $query->where('extraction_status', ExtractionStatus::Completed->value)
+            ->where('indexing_status', '!=', IndexingStatus::Processing->value);
 
         return $this->queueProgressively(
             $query,
@@ -66,13 +70,24 @@ class ReextractDocuments extends Command
         $reset = Document::query()
             ->whereKey($document->getKey())
             ->where('extraction_status', ExtractionStatus::Completed->value)
+            ->where('indexing_status', '!=', IndexingStatus::Processing->value)
             ->update(['extraction_status' => ExtractionStatus::Pending->value]);
 
         if ($reset !== 1) {
             return false;
         }
 
-        ExtractDocumentText::dispatch($document);
+        try {
+            ExtractDocumentText::dispatch($document);
+        } catch (Throwable $exception) {
+            // La file refuse le job : le document retrouve son état, les suivants sont tentés.
+            Document::query()->whereKey($document->getKey())
+                ->where('extraction_status', ExtractionStatus::Pending->value)
+                ->update(['extraction_status' => ExtractionStatus::Completed->value]);
+            report($exception);
+
+            return false;
+        }
 
         return true;
     }

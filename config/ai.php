@@ -179,7 +179,8 @@ return [
         'index_job_timeout' => 55,
         'index_pause' => [
             'enabled' => $indexPauseEnabled,
-            'delay_seconds' => $positiveInt('RAG_INDEX_PAUSE_DELAY_SECONDS', 10),
+            // Bornée à 2 min : la récupération des indexations bloquées compte sur un signe de vie à chaque reprise.
+            'delay_seconds' => min($positiveInt('RAG_INDEX_PAUSE_DELAY_SECONDS', 10), 120),
             // Bornée à 30 min : le job d'indexation expire au bout d'une heure (retryUntil).
             'max_seconds' => min($positiveInt('RAG_INDEX_PAUSE_MAX_SECONDS', 600), 1800),
         ],

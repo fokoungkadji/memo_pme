@@ -223,6 +223,29 @@ class MaintenanceCommandsTest extends TestCase
         $this->assertSame(ExtractionStatus::Completed, $other->refresh()->extraction_status);
     }
 
+    public function test_reextract_leaves_documents_that_are_being_indexed(): void
+    {
+        $running = Document::factory()->create(['indexing_status' => IndexingStatus::Processing]);
+        $idle = Document::factory()->indexed()->create();
+
+        $this->artisan('documents:reextract --all')->assertSuccessful();
+
+        Queue::assertPushed(ExtractDocumentText::class, 1);
+        $this->assertSame(ExtractionStatus::Completed, $running->refresh()->extraction_status);
+        $this->assertSame(ExtractionStatus::Pending, $idle->refresh()->extraction_status);
+    }
+
+    public function test_reextract_restores_the_document_when_the_queue_refuses_the_job(): void
+    {
+        $document = Document::factory()->create();
+        Queue::shouldReceive('push')->andThrow(new \RuntimeException('file indisponible'));
+        Queue::shouldReceive('later')->andThrow(new \RuntimeException('file indisponible'));
+
+        $this->artisan('documents:reextract --all')->expectsOutputToContain('1 ignoré(s)')->assertSuccessful();
+
+        $this->assertSame(ExtractionStatus::Completed, $document->refresh()->extraction_status);
+    }
+
     public function test_reextract_rejects_an_unknown_type_and_a_missing_target(): void
     {
         $this->artisan('documents:reextract --all --type=xls')->assertExitCode(2);

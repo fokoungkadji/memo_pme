@@ -357,10 +357,12 @@ limite de `nomic-embed-text` en français à suivre à la tâche 20.
 | Variable (facultative) | Défaut | Rôle |
 |---|---|---|
 | `RAG_INDEX_PAUSE` | actif | `false` désactive la pause |
-| `RAG_INDEX_PAUSE_DELAY_SECONDS` | 10 | attente avant de revérifier le chat |
+| `RAG_INDEX_PAUSE_DELAY_SECONDS` | 10 (plafond 120) | attente avant de revérifier le chat |
 | `RAG_INDEX_PAUSE_MAX_SECONDS` | 600 (plafond 1800) | pause maximale avant reprise forcée |
 
 **Commandes** (toutes : `--dry-run`, `--concurrency=3` documents à la fois, `--max-wait=900` s avant d'abandonner si aucune place ne se libère) :
+
+Les places (`--concurrency`) comptent tous les documents en cours de traitement, quelle qu'en soit l'origine : des indexations bloquées occupent des places jusqu'à leur récupération (≈ 9 min), et la commande abandonne alors après `--max-wait`.
 
 - `documents:index-pending` : documents extraits, jamais indexés.
 - `documents:reindex --document=ID | --user=ID | --all` (+ `--stale` : seulement les documents ayant un morceau d'un autre `embedding_model` que `EMBED_MODEL`). Les anciens morceaux restent cherchables jusqu'à la publication.
