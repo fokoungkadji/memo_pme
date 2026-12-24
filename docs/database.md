@@ -12,7 +12,8 @@ erDiagram
     users ||--o{ document_chunk_drafts : "propriétaire"
     users ||--o{ conversations : "ouvre"
     users |o--o{ ai_requests : "consomme"
-    users |o--o{ ai_queue_tickets : "attend son tour"
+    users |o--o{ ai_queue_tickets : "attend son tour"
+    users ||--o{ credit_reservations : "réserve une requête"
     users |o--o{ purchases : "achète"
     users ||--o{ subscriptions : "s’abonne"
     purchases |o--o{ subscriptions : "paie"
@@ -157,6 +158,14 @@ supprimé), `created_at`, `heartbeat_at` (signe de vie du processus qui attend o
 `started_at` (rempli quand c'est son tour). Un ticket sans signe de vie est supprimé à la prise
 de place suivante. Le tableau est presque toujours vide.
 
+## Réservation des requêtes
+
+`credit_reservations` (modèle `CreditReservation`, écrit seulement par `App\Services\CreditReservations`) garde une ligne
+par question posée : la source de la requête consommée (`free`, `subscription`, `credits`) et son état (`reserved`, puis
+`confirmed` ou `refunded`, avec `settled_at`). Clé primaire UUID. Le passage à un état final se fait par un UPDATE
+conditionnel (`WHERE status = 'reserved'`) : une requête n'est jamais rendue deux fois. Une seule ligne `reserved` récente
+par compte (une question à la fois). Supprimée avec le compte. Ni la question ni la réponse n'y sont écrites.
+
 ## Indexation des documents
 
 `documents.indexing_status` (`pending`, `processing`, `completed`, `failed`) suit l'indexation,
@@ -189,7 +198,7 @@ suppression du document ou du compte (clés étrangères en cascade) et à l'éc
 |---|---|---|
 | un document | ses morceaux (`document_chunks`), son brouillon d'indexation et les liens de sources | les messages qui les citaient |
 | une conversation | ses messages | |
-| un compte | ses documents, morceaux, conversations, messages et abonnements | `ai_requests`, `purchases`, `invoices` et `activity_logs`, avec `user_id` à `NULL` |
+| un compte | ses documents, morceaux, conversations, messages, abonnements et réservations de requêtes | `ai_requests`, `purchases`, `invoices` et `activity_logs`, avec `user_id` à `NULL` |
 | un achat | sa facture | |
 
 Les coûts IA, les achats et les journaux survivent à la suppression d'un compte :
