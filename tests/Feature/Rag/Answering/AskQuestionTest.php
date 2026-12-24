@@ -29,6 +29,7 @@ use App\Services\Rag\Answering\StreamingAnswerGenerator;
 use App\Services\Rag\Answering\VectorChunkRetriever;
 use App\Services\Rag\ChunkMatch;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
@@ -36,6 +37,7 @@ use Tests\Feature\Rag\Answering\Fakes\LoggingEmbeddings;
 use Tests\Feature\Rag\Answering\Fakes\LoggingPromptBuilder;
 use Tests\Feature\Rag\Answering\Fakes\LoggingRetriever;
 use Tests\Feature\Rag\Answering\Fakes\ScriptedAnswerGenerator;
+use Tests\Feature\Rag\Answering\Fakes\ShutdownCapturingAskQuestion;
 use Tests\Feature\Rag\Answering\Fakes\StepLog;
 use Tests\TestCase;
 use Throwable;
@@ -283,6 +285,46 @@ class AskQuestionTest extends TestCase
         $this->assertFalse($generator->finished);
         $this->assertSame(ReservationStatus::Confirmed, CreditReservation::query()->sole()->status);
         $this->assertSame(0, $this->user->fresh()?->free_requests_left);
+    }
+
+    public function test_php_stopping_before_the_first_words_refunds_the_request_at_shutdown(): void
+    {
+        $ask = app(ShutdownCapturingAskQuestion::class);
+        $stream = $ask->stream($this->user, 'Question');
+        $stream->current();
+
+        $this->assertCount(1, $ask->shutdownCallbacks);
+        ($ask->shutdownCallbacks[0])();
+
+        $this->assertSame(ReservationStatus::Refunded, CreditReservation::query()->sole()->status);
+        $this->assertSame(1, $this->user->fresh()?->free_requests_left);
+    }
+
+    public function test_php_stopping_after_the_first_words_keeps_the_request_at_shutdown(): void
+    {
+        $ask = app(ShutdownCapturingAskQuestion::class);
+
+        foreach ($ask->stream($this->user, 'Question') as $event) {
+            if ($event instanceof TextDelta) {
+                ($ask->shutdownCallbacks[0])();
+                break;
+            }
+        }
+
+        $this->assertSame(ReservationStatus::Confirmed, CreditReservation::query()->sole()->status);
+        $this->assertSame(0, $this->user->fresh()?->free_requests_left);
+    }
+
+    public function test_the_shutdown_settlement_does_nothing_once_the_answer_is_settled(): void
+    {
+        Log::spy();
+        $ask = app(ShutdownCapturingAskQuestion::class);
+
+        $ask->ask($this->user, 'Question');
+        ($ask->shutdownCallbacks[0])();
+
+        $this->assertSame(ReservationStatus::Confirmed, CreditReservation::query()->sole()->status);
+        Log::shouldNotHaveReceived('warning');
     }
 
     public function test_a_refund_never_happens_twice_even_if_the_stale_releaser_runs_afterwards(): void

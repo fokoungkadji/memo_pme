@@ -194,6 +194,18 @@ class CreditReservationsTest extends TestCase
         $this->assertSame(2, $user->fresh()->free_requests_left);
     }
 
+    public function test_releasing_refunds_every_stale_reservation_even_beyond_one_batch(): void
+    {
+        $user = $this->userWith(free: 0);
+        CreditReservation::factory()->for($user)->count(CreditReservations::RELEASE_BATCH_SIZE + 5)->create();
+
+        $this->travel(CreditReservations::staleAfterSeconds() + 1)->seconds();
+
+        $this->assertSame(CreditReservations::RELEASE_BATCH_SIZE + 5, $this->reservations->releaseStale());
+        $this->assertSame(CreditReservations::RELEASE_BATCH_SIZE + 5, $user->fresh()->free_requests_left);
+        $this->assertSame(0, CreditReservation::query()->where('status', ReservationStatus::Reserved->value)->count());
+    }
+
     public function test_the_stale_delay_covers_the_queue_the_embedding_and_the_generation(): void
     {
         config([

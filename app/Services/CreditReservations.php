@@ -32,6 +32,11 @@ class CreditReservations
      */
     public const int STALE_MARGIN_SECONDS = 120;
 
+    /**
+     * Réservations lues par lot lors du rendu des réservations abandonnées.
+     */
+    public const int RELEASE_BATCH_SIZE = 100;
+
     public function __construct(private readonly CreditService $credits) {}
 
     /**
@@ -107,7 +112,9 @@ class CreditReservations
         CreditReservation::query()
             ->where('status', ReservationStatus::Reserved->value)
             ->where('created_at', '<=', now()->subSeconds(self::staleAfterSeconds()))
-            ->orderBy('created_at')
+            // Par identifiant et non par page : chaque remboursement retire la ligne du résultat, une
+            // pagination par décalage sauterait des réservations encore à rendre.
+            ->lazyById(self::RELEASE_BATCH_SIZE)
             ->each(function (CreditReservation $reservation) use (&$released): void {
                 if ($this->refund($reservation)) {
                     $released++;

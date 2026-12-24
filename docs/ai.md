@@ -498,6 +498,7 @@ déjà en cours, crédits épuisés) ne coûte rien et n'appelle jamais l'IA. Me
 **Atomicité.** La réservation se fait sous le verrou de la ligne `users` (celui de `CreditService`) : une seule question en
 cours par compte, donc un double clic ne consomme qu'une requête (le second reçoit « Une question est déjà en cours »).
 Confirmer ou rendre passe par un `UPDATE … WHERE status = 'reserved'` : un remboursement ne peut pas avoir lieu deux fois.
-Une réservation jamais réglée (processus tué, flux jamais lu) est rendue par `php artisan ai:release-stale-reservations`
+Si PHP s'arrête au milieu de la réponse (erreur fatale, durée maximale, navigateur fermé), une fonction d'arrêt
+règle la requête à la place du flux, une seule fois. Une réservation jamais réglée (processus tué par SIGKILL, flux jamais lu) est rendue par `php artisan ai:release-stale-reservations`
 (toutes les 10 minutes) après `CreditReservations::staleAfterSeconds()` : attente maximale dans la file + tous les essais
 de l'embedding et de la génération + 120 s (90 + 3 × 60 + 2 × 150 + 120 = 690 s avec les réglages par défaut).

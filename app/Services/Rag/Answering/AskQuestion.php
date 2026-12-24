@@ -98,8 +98,9 @@ class AskQuestion
      */
     private function answer(AnswerContext $context, ?Closure $onWaiting): Generator
     {
-        $receivedText = '';
-        $outcome = null;
+        $progress = new AnswerProgress;
+        $reservation = $context->reservation;
+        $this->onShutdown(fn () => $this->settleOnce($reservation, $progress));
 
         try {
             yield new StageReached(AnswerStage::Searching);
@@ -113,21 +114,47 @@ class AskQuestion
             $stream = $this->generator->generate($context, $onWaiting);
 
             foreach ($stream as $chunk) {
-                $receivedText .= $chunk->text;
+                $progress->receivedText .= $chunk->text;
                 yield new TextDelta($chunk->text);
             }
 
-            $outcome = AnswerOutcome::fromAnswer($receivedText);
+            $progress->outcome = AnswerOutcome::fromAnswer($progress->receivedText);
 
-            return $context->withAnswer($receivedText, $stream->getReturn())->withOutcome($outcome);
+            return $context->withAnswer($progress->receivedText, $stream->getReturn())->withOutcome($progress->outcome);
         } catch (Throwable $exception) {
-            $outcome = AnswerOutcome::fromError($receivedText);
+            $progress->outcome = AnswerOutcome::fromError($progress->receivedText);
 
             throw $exception;
         } finally {
-            // Aucune issue : l'appelant a arrêté la lecture (bouton « Arrêter », page fermée).
-            $this->settle($context->reservation, $outcome ?? AnswerOutcome::fromStop($receivedText));
+            $this->settleOnce($reservation, $progress);
         }
+    }
+
+    /**
+     * Fin brutale de PHP au milieu de la réponse (erreur fatale, durée maximale d'exécution,
+     * navigateur fermé) : le `finally` du flux ne s'exécute pas, la fonction d'arrêt règle la
+     * requête à sa place. Un processus tué (SIGKILL) n'exécute ni l'un ni l'autre : la réservation
+     * est alors rendue par ai:release-stale-reservations.
+     *
+     * @param  Closure(): void  $callback
+     */
+    protected function onShutdown(Closure $callback): void
+    {
+        register_shutdown_function($callback);
+    }
+
+    /**
+     * Règle la requête une seule fois (fin du flux ou arrêt de PHP, le premier des deux). Sans
+     * issue, l'appelant a arrêté la lecture (bouton « Arrêter », page fermée).
+     */
+    private function settleOnce(CreditReservation $reservation, AnswerProgress $progress): void
+    {
+        if ($progress->settled) {
+            return;
+        }
+
+        $progress->settled = true;
+        $this->settle($reservation, $progress->outcome ?? AnswerOutcome::fromStop($progress->receivedText));
     }
 
     /**
