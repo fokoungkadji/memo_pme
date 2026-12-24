@@ -166,6 +166,17 @@ Faite le 22/12/2026 sur https://bezout.fokoung-kadji.13h37.io/ après le premier
 - Reverse proxy : aucun. L'adresse IP enregistrée dans le journal d'activité est l'adresse publique réelle
   du visiteur et Apache ne reçoit pas d'en-tête `X-Forwarded-For`, donc `trustProxies` n'est pas configuré.
 
+### Contrôle de la couche IA
+
+Après un déploiement, ou quand le chat répond mal (détail et exemple de sortie : [`docs/ai.md`](ai.md) § 7) :
+
+```bash
+ssh memo-vm "cd /var/www/memo_pme/current && sudo -u www-data php artisan ai:check"          # mesure réelle
+ssh memo-vm "cd /var/www/memo_pme/current && sudo -u www-data php artisan ai:check --quick"  # configuration seulement
+```
+
+Code de sortie `0` si tout va bien, `1` sinon. `--force` mesure la génération même quand une question est en cours.
+
 ## 7. Limites connues
 
 - **Modèle de génération** (mesures de la tâche 18.1, détail dans `scripts/llm-bench/RAPPORT.md`) : `llama3.2`

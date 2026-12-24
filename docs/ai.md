@@ -1,0 +1,254 @@
+# La couche IA de Mémo_PME
+
+Document de soutenance : « présentation de la partie IA ». Tout tourne sur le serveur de l'application, avec
+Ollama : `llama3.2` (génération), `nomic-embed-text` (embeddings, 768 dimensions) et `qwen2.5:1.5b` (secours).
+Le RAG (tâches 19 et 20) et le chat (tâche 21) ne sont pas encore écrits : ce document dit où ils se brancheront.
+
+## 1. Vue d'ensemble
+
+Le code métier ne connaît jamais Ollama. Il demande deux interfaces (`App\Ai\Contracts\TextGenerator` et
+`EmbeddingGenerator`) et reçoit des objets simples. Tout ce qui est propre à Ollama est dans `app/Ai/Ollama/`.
+
+```mermaid
+flowchart TB
+    metier["Code métier<br/>(RAG, chat : tâches 19 à 21)"]
+    file["GenerationQueue<br/>file d'attente en base<br/>(une question à la fois)"]
+    contrats["Contrats<br/>TextGenerator · EmbeddingGenerator"]
+    fabrique["AiProviderFactory<br/>choisit selon le .env"]
+    obs["Décorateurs d'observation<br/>journal des erreurs, texte partiel"]
+    ollama["Adaptateur Ollama<br/>OllamaTextGenerator · OllamaEmbeddingGenerator"]
+    client["OllamaClient<br/>seul endroit qui parle HTTP"]
+    disj["Disjoncteur<br/>+ nouvelles tentatives"]
+    srv[("Ollama<br/>127.0.0.1:11434")]
+    faux["Faux fournisseurs<br/>(tests)"]
+    conf["AiConfiguration<br/>VectorColumnDimension"]
+
+    metier --> file --> contrats
+    metier --> contrats
+    fabrique -. construit .-> contrats
+    contrats --> obs --> ollama --> client --> disj --> srv
+    fabrique -. LLM_PROVIDER=fake .-> faux
+    conf -. vérifie au démarrage et dans ai:check .-> fabrique
+```
+
+| Élément | Rôle | Où |
+|---|---|---|
+| Contrats | `generate()`, `stream()` (un `Generator` de `TextChunk`, le résultat final par `getReturn()`), `embed()`, `embedMany()` | `app/Ai/Contracts/` |
+| Objets de données | `ChatMessage`, `GenerationOptions`, `GenerationResult`, `TextChunk`, `EmbeddingResult` (immuables) | `app/Ai/Data/` |
+| Fabrique | Seul `match` sur le fournisseur (`App\Enums\AiProvider` : `ollama`, `fake`) | `app/Ai/AiProviderFactory.php` |
+| Configuration | Vérifie chaque bloc `LLM_*` et `EMBED_*`, nomme la variable fausse ; compare `EMBED_DIM` à la colonne `VECTOR` | `AiConfiguration`, `VectorColumnDimension` |
+| Adaptateur Ollama | `/api/chat` (flux ligne par ligne) et `/api/embed` (par lots) | `app/Ai/Ollama/` |
+| Décorateurs | Une ligne de journal par erreur ; une erreur après le premier morceau garde le texte déjà reçu | `ObservedTextGenerator`, `ObservedEmbeddingGenerator` |
+| Disjoncteur | Après 3 pannes du serveur, plus aucun appel pendant 15 s | `OllamaCircuitBreaker` |
+| File d'attente | Sert les questions une par une, donne la position, refuse quand elle est pleine | `app/Ai/Queue/GenerationQueue.php` |
+| Faux fournisseurs | Réponses scénarisées pour les tests, choisis par `LLM_PROVIDER=fake` | `app/Ai/Testing/` |
+
+## 2. Parcours d'une question
+
+```mermaid
+sequenceDiagram
+    actor U as Utilisateur
+    participant C as Chat (tâche 21)
+    participant R as RAG (tâches 19 et 20)
+    participant E as EmbeddingGenerator
+    participant DB as MariaDB (VECTOR)
+    participant Cr as CreditService
+    participant Q as GenerationQueue
+    participant T as TextGenerator
+    participant O as Ollama
+
+    U->>C: question
+    C->>Cr: consumeRequest(user)
+    Note over C,Cr: crédit pris avant le modèle ; remboursé si le modèle échoue
+    C->>R: question
+    R->>E: embed(question)
+    E->>O: /api/embed
+    O-->>E: vecteur de 768 nombres
+    R->>DB: VEC_DISTANCE, filtre user_id dans la requête, top_k = 4
+    DB-->>R: 4 extraits d'environ 500 caractères
+    R-->>C: extraits + sources
+    C-->>U: sources affichées (avant la génération)
+    C->>Q: run(stream(...))
+    Q-->>U: position dans la file, si une autre question passe avant
+    Q->>T: stream(consigne + extraits + question)
+    T->>O: /api/chat (stream)
+    O-->>T: morceaux de texte
+    T-->>C: TextChunk
+    C-->>U: réponse qui s'écrit au fil de l'eau
+```
+
+Étapes. ✅ = écrit et testé (pas encore branché au chat), ⏳ = reste à écrire :
+
+1. ⏳ **Découpage et indexation** (tâche 19) : à l'événement `DocumentTextExtracted`, le texte est coupé en morceaux
+   d'environ 500 caractères (`rag.chunk_characters`) et `embedMany()` calcule leurs vecteurs (colonne `document_chunks.embedding`).
+2. ✅ **Crédit** : `CreditService::consumeRequest()` avant tout appel au modèle ; `refundRequest()` si le modèle échoue.
+3. ⏳ **Recherche** (tâche 20) : `embed(question)` puis une requête SQL préparée (`VEC_DISTANCE`) qui filtre sur `user_id`
+   dans la requête elle-même. Jamais un document entier n'est envoyé au modèle : seulement les `RAG_TOP_K` (4) meilleurs morceaux.
+4. ✅ **File d'attente** : `GenerationQueue::run()` autour de `TextGenerator::stream()`. Avec `OLLAMA_NUM_PARALLEL=1`,
+   une deuxième question attend la fin de la première ; la file rend cette attente visible (position) et limitée
+   (2 personnes en attente, 90 s au plus).
+5. ✅ **Génération en streaming** : premier morceau après la lecture du prompt (≈ 18 s sur la VM), puis ≈ 7 tokens par seconde.
+6. ✅ **Erreur** : toute `AiProviderException` devient un message français par `AiErrorMessage::for()` (§ 4).
+7. ⏳ **Chat** (tâche 21) : sources dès la fin de la recherche, étapes avec temps écoulé, bouton « Arrêter ».
+   Un `break` dans la boucle de lecture coupe la connexion et Ollama annule la génération.
+
+## 3. Changer de fournisseur ou de modèle, sans toucher au code
+
+Toute la configuration passe par le `.env` (lue par `config/ai.php`, jamais par `env()` dans le code). Les blocs
+`LLM_*` (génération) et `EMBED_*` (embeddings) sont indépendants : on peut, par exemple, mettre les embeddings sur
+une autre machine.
+
+| Variable | Rôle | Valeur actuelle |
+|---|---|---|
+| `LLM_PROVIDER`, `EMBED_PROVIDER` | Fournisseur (`ollama`, ou `fake` pour les tests : refusé en production) | `ollama` |
+| `LLM_API_URL`, `EMBED_API_URL` | Adresse **de base** du serveur, sans `/v1` ni `/api` | `http://127.0.0.1:11434` |
+| `LLM_MODEL`, `EMBED_MODEL` | Nom du modèle | `llama3.2`, `nomic-embed-text` |
+| `LLM_API_KEY`, `EMBED_API_KEY` | Jeton `Bearer`, seulement si le serveur en exige un | vide |
+| `EMBED_DIM` | Taille des vecteurs, doit égaler la colonne `VECTOR` | `768` |
+| `LLM_MAX_TOKENS`, `LLM_TEMPERATURE` | Longueur et créativité de la réponse | `300`, `0.2` |
+| `LLM_TIMEOUT`, `EMBED_TIMEOUT` | Délai de réponse (aussi le silence maximal d'un flux) | `150 s`, `60 s` |
+| `RAG_TOP_K` | Nombre d'extraits envoyés au modèle | `4` |
+
+La liste complète, avec les valeurs par défaut, est dans `config/ai.php` et `.env.example`.
+
+**Passer au modèle de secours** (deux fois plus rapide, moins fiable : `docs/deploy.md` § 7) : sur la VM, mettre
+`LLM_MODEL=qwen2.5:1.5b` dans `shared/.env`, vider le cache de configuration, relancer le worker (`memo-queue`) et
+`ollama` (le préchauffage charge alors le nouveau modèle), puis lancer `ai:check` (§ 7). Même démarche pour un autre
+modèle Ollama ou un autre serveur Ollama : seules les variables changent.
+
+**Changer le modèle d'embeddings** : si la dimension change, `EMBED_DIM` doit changer **et** la colonne `VECTOR` aussi
+(migration), puis tous les documents doivent être ré-indexés. `AiConfiguration` et `ai:check` refusent la combinaison
+incohérente, avec le message qui dit quoi corriger.
+
+**Passer à un autre service d'IA** (OpenAI, Mistral…) : le `.env` ne suffit pas, il faut une classe qui parle son
+API. Le code métier ne bouge pas : on écrit un adaptateur qui implémente `TextGenerator` / `EmbeddingGenerator`, on ajoute
+un cas à `App\Enums\AiProvider` et une ligne à `AiProviderFactory`. C'est le travail qu'a demandé Ollama (tâche 18.3).
+
+## 4. Erreurs : ce qui se passe, et ce que voit l'utilisateur
+
+Une seule famille d'exceptions (`App\Ai\Exceptions\AiProviderException`), classée à un seul endroit
+(`OllamaClient` avec `OllamaErrorClassifier`). Aucun message d'exception ne contient le prompt, un texte de document,
+le corps de la réponse ou une clé. L'utilisateur ne voit que `lang/fr/ai.php` (via `AiErrorMessage`) ;
+le détail technique va dans le journal (une ligne par erreur).
+
+Nouvelles tentatives : 2 appels au plus pour la génération, 3 pour les embeddings, attente 500 ms (300 ms) qui double,
+plafonnée à 2 s ; un `Retry-After` du serveur peut l'allonger dans ce plafond. Seules les erreurs qui arrivent
+**avant le premier octet** sont retentées : après, le texte est déjà en route vers l'utilisateur. « Embeddings
+seulement » : la demande est courte et sans effet de bord.
+
+| Cas | Type (`kind`) | Retentée ? | Compte pour le disjoncteur ? | Message affiché |
+|---|---|---|---|---|
+| Ollama arrêté (connexion refusée) | `unavailable` | oui | oui | « L'assistant est momentanément indisponible. Réessayez dans quelques minutes. » |
+| Erreur 503 d'Ollama | `unavailable` | oui | oui | idem |
+| Autre erreur 5xx | `unavailable` | embeddings seulement | oui | idem |
+| 429, ou 503 « server busy » | `quota_exceeded` | oui | non | « L'assistant est très sollicité en ce moment. Réessayez dans une minute. » |
+| Modèle introuvable (404), refus (401, 403, 4xx), champ `error` | `unavailable` | non | non | « … momentanément indisponible… » |
+| Disjoncteur ouvert | `unavailable` | non (aucun appel part) | — | idem |
+| Délai de connexion dépassé | `timeout` | embeddings seulement | oui | « L'assistant met trop de temps à répondre. Réessayez dans un instant. » |
+| Silence trop long, ou durée totale dépassée | `timeout` | non | non | idem |
+| Réseau, DNS ou SSL avant la réponse | `network` | embeddings seulement | non | « … momentanément indisponible… » |
+| Coupure pendant la réponse | `stream_interrupted` (texte partiel gardé) | non | non | « La réponse a été interrompue. Voici ce qui a pu être généré : » puis le texte reçu, échappé |
+| Réponse illisible, champ manquant, mauvaise dimension | `invalid_response` | non | non | « L'assistant a renvoyé une réponse inutilisable. Réessayez dans un instant. » |
+| File pleine, ou attente de plus de 90 s | `queue_timeout` | non | — | « De nombreuses questions sont en cours. Réessayez dans une minute. » |
+| Crédits épuisés | (hors famille : `InsufficientCreditsException`) | — | : | message propre aux crédits |
+
+**Disjoncteur** : un par section (génération, embeddings), partagé entre les processus par le cache. 3 pannes du
+serveur en 2 minutes l'ouvrent 15 s ; ensuite un seul appel d'essai passe, un succès le referme. Un délai de génération,
+un quota ou une réponse invalide ne l'ouvrent jamais. **File d'attente** : en base (`ai_queue_tickets`), sans
+texte stocké ; un ticket abandonné expire seul (10 s sans signe de vie s'il attend, délai du modèle + 10 s
+s'il a commencé).
+
+## 5. Vitesse et réglages retenus
+
+Mesures de la tâche 18.1, faites sur la VM de production (4 vCPU, sans GPU, 7,8 Go de RAM). Détail complet, méthode,
+corpus et réponses : [`scripts/llm-bench/RAPPORT.md`](../scripts/llm-bench/RAPPORT.md).
+
+| Modèle | Extraits | Premier mot | Total | Génération | Qualité (sur 8) |
+|---|---|---|---|---|---|
+| `llama3.2` (retenu) | 4 courts (≈ 500 caractères) | **18 s** | **29 s** | 6,6 tokens/s | 7,3 |
+| `llama3.2` | 5 longs | 54 s | 65 s | 6,9 tokens/s | 7,0 |
+| `qwen2.5:1.5b` (secours) | 4 courts | 10 s | 14 s | 12,8 tokens/s | 6,0 |
+
+| Réglage | Choix | Raison |
+|---|---|---|
+| Modèle | `llama3.2` | Seul à citer ses sources ; aucune invention sur 15 questions sans réponse. Les modèles de 1 milliard de paramètres inventaient des primes. |
+| Extraits | 4 de ≈ 500 caractères | Le goulot est la **lecture du prompt**, pas la génération : la longueur des extraits compte plus que leur nombre. |
+| `num_thread`, `num_ctx` (4096) | défauts | 3 threads : +40 % d'attente ; 2048 : aucun gain, risque de couper la consigne. |
+| Flash attention, cache KV `f16` | défauts | Flash attention : lecture 10 à 15 % plus rapide ; KV `q8_0` : 200 Mo de moins mais génération 20 % plus lente. |
+| `OLLAMA_MAX_LOADED_MODELS=2`, `OLLAMA_KEEP_ALIVE=-1`, préchauffage | sur la VM | Avec un seul modèle chargé, chaque embedding déchargeait le chat (+4 à 8 s par question). Les deux modèles occupent ≈ 3 Go, il reste plus de 4 Go. |
+| `OLLAMA_NUM_PARALLEL=1` | sur la VM | Le CPU est saturé par une seule génération : la file d'attente de l'application remplace l'attente muette d'Ollama. |
+| Pool PHP-FPM | 6 processus | Chaque personne en attente en occupe un : 1 en cours + 2 en attente = 3 occupés, 3 libres pour le reste du site. |
+
+Conséquence pour le chat : le streaming est obligatoire (≈ 18 s avant le premier mot), avec les sources affichées pendant
+l'attente. Installation et réglages du serveur : [`docs/deploy.md`](deploy.md).
+
+## 6. Confidentialité
+
+- **Rien ne quitte le serveur.** Ollama écoute sur `127.0.0.1:11434` ; les modèles tournent sur la VM de l'application.
+  Aucun document, aucune question, aucun vecteur n'est envoyé à un service extérieur.
+- **Jamais un document entier** n'est envoyé au modèle : seulement les morceaux trouvés par la recherche vectorielle.
+- **Isolation entre comptes** : la recherche filtre sur `user_id` dans la requête SQL (paramètres liés) ; un utilisateur ne
+  peut pas remonter d'extraits d'un autre compte.
+- **Journaux sans contenu** : une erreur d'IA journalise le fournisseur, le modèle, le type d'erreur, le code HTTP, le nombre
+  d'appels et la durée ; jamais le prompt, le texte reçu, une clé ni le corps de la réponse. Le journal d'activité ne garde
+  aucun texte libre.
+- **Aucune clé dans le code** : la configuration vient du `.env` ; une clé éventuelle (`*_API_KEY`) n'est ni affichée par
+  `ai:check`, ni écrite dans un journal.
+- **Réponses échappées** (règle du projet pour le chat) : le texte du modèle est affiché avec `{{ }}` (jamais de HTML brut).
+
+## 7. Diagnostic : `php artisan ai:check`
+
+Une ligne `OK` ou `KO` par vérification, `INFO` pour ce qui n'est pas une condition de bon fonctionnement. Code de
+sortie `0` si tout va bien, `1` dès qu'un `KO` apparaît (utilisable par un contrôle automatique).
+
+| Vérification | Ce qu'elle contrôle |
+|---|---|
+| Configuration de la génération, des embeddings | `AiConfiguration` : fournisseur, adresse de base, modèle, `EMBED_DIM` ; chaque bloc est vérifié seul |
+| Colonne VECTOR | `EMBED_DIM` égale la taille de la colonne `document_chunks.embedding` |
+| Disjoncteur (génération, embeddings) | `OK` fermé, `INFO` en essai, `KO` ouvert (lecture seule, ne change rien) |
+| Embedding court | un vrai appel ; dimensions reçues égales à `EMBED_DIM` ; durée ; modèle déjà chargé ou non (`/api/ps`) |
+| File d'attente | questions en cours et en attente (lecture seule) |
+| Génération courte | 8 tokens en streaming : temps avant le premier morceau, temps total, tokens, modèle déjà chargé ou non |
+
+Options :
+
+- `--quick` : configuration et colonne VECTOR seulement, aucun appel à l'IA, rien lu dans le disjoncteur ni la file.
+- `--force` : mesurer la génération même si la file est occupée. Par défaut, si une question est en cours ou en attente,
+  la mesure de génération est sautée (ligne `INFO File occupée : mesure de génération ignorée`) pour ne pas ralentir un
+  utilisateur ; l'embedding est toujours mesuré.
+
+Le diagnostic ne passe pas par la file (il doit marcher même quand elle est bloquée) et ses deux appels comptent
+dans le disjoncteur comme tout appel réel. Si `/api/ps` ne répond pas, c'est une ligne `INFO`, pas un échec.
+Aucune clé, aucun identifiant d'adresse (seuls schéma, hôte et port s'affichent), aucun texte envoyé ou reçu.
+
+Exemple (poste de développement, modèles déjà chargés) :
+
+```text
+OK   Configuration de la génération : ollama, modèle llama3.2, serveur http://localhost:11434
+OK   Configuration des embeddings : ollama, modèle nomic-embed-text, serveur http://localhost:11434
+OK   Colonne VECTOR de document_chunks : 768 dimensions, comme EMBED_DIM
+OK   Disjoncteur des embeddings : fermé
+OK   Embedding court : 768 dimensions en 473 ms (modèle déjà chargé)
+OK   Disjoncteur de la génération : fermé
+OK   File d'attente : 0 en cours, 0 en attente
+OK   Génération courte : premier morceau en 926 ms, total 2,6 s, 8 tokens (modèle déjà chargé)
+
+Tout est en ordre.
+```
+
+**En production** (VM, lecture seule : la commande n'écrit rien en base ni sur disque ; elle enregistre seulement
+dans le journal les erreurs d'IA qu'elle provoque) :
+
+```bash
+ssh memo-vm "cd /var/www/memo_pme/current && sudo -u www-data php artisan ai:check"
+ssh memo-vm "cd /var/www/memo_pme/current && sudo -u www-data php artisan ai:check --quick"
+```
+
+Sur la VM (mesures de la tâche 18.3, modèles préchargés) : premier morceau en 1,6 s, génération courte en 3,8 s, embedding de deux textes en 2,5 s. Pour un contrôle automatique, `ai:check --quick` suffit : seul le code de sortie compte.
+
+## 8. Tests
+
+- `tests/Feature/Ai/` : contrats, fabrique, adaptateur Ollama (`Http::fake`, aucune requête réelle), erreurs, nouvelles
+  tentatives, disjoncteur, file d'attente, messages, `ai:check` (chaque vérification en `OK` et en `KO`, les deux options,
+  aucune donnée sensible dans la sortie).
+- `phpunit.xml` force `LLM_PROVIDER=fake` et `EMBED_PROVIDER=fake` : aucun test n'appelle Ollama.
