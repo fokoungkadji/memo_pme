@@ -2,11 +2,10 @@
 
 namespace App\Ai\Ollama;
 
-use App\Ai\Exceptions\AiProviderException;
+use App\Ai\Exceptions\AiInvalidResponseException;
 use Generator;
 use JsonException;
 use Psr\Http\Message\StreamInterface;
-use RuntimeException;
 
 /**
  * Lit une réponse NDJSON (un objet JSON par ligne) au fur et à mesure de son
@@ -42,10 +41,10 @@ final class NdjsonReader
         try {
             while (! $body->eof()) {
                 if ($deadline !== null && hrtime(true) >= $deadline) {
-                    throw AiProviderException::connectionFailed($provider);
+                    throw new StreamDeadlineExceeded('Durée totale du flux dépassée.');
                 }
 
-                $buffer .= self::readChunk($body, $provider);
+                $buffer .= self::readChunk($body);
 
                 while (($end = strpos($buffer, "\n")) !== false) {
                     $line = substr($buffer, 0, $end);
@@ -57,7 +56,7 @@ final class NdjsonReader
                 }
 
                 if (strlen($buffer) > self::MAX_LINE_BYTES) {
-                    throw AiProviderException::unreadableResponse($provider);
+                    throw AiInvalidResponseException::unreadable($provider);
                 }
             }
 
@@ -79,23 +78,19 @@ final class NdjsonReader
         try {
             $data = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
         } catch (JsonException) {
-            throw AiProviderException::unreadableResponse($provider);
+            throw AiInvalidResponseException::unreadable($provider);
         }
 
         if (! is_array($data) || (array_is_list($data) && $data !== [])) {
-            throw AiProviderException::unreadableResponse($provider);
+            throw AiInvalidResponseException::unreadable($provider);
         }
 
         /** @var array<string, mixed> $data */
         return $data;
     }
 
-    private static function readChunk(StreamInterface $body, string $provider): string
+    private static function readChunk(StreamInterface $body): string
     {
-        try {
-            return $body->read(self::READ_BYTES);
-        } catch (RuntimeException $exception) {
-            throw AiProviderException::connectionFailed($provider, $exception);
-        }
+        return $body->read(self::READ_BYTES);
     }
 }

@@ -134,7 +134,7 @@ class OllamaEmbeddingGeneratorTest extends TestCase
     public static function unusableResponses(): array
     {
         return [
-            'erreur HTTP' => [['error' => 'model not found'], 404, 'erreur HTTP 404'],
+            'erreur HTTP' => [['error' => 'model not found'], 404, 'introuvable'],
             'pas du JSON' => ['Bad gateway', 200, 'illisible'],
             'vecteurs absents' => [['model' => 'nomic-embed-text'], 200, '« embeddings »'],
             'vecteurs qui ne sont pas une liste' => [['embeddings' => 'abc'], 200, '« embeddings »'],

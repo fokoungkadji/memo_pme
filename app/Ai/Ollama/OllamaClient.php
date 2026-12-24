@@ -8,11 +8,12 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
+use Throwable;
 
 /**
  * Seul endroit qui parle HTTP au serveur Ollama (API native : /api/chat,
- * /api/embed) et qui traduit ses échecs en AiProviderException. La tâche 18.5
- * enrichira la gestion des erreurs ici, sans toucher aux adaptateurs.
+ * /api/embed) et qui traduit ses échecs en AiProviderException, une sous-classe par
+ * cas (OllamaErrorClassifier).
  */
 final class OllamaClient
 {
@@ -23,6 +24,7 @@ final class OllamaClient
         private readonly ?string $apiKey,
         private readonly int $connectTimeoutSeconds,
         private readonly int $timeoutSeconds,
+        private readonly OllamaErrorClassifier $classifier = new OllamaErrorClassifier,
     ) {}
 
     /**
@@ -37,6 +39,7 @@ final class OllamaClient
             apiKey: $apiKey === '' ? null : $apiKey,
             connectTimeoutSeconds: (int) config("ai.{$section}.connect_timeout"),
             timeoutSeconds: (int) config("ai.{$section}.timeout"),
+            classifier: new OllamaErrorClassifier($apiKey === '' ? null : $apiKey),
         );
     }
 
@@ -50,7 +53,13 @@ final class OllamaClient
     {
         $response = $this->send($this->request(), $path, $payload);
 
-        return NdjsonReader::decode($response->body(), self::PROVIDER);
+        $data = NdjsonReader::decode($response->body(), self::PROVIDER);
+
+        if (array_key_exists('error', $data)) {
+            throw $this->classifier->fromErrorField($data);
+        }
+
+        return $data;
     }
 
     /**
@@ -70,7 +79,30 @@ final class OllamaClient
         $request = $this->request()->withOptions(['stream' => true, 'read_timeout' => $this->timeoutSeconds]);
         $response = $this->send($request, $path, $payload);
 
-        return NdjsonReader::lines($response->toPsrResponse()->getBody(), self::PROVIDER, $this->timeoutSeconds);
+        return $this->guardStream(NdjsonReader::lines($response->toPsrResponse()->getBody(), self::PROVIDER, $this->timeoutSeconds));
+    }
+
+    /**
+     * Les échecs de lecture du flux (silence, coupure, durée totale) deviennent des
+     * AiProviderException du bon cas, et une ligne « error » du serveur aussi. Quand
+     * l'appelant arrête de lire, le flux est détruit et sa connexion fermée.
+     *
+     * @param  Generator<int, array<string, mixed>>  $lines
+     * @return Generator<int, array<string, mixed>>
+     */
+    private function guardStream(Generator $lines): Generator
+    {
+        try {
+            foreach ($lines as $line) {
+                if (array_key_exists('error', $line)) {
+                    throw $this->classifier->fromErrorField($line);
+                }
+
+                yield $line;
+            }
+        } catch (Throwable $exception) {
+            throw $this->classifier->fromStream($exception);
+        }
     }
 
     private function request(): PendingRequest
@@ -92,13 +124,14 @@ final class OllamaClient
         try {
             $response = $request->post($path, $payload);
         } catch (ConnectionException $exception) {
-            throw AiProviderException::connectionFailed(self::PROVIDER, $exception);
+            throw $this->classifier->fromConnection($exception);
         }
 
         if ($response->failed()) {
+            $exception = $this->classifier->fromResponse($response);
             $response->toPsrResponse()->getBody()->close();
 
-            throw AiProviderException::httpError(self::PROVIDER, $response->status());
+            throw $exception;
         }
 
         return $response;

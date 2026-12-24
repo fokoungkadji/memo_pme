@@ -7,7 +7,7 @@ use App\Ai\Data\ChatMessage;
 use App\Ai\Data\GenerationOptions;
 use App\Ai\Data\GenerationResult;
 use App\Ai\Data\TextChunk;
-use App\Ai\Exceptions\AiProviderException;
+use App\Ai\Exceptions\AiNetworkException;
 use Generator;
 use InvalidArgumentException;
 
@@ -29,8 +29,6 @@ final class OllamaTextGenerator implements TextGenerator
     {
         $startedAt = hrtime(true);
         $data = $this->client->postJson(self::PATH, $this->payload($messages, $options, stream: false));
-
-        OllamaPayload::assertNoError($data);
 
         return $this->result(OllamaPayload::string($data, 'message.content'), $data, $startedAt);
     }
@@ -56,7 +54,6 @@ final class OllamaTextGenerator implements TextGenerator
         $text = '';
 
         foreach ($lines as $line) {
-            OllamaPayload::assertNoError($line);
             $isLast = ($line['done'] ?? false) === true;
             $piece = $isLast ? (string) data_get($line, 'message.content', '') : OllamaPayload::string($line, 'message.content');
 
@@ -71,7 +68,7 @@ final class OllamaTextGenerator implements TextGenerator
             }
         }
 
-        throw AiProviderException::incompleteStream(OllamaClient::PROVIDER);
+        throw AiNetworkException::incompleteStream(OllamaClient::PROVIDER);
     }
 
     /**
