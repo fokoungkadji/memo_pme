@@ -3,16 +3,16 @@
 use App\Ai\AiEnvReader;
 
 /*
- * Lecture des nombres et des booléens du .env : une valeur absente ou vide donne la valeur par
+ * Lecture des nombres et des booléens du .env : une valeur absente ou vide donne la valeur par
  * défaut (décidée à la tâche 18.1, voir scripts/llm-bench/RAPPORT.md). Une valeur mal écrite ou
  * hors bornes la donne aussi, et elle est listée dans `ignored_variables` (ai:check l'affiche).
  */
 $env = new AiEnvReader(static fn (string $variable): mixed => env($variable));
 
 /*
- * keep_alive : null = rien n'est envoyé, le serveur Ollama décide (sur la VM :
+ * keep_alive : null = rien n'est envoyé, le serveur Ollama décide (sur la VM :
  * OLLAMA_KEEP_ALIVE=-1 et le préchauffage, seule source de vérité). Une valeur
- * ("10m", "-1", "0"…) ne sert qu'à forcer un autre comportement depuis le .env ;
+ * ("10m", "-1", "0"…) ne sert qu'à forcer un autre comportement depuis le .env ;
  * AiConfiguration refuse une valeur qu'Ollama ne comprendrait pas.
  */
 $keepAlive = static function (string $variable): ?string {
@@ -22,10 +22,10 @@ $keepAlive = static function (string $variable): ?string {
 };
 
 /*
- * Préfixes de tâche de nomic-embed-text : le modèle attend « search_document: » devant
- * les textes indexés et « search_query: » devant les questions (fiche du modèle,
- * Nomic). Variable absente = valeur par défaut ; variable présente mais vide = aucun
- * préfixe (autre modèle). Écrire le préfixe sans espace final : l'espace est ajouté.
+ * Préfixes de tâche de nomic-embed-text : le modèle attend « search_document: » devant
+ * les textes indexés et « search_query: » devant les questions (fiche du modèle,
+ * Nomic). Variable absente = valeur par défaut ; variable présente mais vide = aucun
+ * préfixe (autre modèle). Écrire le préfixe sans espace final : l'espace est ajouté.
  */
 $taskPrefix = static function (string $variable, string $default): string {
     $value = env($variable);
@@ -64,10 +64,10 @@ return [
         'key' => env('LLM_API_KEY'),
         'model' => env('LLM_MODEL'),
         'temperature' => $env->decimal('LLM_TEMPERATURE', 0.2, 0, 2),
-        // 4096 : contexte du modèle sur la VM (num_ctx).
+        // 4096 : contexte du modèle sur la VM (num_ctx).
         'max_tokens' => $env->integer('LLM_MAX_TOKENS', 300, 1, 4096),
         'connect_timeout' => $env->integer('LLM_CONNECT_TIMEOUT', 10, 1, 60),
-        // 170 s au plus : sous les 180 s après lesquelles le navigateur abandonne.
+        // 170 s au plus : sous les 180 s après lesquelles le navigateur abandonne.
         'timeout' => $env->integer('LLM_TIMEOUT', 150, 1, 170),
         'keep_alive' => $keepAlive('LLM_KEEP_ALIVE'),
         'retry' => [
@@ -96,14 +96,14 @@ return [
         'url' => env('EMBED_API_URL'),
         'key' => env('EMBED_API_KEY'),
         'model' => env('EMBED_MODEL'),
-        // 16383 : taille maximale du type VECTOR de MariaDB. Mal écrite ou hors bornes : null, refusé par AiConfiguration.
+        // 16383 : taille maximale du type VECTOR de MariaDB. Mal écrite ou hors bornes : null, refusé par AiConfiguration.
         'dim' => $env->nullableInteger('EMBED_DIM', 1, 16383),
         'connect_timeout' => $env->integer('EMBED_CONNECT_TIMEOUT', 10, 1, 60),
         'timeout' => $env->integer('EMBED_TIMEOUT', 60, 1, 300),
         'keep_alive' => $keepAlive('EMBED_KEEP_ALIVE'),
         'batch_size' => $env->integer('EMBED_BATCH_SIZE', 16, 1, 256),
         'document_prefix' => $taskPrefix('EMBED_DOCUMENT_PREFIX', 'search_document:'),
-        // Pour la recherche (tâche 20) : à placer devant la question avant son embedding.
+        // Pour la recherche (tâche 20) : à placer devant la question avant son embedding.
         'query_prefix' => $taskPrefix('EMBED_QUERY_PREFIX', 'search_query:'),
         'retry' => [
             'max_attempts' => $env->integer('EMBED_RETRY_MAX_ATTEMPTS', 3, 1, 5),
@@ -151,6 +151,22 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Questions posées à l'assistant
+    |--------------------------------------------------------------------------
+    |
+    | "max_characters" : longueur maximale d'une question, comptée après nettoyage.
+    | "per_minute" : questions par utilisateur et par minute (en plus de la file
+    | d'attente et d'une seule question en cours par compte).
+    |
+    */
+
+    'questions' => [
+        'max_characters' => $env->integer('AI_QUESTION_MAX_CHARACTERS', 2000, 100, 10000),
+        'per_minute' => $env->integer('AI_QUESTIONS_PER_MINUTE', 5, 1, 60),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Recherche (RAG)
     |--------------------------------------------------------------------------
     |
@@ -173,16 +189,16 @@ return [
         'chunk_max_characters' => $env->integer('RAG_CHUNK_MAX_CHARACTERS', 2 * $chunkCharacters, 50, 10000),
         // Seul le chevauchement accepte 0 (aucun chevauchement).
         'chunk_overlap_characters' => $env->integer('RAG_CHUNK_OVERLAP', 80, 0, 2000),
-        // 32 au plus : un lot doit finir en 55 s, même pendant une génération du chat.
+        // 32 au plus : un lot doit finir en 55 s, même pendant une génération du chat.
         'index_chunks_per_job' => $env->integer('RAG_INDEX_CHUNKS_PER_JOB', 4, 1, 32),
         'index_queue' => (string) (env('RAG_INDEX_QUEUE') ?: 'default'),
         'index_job_timeout' => 55,
         'index_pause' => [
-            // Active sauf si RAG_INDEX_PAUSE vaut « false » (ou 0, off, no).
+            // Active sauf si RAG_INDEX_PAUSE vaut « false » (ou 0, off, no).
             'enabled' => $env->boolean('RAG_INDEX_PAUSE', true),
-            // Bornée à 2 min : la récupération des indexations bloquées compte sur un signe de vie à chaque reprise.
+            // Bornée à 2 min : la récupération des indexations bloquées compte sur un signe de vie à chaque reprise.
             'delay_seconds' => $env->integer('RAG_INDEX_PAUSE_DELAY_SECONDS', 10, 1, 120),
-            // Bornée à 30 min : le job d'indexation expire au bout d'une heure (retryUntil).
+            // Bornée à 30 min : le job d'indexation expire au bout d'une heure (retryUntil).
             'max_seconds' => $env->integer('RAG_INDEX_PAUSE_MAX_SECONDS', 600, 1, 1800),
         ],
     ],

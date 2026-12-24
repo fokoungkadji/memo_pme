@@ -1,0 +1,76 @@
+<?php
+
+namespace App\Services\Rag\Answering;
+
+use App\Ai\Data\ChatMessage;
+use App\Ai\Data\GenerationResult;
+use App\Enums\AnswerOutcome;
+use App\Models\CreditReservation;
+use App\Models\User;
+use App\Services\Rag\ChunkMatch;
+
+/**
+ * Ce qui circule d'une étape à l'autre de la chaîne de réponse : la question nettoyée,
+ * puis ce que chaque étape calcule. Immuable : chaque `with…()` rend une copie.
+ */
+final readonly class AnswerContext
+{
+    /**
+     * @param  list<float>  $queryVector  Embedding de la question (préfixe de requête appliqué).
+     * @param  list<ChunkMatch>  $matches  Morceaux trouvés, du plus proche au plus lointain.
+     * @param  list<ChatMessage>  $prompt  Messages envoyés au modèle.
+     */
+    public function __construct(
+        public User $user,
+        public string $question,
+        public CreditReservation $reservation,
+        public array $queryVector = [],
+        public array $matches = [],
+        public array $prompt = [],
+        public string $answerText = '',
+        public ?GenerationResult $generation = null,
+        public ?AnswerOutcome $outcome = null,
+    ) {}
+
+    /**
+     * @param  list<float>  $queryVector
+     */
+    public function withQueryVector(array $queryVector): self
+    {
+        return $this->copy(['queryVector' => $queryVector]);
+    }
+
+    /**
+     * @param  list<ChunkMatch>  $matches
+     */
+    public function withMatches(array $matches): self
+    {
+        return $this->copy(['matches' => $matches]);
+    }
+
+    /**
+     * @param  list<ChatMessage>  $prompt
+     */
+    public function withPrompt(array $prompt): self
+    {
+        return $this->copy(['prompt' => $prompt]);
+    }
+
+    public function withAnswer(string $answerText, GenerationResult $generation): self
+    {
+        return $this->copy(['answerText' => $answerText, 'generation' => $generation]);
+    }
+
+    public function withOutcome(AnswerOutcome $outcome): self
+    {
+        return $this->copy(['outcome' => $outcome]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $changes
+     */
+    private function copy(array $changes): self
+    {
+        return new self(...array_merge(get_object_vars($this), $changes));
+    }
+}

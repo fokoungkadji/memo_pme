@@ -5,11 +5,18 @@ namespace App\Providers;
 use App\Ai\AiProviderFactory;
 use App\Ai\Contracts\EmbeddingGenerator;
 use App\Ai\Contracts\TextGenerator;
+use App\Ai\Queue\GenerationQueue;
 use App\Ai\VectorColumnDimension;
 use App\Contracts\PaymentGateway;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Models\User;
 use App\Services\Payment\SimulatedGateway;
+use App\Services\Rag\Answering\BasicPromptBuilder;
+use App\Services\Rag\Answering\Contracts\AnswerGenerator;
+use App\Services\Rag\Answering\Contracts\ChunkRetriever;
+use App\Services\Rag\Answering\Contracts\PromptBuilder;
+use App\Services\Rag\Answering\StreamingAnswerGenerator;
+use App\Services\Rag\Answering\VectorChunkRetriever;
 use App\Support\EnsureSafeProductionConfig;
 use App\Support\NumberFormat;
 use App\Support\ThemePreference;
@@ -43,16 +50,23 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->bind(PaymentGateway::class, fn (): PaymentGateway => $this->paymentGateway((string) config('billing.gateway')));
 
-        // IA : fournisseurs choisis par LLM_PROVIDER et EMBED_PROVIDER (App\Ai\AiProviderFactory).
-        // Liaison scoped : une instance par requête ou par job ; la colonne VECTOR n'est lue qu'une fois par processus.
+        // IA : fournisseurs choisis par LLM_PROVIDER et EMBED_PROVIDER (App\Ai\AiProviderFactory).
+        // Liaison scoped : une instance par requête ou par job ; la colonne VECTOR n'est lue qu'une fois par processus.
         $this->app->singleton(VectorColumnDimension::class);
         $this->app->scoped(TextGenerator::class, fn (Application $app): TextGenerator => $app->make(AiProviderFactory::class)->textGenerator());
         $this->app->scoped(EmbeddingGenerator::class, fn (Application $app): EmbeddingGenerator => $app->make(AiProviderFactory::class)->embeddingGenerator());
+
+        // Chaîne de réponse (App\Services\Rag\Answering\AskQuestion) : les étapes à venir
+        // remplacent ces implémentations (recherche hybride 20.2, prompt 20.3, enregistrement 20.4).
+        $this->app->bind(GenerationQueue::class, fn (): GenerationQueue => GenerationQueue::fromConfig());
+        $this->app->bind(ChunkRetriever::class, VectorChunkRetriever::class);
+        $this->app->bind(PromptBuilder::class, BasicPromptBuilder::class);
+        $this->app->bind(AnswerGenerator::class, StreamingAnswerGenerator::class);
     }
 
     /**
      * Passerelle choisie par `BILLING_GATEWAY`. Une passerelle réelle (Stripe en mode test)
-     * s'ajoute ici : une ligne dans le `match`, sans toucher au reste du code.
+     * s'ajoute ici : une ligne dans le `match`, sans toucher au reste du code.
      */
     private function paymentGateway(string $name): PaymentGateway
     {
@@ -71,20 +85,20 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        // Requêtes web seulement : Artisan doit pouvoir tourner avant que le .env soit
+        // Requêtes web seulement : Artisan doit pouvoir tourner avant que le .env soit
         // complet (composer install lance package:discover, APP_ENV vaut alors production).
         if (! $this->app->runningInConsole()) {
             app(EnsureSafeProductionConfig::class)();
         }
 
-        // Limiteur nommé : un `throttle:6,1` sans nom partagerait son compteur avec celui du groupe de routes.
+        // Limiteur nommé : un `throttle:6,1` sans nom partagerait son compteur avec celui du groupe de routes.
         RateLimiter::for('verification', fn (Request $request): Limit => Limit::perMinute(6)
             ->by('verification|'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
 
         RateLimiter::for('theme', fn (Request $request): Limit => Limit::perMinute(ThemePreference::UPDATES_PER_MINUTE)
             ->by('theme|'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
 
-        // Espace d'administration : réservé aux administrateurs dont le compte est actif.
+        // Espace d'administration : réservé aux administrateurs dont le compte est actif.
         Gate::define('access-admin', fn (User $user): bool => $user->isActiveAdmin());
 
         $this->limitLivewireRequests();
@@ -101,8 +115,8 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * Limites des messages de validation écrites à la française : « 2 000 caractères ».
-     * Un remplaçant déclaré pour une règle prend la place de celui de Laravel : il remplit
+     * Limites des messages de validation écrites à la française : « 2 000 caractères ».
+     * Un remplaçant déclaré pour une règle prend la place de celui de Laravel : il remplit
      * donc lui-même `:min`, `:max` ou `:size`. Une limite décimale (« 10.5 ») reste telle quelle.
      */
     private function formatValidationLimits(): void
@@ -125,7 +139,7 @@ class AppServiceProvider extends ServiceProvider
 
     /**
      * La route de mise à jour de Livewire est déclarée par le paquet, hors du groupe
-     * `throttle:60,1` de routes/web.php : on la redéclare avec une limite. Livewire
+     * `throttle:60,1` de routes/web.php : on la redéclare avec une limite. Livewire
      * lui garde le groupe `web` (session, CSRF).
      */
     private function limitLivewireRequests(): void
@@ -138,7 +152,7 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * API REST (routes/api.php) : limite par jeton, une fois authentifié ; deux jetons
+     * API REST (routes/api.php) : limite par jeton, une fois authentifié ; deux jetons
      * d'un même compte ont chacun la leur (config/api.php). La limite par IP, avant
      * l'authentification, est le middleware LimitApiRequestsByIp.
      */
@@ -153,10 +167,10 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * Envoi temporaire de Livewire (avant la validation du formulaire) : même taille
+     * Envoi temporaire de Livewire (avant la validation du formulaire) : même taille
      * maximale que les documents (config/documents.php) au lieu des 12 Mo par défaut.
      *
-     * Le fichier est écrit sur le disque avant tout contrôle du contenu : un limiteur
+     * Le fichier est écrit sur le disque avant tout contrôle du contenu : un limiteur
      * nommé, par utilisateur, remplace le `throttle:60,1` de Livewire (sans nom, il
      * partagerait son compteur avec celui des pages), et la connexion est exigée.
      */
@@ -171,7 +185,7 @@ class AppServiceProvider extends ServiceProvider
                 'file',
                 'max:'.(int) config('documents.max_size_kb'),
             ],
-            // Livewire n'y met que `web` : une adresse signée obtenue avant une déconnexion resterait utilisable.
+            // Livewire n'y met que `web` : une adresse signée obtenue avant une déconnexion resterait utilisable.
             'livewire.temporary_file_upload.middleware' => ['throttle:document-uploads', 'auth'],
         ]);
     }

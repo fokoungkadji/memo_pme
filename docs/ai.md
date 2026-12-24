@@ -52,15 +52,18 @@ sequenceDiagram
     participant R as RAG (tâches 19 et 20)
     participant E as EmbeddingGenerator
     participant DB as MariaDB (VECTOR)
-    participant Cr as CreditService
+    participant A as AskQuestion (tâche 20.1)
+    participant Cr as CreditReservations
     participant Q as GenerationQueue
     participant T as TextGenerator
     participant O as Ollama
 
     U->>C: question
-    C->>Cr: consumeRequest(user)
-    Note over C,Cr: crédit pris avant le modèle ; remboursé si le modèle échoue
-    C->>R: question
+    C->>A: stream(user, question)
+    A->>A: nettoyage, validation, limite par minute
+    A->>Cr: reserve(user)
+    Note over A,Cr: requête réservée avant tout appel à l'IA ; confirmée ou rendue à la fin
+    A->>R: question
     R->>E: embed(question)
     E->>O: /api/embed
     O-->>E: vecteur de 768 nombres
@@ -81,8 +84,9 @@ sequenceDiagram
 
 1. ⏳ **Découpage et indexation** (tâche 19) : à l'événement `DocumentTextExtracted`, le texte est coupé en morceaux
    d'environ 500 caractères (`rag.chunk_characters`) et `embedMany()` calcule leurs vecteurs (colonne `document_chunks.embedding`).
-2. ✅ **Crédit** : `CreditService::consumeRequest()` avant tout appel au modèle ; `refundRequest()` si le modèle échoue.
-3. ⏳ **Recherche** (tâche 20) : `embed(question)` avec le préfixe `search_query:`, puis ✅ `VectorSearch::search()` (§ 11) :
+2. ✅ **Question et crédit** (tâche 20.1, § 14) : `AskQuestion` nettoie et valide la question, applique la limite par minute,
+   puis `CreditReservations::reserve()` réserve une requête avant tout appel à l'IA ; elle est confirmée ou rendue à la fin.
+3. ✅ **Recherche** : `embed(question)` avec le préfixe `search_query:` (`QuestionEmbedder`), puis `VectorSearch::search()` (§ 11) :
    requête préparée, filtre `user_id` dans la requête elle-même. Jamais un document entier n'est envoyé au modèle :
    seulement les `RAG_TOP_K` (4) meilleurs morceaux.
 4. ✅ **File d'attente** : `GenerationQueue::run()` autour de `TextGenerator::stream()`. Avec `OLLAMA_NUM_PARALLEL=1`,
@@ -132,6 +136,8 @@ une ligne `INFO Variable ignorée` qui donne le nom de la variable et la valeur 
 | `AI_CIRCUIT_OPEN_SECONDS` | 15 s | 1 à 600 | durée d'ouverture du disjoncteur |
 | `AI_QUEUE_MAX_WAITING` | 2 | 1 à 10 | questions en attente derrière celle en cours (chacune occupe un processus PHP-FPM) |
 | `AI_QUEUE_MAX_WAIT_SECONDS` | 90 s | 1 à 170 | attente maximale dans la file |
+| `AI_QUESTION_MAX_CHARACTERS` | 2000 | 100 à 10000 | longueur maximale d'une question, comptée après nettoyage |
+| `AI_QUESTIONS_PER_MINUTE` | 5 | 1 à 60 | questions par utilisateur et par minute |
 | `RAG_TOP_K` | 4 | 1 à 20 | extraits envoyés au modèle |
 | `RAG_CHUNK_CHARACTERS` | 500 | 50 à 5000 | taille visée d'un morceau |
 | `RAG_CHUNK_MAX_CHARACTERS` | le double | 50 à 10000 | taille maximale d'un morceau |
@@ -457,3 +463,42 @@ le gain ; la reconnaissance des titres est neutre sur ces questions (détail : `
 **Limites connues.** Corpus petit, écrit par l'auteur des questions : les valeurs absolues sont optimistes. Titres en minuscules non reconnus. Trois défauts d'extraction PDF repérés (« | » parasite après du gras, ligne vide au milieu d'une phrase, cellules de tableau sur plusieurs lignes) : voir le rapport, § 7. Synonymes purs (« travailler depuis chez moi » pour « télétravail ») non résolus. FULLTEXT mesuré sur MariaDB 13.1 seulement (production : 11.8).
 
 **Temps d'indexation du corpus entier sur la VM** (112 morceaux, worker au repos) : 38,9 s, extraction comprise (2,8 s).
+
+## 14. Préparer la question et chaîne de réponse (tâche 20.1)
+
+Point d'entrée unique : `App\Services\Rag\Answering\AskQuestion`. `stream($user, $question, $onWaiting)` rend un flux
+d'événements (`StageReached`, `SourcesFound`, `TextDelta`) et, à la fin (`getReturn()`), un `AnswerContext` immuable qui
+porte la question nettoyée, la réservation, le vecteur, les extraits, le prompt, la réponse et son issue (`AnswerOutcome`).
+`ask()` lit tout le flux (tests, API). Le chat de la tâche 21 lira le flux tel quel.
+
+| Étape | Classe | État |
+|---|---|---|
+| Nettoyage et validation | `QuestionValidator` (`TextCleaner`, vide ou trop longue → `ValidationException` sur `question`) | fait |
+| Limite par minute | `QuestionRateLimiter` (`AI_QUESTIONS_PER_MINUTE`, par utilisateur) | fait |
+| Réservation | `App\Services\CreditReservations` (table `credit_reservations`) | fait |
+| Embedding de la question | `QuestionEmbedder` (préfixe `search_query:`) | fait |
+| Recherche | contrat `ChunkRetriever` → `VectorChunkRetriever` | hybride à la tâche 20.2 |
+| Prompt | contrat `PromptBuilder` → `BasicPromptBuilder` (provisoire) | tâche 20.3 |
+| Génération | contrat `AnswerGenerator` → `StreamingAnswerGenerator` (file + modèle, rien d'enregistré) | enregistrement à la tâche 20.4 |
+
+Les trois premières étapes ont lieu dès l'appel de `stream()` : une question refusée (vide, trop longue, limite, question
+déjà en cours, crédits épuisés) ne coûte rien et n'appelle jamais l'IA. Message français pour toute erreur :
+`AskQuestionErrorMessage::for($exception)` (`lang/fr/assistant.php`, `AiErrorMessage` pour l'IA, `credits.insufficient`).
+
+**Règle de la requête réservée** (`AnswerOutcome::keepsRequest()`) :
+
+| Issue | Requête |
+|---|---|
+| Réponse complète, non vide | gardée |
+| Réponse vide ; erreur avant le premier mot (embedding, recherche, file pleine, délai, modèle indisponible) | rendue |
+| Réponse coupée par une erreur après les premiers mots | rendue (le texte partiel reste affiché comme interrompu) |
+| Arrêt demandé par l'utilisateur (`break`) | rendue si aucun mot reçu, gardée sinon |
+| « Je ne trouve pas » | tâche 20.5 |
+
+**Atomicité.** La réservation se fait sous le verrou de la ligne `users` (celui de `CreditService`) : une seule question en
+cours par compte, donc un double clic ne consomme qu'une requête (le second reçoit « Une question est déjà en cours »).
+Confirmer ou rendre passe par un `UPDATE … WHERE status = 'reserved'` : un remboursement ne peut pas avoir lieu deux fois.
+Si PHP s'arrête au milieu de la réponse (erreur fatale, durée maximale, navigateur fermé), une fonction d'arrêt
+règle la requête à la place du flux, une seule fois. Une réservation jamais réglée (processus tué par SIGKILL, flux jamais lu) est rendue par `php artisan ai:release-stale-reservations`
+(toutes les 10 minutes) après `CreditReservations::staleAfterSeconds()` : attente maximale dans la file + tous les essais
+de l'embedding et de la génération + 120 s (90 + 3 × 60 + 2 × 150 + 120 = 690 s avec les réglages par défaut).
