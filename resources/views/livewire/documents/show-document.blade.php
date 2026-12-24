@@ -35,12 +35,88 @@
             </x-button>
         </x-card>
 
-        <x-card aria-labelledby="text-title">
-            @if ($document->extraction_status->isInProgress())
-                {{-- Rafraîchit la page tant que l'extraction tourne ; disparaît une fois terminée. --}}
+        <x-card aria-labelledby="assistant-title">
+            @if ($progress->isInProgress())
+                {{-- Rafraîchit la page tant qu'un traitement tourne (extraction ou indexation) ; absent ensuite. --}}
                 <span wire:poll.3s></span>
             @endif
 
+            <div class="flex items-start justify-between gap-3">
+                <h2 id="assistant-title" class="text-lg font-semibold text-ink">{{ __('documents.progress.card_title') }}</h2>
+                <x-document-status-badge :progress="$progress" />
+            </div>
+
+            {{-- Annonce aux lecteurs d'écran : l'étape seulement, jamais le compteur de morceaux ni la barre. --}}
+            <p id="indexing-announcement" class="sr-only" aria-live="polite">{{ __('documents.progress.announcements.'.$progress->stage->value) }}</p>
+
+            <p class="mt-3 text-sm text-ink">
+                @if ($progress->isReindexing)
+                    {{ __('documents.progress.previous_version_updating') }}
+                @elseif ($progress->isUsableByAssistant && $progress->stage === \App\Enums\DocumentStage::IndexingFailed)
+                    {{ __('documents.progress.previous_version_failed') }}
+                @elseif ($progress->isUsableByAssistant)
+                    {{ __('documents.progress.usable') }}
+                @else
+                    {{ __('documents.progress.not_usable') }}
+                @endif
+            </p>
+
+            <x-document-stages :progress="$progress" class="mt-4" />
+
+            @if ($progress->stage === \App\Enums\DocumentStage::Indexing || $progress->stage === \App\Enums\DocumentStage::IndexingPaused)
+                <div class="mt-4">
+                    @if ($progress->total)
+                        <p class="text-sm tabular-nums text-ink">
+                            {{ __('documents.progress.counter', ['processed' => \App\Support\NumberFormat::integer($progress->processed), 'total' => \App\Support\NumberFormat::integer($progress->total)]) }}
+                        </p>
+                        <x-progress-bar class="mt-2" :value="$progress->processed" :max="$progress->total"
+                                        :label="__('documents.progress.bar_label')"
+                                        :text="__('documents.progress.bar_text', ['processed' => \App\Support\NumberFormat::integer($progress->processed), 'total' => \App\Support\NumberFormat::integer($progress->total)])" />
+                    @else
+                        <p class="text-sm text-muted">{{ __('documents.progress.starting') }}</p>
+                    @endif
+
+                    @if ($progress->stage === \App\Enums\DocumentStage::IndexingPaused)
+                        <x-alert type="info" role="none" class="mt-3">{{ __('documents.progress.paused') }}</x-alert>
+                    @elseif ($progress->estimatedSecondsRemaining !== null)
+                        <p class="mt-2 text-sm text-muted">{{ __('documents.progress.estimate', ['duration' => \App\Support\Duration::approximate($progress->estimatedSecondsRemaining)]) }}</p>
+                    @endif
+                </div>
+            @endif
+
+            @if ($progress->stage === \App\Enums\DocumentStage::IndexingFailed)
+                <div class="mt-4">
+                    <x-alert type="error" role="none">{{ $progress->failureMessage }}</x-alert>
+
+                    @if (auth()->user()?->can('update', $document))
+                        <x-button wire:click="retryIndexing" wire:loading.attr="disabled"
+                                  :aria-describedby="$errors->has('indexing') ? 'indexing-error' : null"
+                                  class="mt-4 w-full sm:w-auto">
+                            <x-icon name="arrow-path" />
+                            <span wire:loading.remove wire:target="retryIndexing">{{ __('documents.indexing.retry') }}</span>
+                            <span wire:loading wire:target="retryIndexing">Relance…</span>
+                        </x-button>
+                    @endif
+
+                    @error('indexing')
+                        <p id="indexing-error" role="alert" class="mt-2 text-sm text-danger">{{ $message }}</p>
+                    @enderror
+                </div>
+            @endif
+
+            @if ($progress->isUsableByAssistant && $chunkCount !== null && $document->indexed_at !== null)
+                <p class="mt-4 text-sm tabular-nums text-muted">
+                    {{ trans_choice('documents.progress.chunks', $chunkCount, ['count' => \App\Support\NumberFormat::integer($chunkCount)]) }}
+                    ·
+                    {{ __('documents.progress.indexed_on', [
+                        'date' => $document->indexed_at->timezone(config('app.display_timezone'))->format('d/m/Y'),
+                        'time' => $document->indexed_at->timezone(config('app.display_timezone'))->format('H:i'),
+                    ]) }}
+                </p>
+            @endif
+        </x-card>
+
+        <x-card aria-labelledby="text-title">
             <div class="flex items-start justify-between gap-3">
                 <h2 id="text-title" class="text-lg font-semibold text-ink">Texte du document</h2>
                 <x-extraction-status :status="$document->extraction_status" />
@@ -77,40 +153,6 @@
                     <div class="mt-2 max-h-80 overflow-y-auto whitespace-pre-line break-words rounded-md border border-line bg-surface-muted p-3 text-sm text-ink">{{ $preview['text'] }}@if ($preview['isTruncated'])<span class="text-muted"> …</span>@endif</div>
                 @endif
             </div>
-
-            @if ($document->extraction_status === \App\Enums\ExtractionStatus::Completed && $document->indexing_status === \App\Enums\IndexingStatus::Processing)
-                {{-- Rafraîchit la page pendant l'indexation (la page complète viendra à la tâche 19.5). --}}
-                <div class="mt-4 border-t border-line pt-4" wire:poll.3s>
-                    <p class="text-sm text-muted">
-                        @if ($document->indexing_total)
-                            {{ __('documents.indexing.progress', ['processed' => $document->indexing_processed, 'total' => $document->indexing_total]) }}
-                        @else
-                            {{ __('documents.indexing.starting') }}
-                        @endif
-                    </p>
-                </div>
-            @endif
-
-            @if ($document->extraction_status === \App\Enums\ExtractionStatus::Completed && $document->indexing_status === \App\Enums\IndexingStatus::Failed)
-                @php($indexingFailure = $document->indexing_failure ?? \App\Enums\IndexingFailure::Unknown)
-                <div class="mt-4 border-t border-line pt-4" aria-live="polite">
-                    <x-alert type="error" role="none">{{ $indexingFailure->message() }}</x-alert>
-
-                    @if (auth()->user()?->can('update', $document))
-                        <x-button wire:click="retryIndexing" wire:loading.attr="disabled"
-                                  :aria-describedby="$errors->has('indexing') ? 'indexing-error' : null"
-                                  class="mt-4 w-full sm:w-auto">
-                            <x-icon name="arrow-path" />
-                            <span wire:loading.remove wire:target="retryIndexing">{{ __('documents.indexing.retry') }}</span>
-                            <span wire:loading wire:target="retryIndexing">Relance…</span>
-                        </x-button>
-                    @endif
-
-                    @error('indexing')
-                        <p id="indexing-error" role="alert" class="mt-2 text-sm text-danger">{{ $message }}</p>
-                    @enderror
-                </div>
-            @endif
         </x-card>
 
         @can('update', $document)

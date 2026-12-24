@@ -6,6 +6,7 @@ use App\Livewire\Concerns\LimitsAttempts;
 use App\Models\Document;
 use App\Models\User;
 use App\Services\DocumentService;
+use App\Services\Rag\DocumentProgressResolver;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
@@ -35,7 +36,7 @@ class ShowDocument extends Component
     private const COLUMNS = [
         'id', 'user_id', 'title', 'description', 'original_name', 'file_path', 'type', 'size_bytes',
         'extraction_status', 'extraction_failure', 'word_count', 'extracted_at', 'created_at', 'updated_at',
-        'indexing_status', 'indexing_failure', 'indexing_processed', 'indexing_total', 'indexed_at',
+        'indexing_status', 'indexing_failure', 'indexing_processed', 'indexing_total', 'indexing_run', 'indexed_at',
     ];
 
     private const RETRY_DECAY_SECONDS = 60;
@@ -149,10 +150,14 @@ class ShowDocument extends Component
     public function render(): View
     {
         $document = $this->document();
+        $progress = app(DocumentProgressResolver::class)->for($document);
 
         return view('livewire.documents.show-document', [
             'document' => $document,
             'preview' => app(DocumentService::class)->preview($document),
+            'progress' => $progress,
+            // Seul un document déjà indexé a des morceaux à compter (un COUNT, jamais le contenu).
+            'chunkCount' => $progress->isUsableByAssistant ? $document->chunks()->count() : null,
         ])->title($document->title);
     }
 

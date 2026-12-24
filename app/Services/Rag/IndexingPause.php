@@ -30,6 +30,8 @@ class IndexingPause
     /** Un passage dure au plus une heure (retryUntil des jobs) : la clé ne survit pas plus longtemps. */
     private const int KEY_LIFETIME_SECONDS = 3600;
 
+    public function __construct(private readonly IndexingTimer $timer) {}
+
     /**
      * Vrai si le lot doit attendre : une question est en cours ou en attente, et la pause maximale
      * n'est pas atteinte. Une panne de lecture de la file ne bloque jamais l'indexation.
@@ -51,6 +53,8 @@ class IndexingPause
 
         if ($since === null) {
             Cache::put(self::KEY_PREFIX.$run, now()->getTimestamp(), self::KEY_LIFETIME_SECONDS);
+            // Le temps attendu fausserait la cadence mesurée : plus d'estimation pour ce passage.
+            $this->timer->forget($run);
             $this->markAlive($run);
 
             return true;

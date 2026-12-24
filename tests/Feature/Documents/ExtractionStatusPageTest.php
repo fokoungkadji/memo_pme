@@ -23,7 +23,8 @@ class ExtractionStatusPageTest extends TestCase
     public function test_the_detail_page_shows_a_preview_and_the_word_count_once_extracted(): void
     {
         $user = User::factory()->create();
-        $document = Document::factory()->for($user)->create([
+        // Indexé : sans quoi la page se rafraîchirait en attendant l'indexation (surveillance de 10 minutes).
+        $document = Document::factory()->for($user)->indexed()->create([
             'extracted_text' => "Procédure d’accueil.\n\nRemettre le badge.",
             'word_count' => 1234,
         ]);
@@ -222,13 +223,13 @@ class ExtractionStatusPageTest extends TestCase
     public function test_the_list_shows_the_status_of_each_document(): void
     {
         $user = User::factory()->create();
-        Document::factory()->for($user)->create(['title' => 'Prêt']);
+        Document::factory()->for($user)->indexed()->create(['title' => 'Prêt']);
         Document::factory()->for($user)->failed(ExtractionFailure::ScannedPdf)->create(['title' => 'Raté']);
 
         $this->actingAs($user)
             ->get(route('documents.index'))
-            ->assertSee('Texte prêt')
-            ->assertSee('Échec')
+            ->assertSee('Prêt pour l’assistant')
+            ->assertSee('Échec de la lecture')
             ->assertDontSee('wire:poll', false);
     }
 

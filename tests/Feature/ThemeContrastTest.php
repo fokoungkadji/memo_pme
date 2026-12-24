@@ -43,6 +43,8 @@ class ThemeContrastTest extends TestCase
         ['line-strong', 'surface', self::NON_TEXT], ['line-strong', 'canvas', self::NON_TEXT], ['line-strong', 'surface-muted', self::NON_TEXT],
         ['line-strong', 'hover', self::NON_TEXT], ['line-strong', 'accent-soft', self::NON_TEXT],
         ['focus', 'surface', self::NON_TEXT], ['focus', 'canvas', self::NON_TEXT],
+        // Barre de progression (<x-progress-bar>) : remplissage accent sur la piste neutre.
+        ['accent', 'neutral-soft', self::NON_TEXT],
     ];
 
     /**

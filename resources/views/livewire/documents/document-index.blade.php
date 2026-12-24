@@ -28,8 +28,8 @@
                 </div>
             @endif
 
-            @if ($hasExtractionInProgress)
-                {{-- Rafraîchit la liste tant qu'un document affiché est en cours de lecture. --}}
+            @if ($hasProcessing)
+                {{-- Rafraîchit la liste tant qu'un document affiché est en cours de lecture ou d'indexation ; absent ensuite. --}}
                 <span wire:poll.3s></span>
             @endif
 
@@ -55,7 +55,7 @@
                                         <p class="min-w-0 break-words font-medium text-ink group-hover:text-accent">{{ $document->title }}</p>
                                         <x-badge :dot="false">{{ __('documents.types.'.$document->type->value) }}</x-badge>
                                     </div>
-                                    <x-extraction-status :status="$document->extraction_status" class="mt-2" />
+                                    <x-document-status-badge :progress="$progresses[$document->id]" compact class="mt-2 max-w-full" />
                                     <p class="mt-1 truncate text-sm text-muted">{{ $document->original_name }}</p>
                                     <p class="mt-1 text-xs tabular-nums text-muted">
                                         Ajouté le <time datetime="{{ $document->created_at?->toIso8601String() }}">{{ $document->created_at?->timezone(config('app.display_timezone'))->format('d/m/Y à H:i') }}</time>

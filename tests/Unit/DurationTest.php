@@ -29,4 +29,26 @@ class DurationTest extends TestCase
     {
         $this->assertSame($expected, Duration::format($seconds));
     }
+
+    /**
+     * @return array<string, array{int, string}>
+     */
+    public static function estimates(): array
+    {
+        return [
+            'zéro' => [0, 'moins d’une minute'],
+            'moins d’une minute' => [59, 'moins d’une minute'],
+            'une minute' => [60, 'environ 1 minute'],
+            'arrondi à la minute inférieure' => [89, 'environ 1 minute'],
+            'arrondi à la minute supérieure' => [90, 'environ 2 minutes'],
+            'minutes' => [120, 'environ 2 minutes'],
+            'une heure' => [3600, 'environ 60 minutes'],
+        ];
+    }
+
+    #[DataProvider('estimates')]
+    public function test_it_rounds_an_estimate_to_whole_minutes(int $seconds, string $expected): void
+    {
+        $this->assertSame($expected, Duration::approximate($seconds));
+    }
 }
