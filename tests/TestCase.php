@@ -2,8 +2,10 @@
 
 namespace Tests;
 
+use App\Livewire\Assistant\LiveOutput;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Facades\Storage;
+use Tests\Fixtures\RecordingLiveOutput;
 
 abstract class TestCase extends BaseTestCase
 {
@@ -18,5 +20,7 @@ abstract class TestCase extends BaseTestCase
 
         $this->withoutVite();
         Storage::fake((string) config('billing.invoices.disk'));
+        // La réponse en direct du chat (`wire:stream`) écrit sur la sortie standard : un faux la garde en mémoire.
+        $this->app->instance(LiveOutput::class, new RecordingLiveOutput);
     }
 }

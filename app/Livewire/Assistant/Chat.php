@@ -4,6 +4,10 @@ namespace App\Livewire\Assistant;
 
 use App\Ai\Exceptions\AiProviderException;
 use App\Enums\AnswerOutcome;
+use App\Enums\AnswerStage;
+use App\Enums\MessageRole;
+use App\Enums\MessageStatus;
+use App\Exceptions\AnswerStopped;
 use App\Exceptions\InsufficientCreditsException;
 use App\Exceptions\QuestionAlreadyInProgressException;
 use App\Exceptions\TooManyQuestionsException;
@@ -15,13 +19,22 @@ use App\Services\Rag\Answering\AskQuestion;
 use App\Services\Rag\Answering\AskQuestionErrorMessage;
 use App\Services\Rag\Answering\DocumentReadiness;
 use App\Services\Rag\Answering\Events\AnswerEvent;
+use App\Services\Rag\Answering\Events\AnswerTextCorrected;
+use App\Services\Rag\Answering\Events\NotFoundAnswered;
 use App\Services\Rag\Answering\Events\QuestionSaved;
+use App\Services\Rag\Answering\Events\SourcesCited;
+use App\Services\Rag\Answering\Events\SourcesFound;
+use App\Services\Rag\Answering\Events\StageReached;
+use App\Services\Rag\Answering\Events\TextDelta;
+use App\Support\ChatStopSignal;
+use App\Support\ClientConnection;
 use Generator;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
@@ -31,15 +44,26 @@ use Livewire\Component;
 use Throwable;
 
 /**
- * Page du chat de l'assistant : le fil d'une conversation et la zone de saisie (tâche 21.1).
+ * Page du chat de l'assistant : le fil d'une conversation, la zone de saisie et la réponse en direct
+ * (tâches 21.1 et 21.2).
  *
  * Tout passe par `AskQuestion` (validation, limite de débit, crédits, réservation, enregistrement) :
- * la page ne fait que lire ses événements. Le texte arrive d'un coup, une fois la réponse terminée ;
- * la tâche 21.2 branchera l'affichage en direct sur `consume()`, le seul endroit qui lit le flux.
+ * la page ne fait que lire ses événements et les montrer. Pendant l'action `send()`, la requête
+ * Livewire reste ouverte et envoie la réponse au fil de l'eau (`wire:stream`, via `LiveOutput`) :
+ * l'indicateur d'étapes (`progress`), le texte (`answer`) et une annonce pour les lecteurs d'écran
+ * (`announce`). À la fin, Livewire redessine le fil depuis la base : l'état final est toujours celui
+ * qui est enregistré.
  *
- * Rien n'y vient du navigateur sauf le texte de la question : la conversation est un identifiant
- * `#[Locked]`, rechargé à chaque requête par la relation de l'utilisateur (404 pour un autre compte,
- * administrateur compris) puis soumis à la `ConversationPolicy`.
+ * Arrêt : le bouton appelle la route `assistant.stop`, qui pose un drapeau de cache (`ChatStopSignal`) ;
+ * la réponse en cours le lit après chaque événement et à chaque tour d'attente dans la file. Un onglet
+ * fermé (`ClientConnection::isAborted()`, constaté à l'envoi suivant) s'arrête de la même façon. Dans
+ * les deux cas, `AnswerStopped` est lancée DANS la chaîne : `AskQuestion` règle la requête (rendue sans
+ * mot diffusé, gardée sinon), enregistre le texte partiel et libère la place de la file.
+ *
+ * Rien n'y vient du navigateur sauf le texte de la question et un jeton d'arrêt : la conversation est
+ * un identifiant `#[Locked]`, rechargé à chaque requête par la relation de l'utilisateur (404 pour un
+ * autre compte, administrateur compris) puis soumis à la `ConversationPolicy`. « Réessayer » relit la
+ * question dans la conversation du compte : le navigateur n'envoie que l'identifiant du message en échec.
  */
 #[Layout('components.layouts.app')]
 #[Title('Assistant')]
@@ -47,6 +71,16 @@ class Chat extends Component
 {
     /** Nombre de messages chargés (les plus récents) ; la pagination de l'historique est la tâche 21.4. */
     public const int MESSAGES_LIMIT = 100;
+
+    /** Étapes de l'indicateur de la réponse en direct. */
+    private const int STEP_SEARCHING = 1;
+
+    private const int STEP_READING = 2;
+
+    private const int STEP_WRITING = 3;
+
+    /** Marge ajoutée à l'attente de la file, au modèle et à l'embedding pour la durée maximale de la requête. */
+    private const int TIME_LIMIT_MARGIN_SECONDS = 120;
 
     #[Locked]
     public ?int $conversationId = null;
@@ -61,6 +95,26 @@ class Chat extends Component
 
     private ?Conversation $loadedConversation = null;
 
+    private LiveOutput $output;
+
+    private ChatStopSignal $stopSignal;
+
+    private ClientConnection $connection;
+
+    /** Jeton d'arrêt de l'envoi en cours (vide : cet envoi ne peut pas être arrêté par le bouton). */
+    private string $stopToken = '';
+
+    private ?int $queueAhead = null;
+
+    private int $announcedStep = 0;
+
+    public function boot(LiveOutput $output, ChatStopSignal $stopSignal, ClientConnection $connection): void
+    {
+        $this->output = $output;
+        $this->stopSignal = $stopSignal;
+        $this->connection = $connection;
+    }
+
     public function mount(?int $conversation = null): void
     {
         if ($conversation !== null) {
@@ -72,8 +126,42 @@ class Chat extends Component
      * Pose la question. Les refus d'avant l'enregistrement (validation, limite, crédits, question en
      * cours, aucun document prêt) s'affichent à côté de la saisie, texte gardé ; un échec du modèle
      * laisse la réponse en échec dans l'historique, texte gardé aussi.
+     *
+     * @param  string  $token  Jeton tiré par la page à chaque envoi, pour que « Arrêter » vise CETTE réponse.
      */
-    public function send(AskQuestion $askQuestion, DocumentReadiness $readiness): void
+    public function send(AskQuestion $askQuestion, DocumentReadiness $readiness, string $token = ''): void
+    {
+        $context = $this->answer($this->question, $token, $askQuestion, $readiness);
+
+        if ($context !== null && ! $this->keepsQuestion($context)) {
+            $this->question = '';
+        }
+    }
+
+    /**
+     * Une réponse vide ou en échec rend la requête, et un arrêt avant le moindre mot aussi : le texte reste.
+     */
+    private function keepsQuestion(AnswerContext $context): bool
+    {
+        return in_array($context->outcome, [AnswerOutcome::EmptyAnswer, AnswerOutcome::Failed, AnswerOutcome::StoppedBeforeText], true);
+    }
+
+    /**
+     * « Réessayer » : repose la question qui précède une réponse en échec ou interrompue de cette conversation.
+     * La question est relue dans la base (jamais envoyée par le navigateur) ; la saisie en cours n'est pas touchée.
+     */
+    public function retry(AskQuestion $askQuestion, DocumentReadiness $readiness, int $messageId, string $token = ''): void
+    {
+        $question = $this->questionBeforeFailedAnswer($messageId);
+        $context = $this->answer($question, $token, $askQuestion, $readiness);
+
+        // Le texte gardé après l'échec est cette même question : une fois traitée, on ne la laisse pas dans la saisie.
+        if ($context !== null && $this->question === $question && ! $this->keepsQuestion($context)) {
+            $this->question = '';
+        }
+    }
+
+    private function answer(string $question, string $token, AskQuestion $askQuestion, DocumentReadiness $readiness): ?AnswerContext
     {
         $user = $this->user();
         $this->resetErrorBag();
@@ -89,47 +177,160 @@ class Chat extends Component
         if ($reason !== null) {
             $this->addError('question', $reason->message());
 
-            return;
+            return null;
         }
 
+        $this->stopToken = ChatStopSignal::isValidToken($token) ? $token : '';
+        $this->queueAhead = null;
+        $this->announcedStep = 0;
+        $this->connection->prepareLongResponse($this->timeLimitSeconds());
+
         try {
-            $events = $askQuestion->stream($user, $this->question, null, $this->conversationId);
+            $events = $askQuestion->stream($user, $question, $this->onQueuePosition(...), $this->conversationId);
         } catch (Throwable $exception) {
             $this->refuse($exception);
 
-            return;
+            return null;
         }
 
         try {
-            $context = $this->consume($events);
+            return $this->consume($events);
         } catch (Throwable $exception) {
             // La question est enregistrée : la réponse en échec, avec son message, est dans l'historique.
             $this->reportIfUnexpected($exception);
 
-            return;
-        }
-
-        // Une réponse vide ou en échec rend la requête : le texte reste à renvoyer.
-        if (! in_array($context->outcome, [AnswerOutcome::EmptyAnswer, AnswerOutcome::Failed], true)) {
-            $this->question = '';
+            return null;
+        } finally {
+            if ($this->stopToken !== '') {
+                $this->stopSignal->clear($user, $this->stopToken);
+            }
         }
     }
 
     /**
-     * Lit les événements de la chaîne de réponse jusqu'au bout. C'est ici que la tâche 21.2 affichera
-     * le texte au fil de l'eau (`TextDelta`), les étapes et la position dans la file.
+     * Lit les événements de la chaîne de réponse jusqu'au bout et les montre au fil de l'eau. Après chaque
+     * événement encore à régler (donc avant que la réponse soit enregistrée), l'arrêt est vérifié.
      *
      * @param  Generator<int, AnswerEvent, mixed, AnswerContext>  $events
      */
     private function consume(Generator $events): AnswerContext
     {
+        $writing = false;
+
+        $this->announce(__('assistant.chat.live.started'));
+        $this->showProgress(self::STEP_SEARCHING);
+
         foreach ($events as $event) {
             if ($event instanceof QuestionSaved) {
                 $this->openConversation($event->conversationId);
+            } elseif ($event instanceof StageReached) {
+                $this->showProgress($event->stage === AnswerStage::Searching ? self::STEP_SEARCHING : self::STEP_READING);
+            } elseif ($event instanceof SourcesFound) {
+                $this->showProgress(self::STEP_READING);
+            } elseif ($event instanceof TextDelta) {
+                if (! $writing) {
+                    $writing = true;
+                    $this->queueAhead = null;
+                    $this->showProgress(self::STEP_WRITING);
+                }
+
+                $this->output->append($this, 'answer', e($event->text));
+            } elseif ($event instanceof AnswerTextCorrected || $event instanceof NotFoundAnswered) {
+                $this->output->replace($this, 'answer', e($event->text));
+            }
+
+            // Ces trois événements viennent APRÈS le règlement et l'enregistrement : rien à arrêter.
+            $isSettled = $event instanceof AnswerTextCorrected || $event instanceof NotFoundAnswered || $event instanceof SourcesCited;
+
+            if (! $isSettled && $this->stopRequested()) {
+                $events->throw(new AnswerStopped);
+
+                break;
             }
         }
 
         return $events->getReturn();
+    }
+
+    /**
+     * Rappel de la file d'attente (`1` = c'est le tour de cette question). Appelé à chaque tour d'attente :
+     * c'est aussi le signe de vie envoyé au navigateur et à Apache pendant un silence qui peut durer 90 s,
+     * et l'endroit où un arrêt demandé pendant l'attente libère la place.
+     */
+    private function onQueuePosition(int $position): void
+    {
+        $this->queueAhead = $position > 1 ? $position - 1 : null;
+        $this->showProgress(self::STEP_READING);
+
+        if ($this->stopRequested()) {
+            throw new AnswerStopped;
+        }
+    }
+
+    private function stopRequested(): bool
+    {
+        if ($this->connection->isAborted()) {
+            return true;
+        }
+
+        return $this->stopToken !== '' && $this->stopSignal->isRequested($this->user(), $this->stopToken);
+    }
+
+    private function showProgress(int $step): void
+    {
+        $this->output->replace($this, 'progress', Blade::render(
+            '<x-chat-progress :step="$step" :queue-ahead="$queueAhead" />',
+            ['step' => $step, 'queueAhead' => $this->queueAhead],
+        ));
+
+        // Annoncé une fois par étape (pas à chaque tour d'attente dans la file) ; l'étape 1 l'est par « Réponse en cours ».
+        if ($step !== self::STEP_SEARCHING && $step !== $this->announcedStep) {
+            $this->announcedStep = $step;
+            $this->announce(__('assistant.chat.live.steps.'.($step === self::STEP_READING ? 'reading' : 'writing')));
+        }
+    }
+
+    private function announce(string $message): void
+    {
+        $this->output->replace($this, 'announce', e($message));
+    }
+
+    /**
+     * Durée maximale de la requête (PHP-FPM la limite à 30 s par défaut) : attente dans la file, embedding,
+     * modèle, et une marge pour l'enregistrement.
+     */
+    private function timeLimitSeconds(): int
+    {
+        return (int) config('ai.queue.max_wait_seconds')
+            + (int) config('ai.llm.timeout')
+            + (int) config('ai.embeddings.timeout')
+            + self::TIME_LIMIT_MARGIN_SECONDS;
+    }
+
+    /**
+     * La question qui précède une réponse en échec ou interrompue : cherchée dans LA conversation du
+     * compte (404 sinon, comme pour tout identifiant venu du navigateur).
+     */
+    private function questionBeforeFailedAnswer(int $messageId): string
+    {
+        $conversation = $this->conversationId !== null ? $this->conversation($this->conversationId) : abort(404);
+
+        // Seule la dernière réponse peut être relancée (c'est la seule que la page propose).
+        $failed = $conversation->messages()
+            ->whereKey($messageId)
+            ->whereNotExists(fn ($newer) => $newer->from('messages as newer')
+                ->whereColumn('newer.conversation_id', 'messages.conversation_id')
+                ->whereColumn('newer.id', '>', 'messages.id'))
+            ->where('role', MessageRole::Assistant)
+            ->whereIn('status', [MessageStatus::Failed, MessageStatus::Interrupted])
+            ->firstOrFail();
+
+        return $conversation->messages()
+            ->where('role', MessageRole::User)
+            ->where('id', '<', $failed->id)
+            ->latest('id')
+            ->firstOrFail()
+            ->content;
     }
 
     /**
@@ -186,15 +387,33 @@ class Chat extends Component
 
         $messages = $this->messagesOf($conversation);
         $hasOlderMessages = $messages->count() > self::MESSAGES_LIMIT;
+        $visible = $hasOlderMessages ? $messages->slice(-self::MESSAGES_LIMIT)->values() : $messages;
 
         return view('livewire.assistant.chat', [
-            'messages' => $hasOlderMessages ? $messages->slice(-self::MESSAGES_LIMIT)->values() : $messages,
+            'messages' => $visible,
             'hasOlderMessages' => $hasOlderMessages,
             'messageLimit' => self::MESSAGES_LIMIT,
             'blockingReason' => $readiness->blockingReason($this->user()),
             'maxCharacters' => (int) config('ai.questions.max_characters'),
             'examples' => $this->examples(),
+            'retryableMessageId' => $this->retryableMessageId($visible),
         ]);
+    }
+
+    /**
+     * « Réessayer » n'est proposé que sur la dernière réponse, si elle a échoué ou a été interrompue.
+     *
+     * @param  Collection<int, Message>  $messages
+     */
+    private function retryableMessageId(Collection $messages): ?int
+    {
+        $last = $messages->last();
+
+        if ($last === null || $last->role !== MessageRole::Assistant) {
+            return null;
+        }
+
+        return in_array($last->status, [MessageStatus::Failed, MessageStatus::Interrupted], true) ? $last->id : null;
     }
 
     /**

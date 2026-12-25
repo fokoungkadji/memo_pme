@@ -46,6 +46,45 @@ class ProductionConfigTest extends TestCase
         $this->addToAssertionCount(1);
     }
 
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function unsharedCacheStores(): array
+    {
+        return ['array' => ['array'], 'null' => ['null']];
+    }
+
+    #[DataProvider('unsharedCacheStores')]
+    public function test_production_refuses_a_cache_that_the_php_processes_do_not_share(string $store): void
+    {
+        $this->inProductionWithSmtp();
+        Config::set('cache.default', $store);
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage("CACHE_STORE={$store}");
+
+        app(EnsureSafeProductionConfig::class)();
+    }
+
+    #[DataProvider('sharedCacheStores')]
+    public function test_production_accepts_a_cache_that_the_php_processes_share(string $store): void
+    {
+        $this->inProductionWithSmtp();
+        Config::set('cache.default', $store);
+
+        app(EnsureSafeProductionConfig::class)();
+
+        $this->addToAssertionCount(1);
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function sharedCacheStores(): array
+    {
+        return ['database' => ['database'], 'file' => ['file'], 'redis' => ['redis']];
+    }
+
     public function test_production_accepts_the_private_documents_disk(): void
     {
         $this->inProductionWithSmtp();
@@ -222,6 +261,7 @@ class ProductionConfigTest extends TestCase
     {
         $this->app->detectEnvironment(fn (): string => 'production');
         Config::set('mail.default', 'smtp');
+        Config::set('cache.default', 'database');
 
         foreach (['llm' => 'llama3.2', 'embeddings' => 'nomic-embed-text'] as $block => $model) {
             Config::set("ai.{$block}.provider", 'ollama');

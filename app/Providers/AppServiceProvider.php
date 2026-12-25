@@ -8,6 +8,7 @@ use App\Ai\Contracts\TextGenerator;
 use App\Ai\Queue\GenerationQueue;
 use App\Ai\VectorColumnDimension;
 use App\Contracts\PaymentGateway;
+use App\Http\Controllers\StopAnswerController;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Models\User;
 use App\Services\Payment\SimulatedGateway;
@@ -100,6 +101,9 @@ class AppServiceProvider extends ServiceProvider
 
         // Espace d'administration : réservé aux administrateurs dont le compte est actif.
         Gate::define('access-admin', fn (User $user): bool => $user->isActiveAdmin());
+
+        RateLimiter::for('assistant-stop', fn (Request $request): Limit => Limit::perMinute(StopAnswerController::REQUESTS_PER_MINUTE)
+            ->by('assistant-stop|'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
 
         $this->limitLivewireRequests();
         $this->limitTemporaryUploads();

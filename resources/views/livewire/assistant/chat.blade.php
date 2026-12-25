@@ -17,6 +17,9 @@
      data-has-messages="{{ $messages->isNotEmpty() ? 'true' : 'false' }}"
      data-near-limit-message="{{ __('assistant.chat.near_limit') }}"
      data-over-limit-message="{{ __('assistant.chat.over_limit') }}"
+     data-stop-url="{{ route('assistant.stop') }}"
+     data-csrf="{{ csrf_token() }}"
+     x-on:keydown.escape="onEscape()"
      x-on:conversation-opened.window="openConversation($event)"
      x-on:scroll.window.passive="updateFollowing()"
      @if ($isPreparing) wire:poll.5s @endif
@@ -96,24 +99,43 @@
                             @elseif ($message->status === MessageStatus::Stopped)
                                 <p class="text-sm text-muted">{{ __('assistant.chat.stopped') }}</p>
                             @endif
+
+                            @if ($message->id === $retryableMessageId)
+                                <x-button variant="secondary" size="sm" x-on:click="retry($event)" x-bind:disabled="sending" data-message-id="{{ $message->id }}">
+                                    <x-icon name="arrow-path" size="size-4" />
+                                    {{ __('assistant.chat.retry') }}
+                                </x-button>
+                            @endif
                         </div>
                     </li>
                 @endif
             @endforeach
 
             {{-- Pendant l'envoi : la question tout de suite, puis l'attente de la réponse (remplacées par le vrai fil). --}}
-            <li wire:key="pending-question" x-show="sending" x-cloak class="flex flex-col items-end gap-1">
+        </ol>
+
+        {{--
+            Réponse en direct (tâche 21.2), HORS du fil `role="log"` : le texte arrive mot par mot
+            (`wire:stream`) et ne doit pas être lu un mot à la fois par les lecteurs d'écran. Ils reçoivent
+            « Réponse en cours » puis chaque changement d'étape par la région `announce` ; la réponse
+            entière est annoncée une fois, quand le fil la reçoit à la fin.
+            `progress` (étapes, remplacé à chaque envoi) et `answer` (texte, ajouté) sont remplis par le
+            serveur ; `data-placeholder` s'affiche tant que `progress` est vide (voir app.css).
+        --}}
+        <ol x-ref="live" aria-live="off" x-show="sending" x-cloak class="flex flex-col gap-6 pb-6">
+            <li x-show="pendingQuestion !== ''" class="flex flex-col items-end gap-1">
                 <span class="text-xs font-medium text-muted">{{ __('assistant.chat.you') }}</span>
                 <div class="max-w-[85%] rounded-card rounded-br-sm bg-accent px-4 py-3 text-base leading-relaxed whitespace-pre-line text-on-accent wrap-anywhere" x-text="pendingQuestion"></div>
             </li>
-            <li wire:key="pending-answer" x-show="sending" x-cloak class="flex flex-col items-start gap-1">
+            <li class="flex flex-col items-start gap-1">
                 <span class="text-xs font-medium text-muted">{{ __('assistant.chat.assistant') }}</span>
-                <div role="status" class="flex items-center gap-2 rounded-card rounded-bl-sm border border-line bg-surface-muted px-4 py-3 text-sm text-muted">
-                    <span data-loading class="inline-flex"><span class="button-spinner" aria-hidden="true"></span></span>
-                    {{ __('assistant.chat.thinking') }}
+                <div class="max-w-[85%] min-w-0 space-y-3 rounded-card rounded-bl-sm border border-line bg-surface-muted px-4 py-3 text-base leading-relaxed text-ink">
+                    <div wire:stream.replace="progress" x-ref="progress" data-live-progress data-placeholder="{{ __('assistant.chat.thinking') }}" aria-hidden="true"></div>
+                    <p wire:stream="answer" x-ref="answer" class="whitespace-pre-line empty:hidden wrap-anywhere"></p>
                 </div>
             </li>
         </ol>
+        <div wire:stream.replace="announce" role="status" class="sr-only"></div>
     </section>
 
     {{-- Zone de saisie : collée au bas de la fenêtre pendant que le fil défile. --}}
@@ -159,14 +181,25 @@
                                       class="form-control resize-none"></textarea>
                         </div>
 
-                        <x-button type="submit" x-bind:disabled="blocked" x-bind:data-loading="loadingState">
+                        {{-- Pendant la réponse, « Arrêter » prend la place de « Envoyer » (même emplacement, clavier : Tab puis Entrée, ou Échap). --}}
+                        <x-button type="submit" x-show="!sending" x-bind:disabled="blocked">
                             <x-icon name="paper-airplane" size="size-4" />
                             <span class="sr-only sm:not-sr-only">{{ __('assistant.chat.send') }}</span>
+                        </x-button>
+                        <x-button variant="secondary" x-show="sending" x-cloak x-on:click="stop()" x-bind:disabled="stopping">
+                            <x-icon name="x-mark" size="size-4" />
+                            <span class="sr-only sm:not-sr-only">
+                                <span x-show="!stopping">{{ __('assistant.chat.stop') }}</span>
+                                <span x-show="stopping" x-cloak>{{ __('assistant.chat.stopping') }}</span>
+                            </span>
                         </x-button>
                     </div>
 
                     <div class="mt-2 flex items-start justify-between gap-3 text-xs text-muted">
-                        <p id="question-hint" class="hidden sm:block">{{ __('assistant.chat.hint') }}</p>
+                        <p id="question-hint" class="hidden sm:block">
+                            <span x-show="!sending">{{ __('assistant.chat.hint') }}</span>
+                            <span x-show="sending" x-cloak>{{ __('assistant.chat.stop_hint') }}</span>
+                        </p>
                         <p x-show="showCounter" x-cloak class="ml-auto tabular-nums">
                             <span x-show="!overLimit" x-text="counterText"></span>
                             <span x-show="overLimit" class="font-medium text-danger" x-text="counterText"></span>

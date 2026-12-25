@@ -341,3 +341,14 @@ form[data-loading] button[type='submit'] > .button-spinner {
     overflow-y: auto;
     overflow-wrap: anywhere;
 }
+
+/*
+ * Réponse en direct du chat (tâche 21.2) : `progress` est rempli par le serveur (`wire:stream`). Tant qu'il
+ * est vide (entre le clic et le premier envoi du serveur), le texte de `data-placeholder` tient sa place.
+ */
+[data-live-progress]:empty::before {
+    content: attr(data-placeholder);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: var(--color-muted);
+}

@@ -7,6 +7,7 @@ use App\Enums\AnswerStage;
 use App\Enums\NoSourcesReason;
 use App\Enums\NotFoundKind;
 use App\Enums\ReservationPhase;
+use App\Exceptions\AnswerStopped;
 use App\Exceptions\InsufficientCreditsException;
 use App\Exceptions\QuestionAlreadyInProgressException;
 use App\Exceptions\TooManyQuestionsException;
@@ -242,6 +243,18 @@ class AskQuestion
 
             return $context
                 ->withAnswer($progress->receivedText, $progress->generation)
+                ->withOutcome($progress->outcome)
+                ->withAnswerMessageId($progress->answerMessageId);
+        } catch (AnswerStopped) {
+            // Arrêt demandé (bouton « Arrêter », page fermée) : jamais une erreur. Pendant l'attente dans la file
+            // comme pendant le texte, la requête est rendue si aucun mot n'a été diffusé, gardée sinon ; la place
+            // de la file est rendue à la fermeture du flux. L'enregistrement a lieu AVANT le retour du contexte.
+            // Un arrêt reçu après le règlement (réponse déjà terminée) garde l'issue déjà enregistrée.
+            $progress->outcome ??= AnswerOutcome::fromStop($progress->receivedText);
+            $this->finishOnce($progress);
+
+            return $context
+                ->withAnswerText($progress->receivedText)
                 ->withOutcome($progress->outcome)
                 ->withAnswerMessageId($progress->answerMessageId);
         } catch (Throwable $exception) {

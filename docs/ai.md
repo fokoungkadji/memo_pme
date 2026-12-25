@@ -784,3 +784,45 @@ raté, 4 questions perdues ; `RAG_TOP_K` et `RAG_CHUNK_CHARACTERS` ne changent 
 **Limites connues** : S02 (le passage du préavis n'entre pas dans les extraits), Y01 (le modèle choisit parfois l'ancienne valeur), une ancienne valeur parfois
 inventée à côté de la bonne (S07, T07), questions à plusieurs documents avec calcul (M02 à M05), lecture de tableaux (T04 à T06). Détail, tableau par question et
 coûts des pistes : `scripts/rag-eval/RAPPORT.md` § 16.
+
+
+## 20. Réponse en direct, étapes, file et bouton Arrêter (tâche 21.2)
+
+**Transport : `wire:stream` de Livewire.** Le composant `Chat` lit `AskQuestion::stream()` et pousse le HTML au navigateur pendant la requête
+d'envoi (`$this->stream()`, centralisé dans `App\Livewire\Assistant\LiveOutput` pour pouvoir le remplacer en test). Chaque morceau de texte est
+échappé par `e()` côté serveur (le navigateur l'insère en `innerHTML`). Une route SSE à part aurait demandé sa propre authentification, sa propre
+Policy et sa propre CSP pour le même résultat. Un processus PHP-FPM reste occupé pendant toute la réponse (6 processus : voir § 7 et `docs/deploy.md`).
+
+**Affichage.** Trois étapes (recherche, lecture des extraits, rédaction) dans `<x-chat-progress>`, avec « N question(s) avant la vôtre » tant que
+la file n'est pas libre. La bulle en direct est HORS du `role="log"` (`aria-live="off"`) : les lecteurs d'écran ne lisent pas mot à mot. Une région
+`role="status"` annonce « Réponse en cours. » puis chaque étape une seule fois ; la réponse complète est annoncée une fois, quand elle rejoint l'historique.
+`AnswerTextCorrected` et `NotFoundAnswered` remplacent le texte affiché.
+
+**Arrêter.** Une requête Livewire sur le même composant attendrait la fin de la réponse en cours : l'arrêt passe donc par une route à part,
+`POST /assistant/arret` (`StopAnswerController`, 30/min), qui écrit un drapeau de cache `chat-stop:<compte>:<jeton>` (15 min ; jeton tiré par la page
+à chaque envoi, 16 à 64 caractères alphanumériques). `Chat::consume()` le lit après chaque événement non réglé et lève `AnswerStopped`, que
+`AskQuestion` transforme en `AnswerOutcome::StoppedBeforeText` (requête rendue) ou `StoppedAfterText` (requête gardée, texte partiel gardé, « Réponse arrêtée. »).
+Les générateurs détruits ferment la connexion : Ollama annule la génération (« cancel task ») et la place dans la file est libérée. Un arrêt pendant l'attente
+dans la file passe par le rappel de position. Après le règlement (texte corrigé, « je ne trouve pas », sources citées), plus d'arrêt : l'issue enregistrée est gardée.
+Onglet fermé : `connection_aborted()` est lu à chaque envoi, même effet qu'un arrêt. Le bouton n'est pas focalisé automatiquement (un Entrée répété le déclencherait) :
+Tab, ou Échap.
+**Le drapeau doit être partagé entre processus** : `EnsureSafeProductionConfig` refuse `CACHE_STORE=array|null` en production, et `ChatStopSignalTest` lance un vrai second processus
+(`CACHE_STORE=database` voit le drapeau, `array` non).
+
+**Erreurs.** Message français (`AiErrorMessage`), texte partiel gardé, bouton « Réessayer » : le navigateur n'envoie que l'identifiant du message, la question est relue en base
+(404 pour un autre compte ou un message qui n'est ni en échec ni interrompu).
+
+**Limites connues.**
+- **Arrêt avant le premier mot** : PHP est bloqué dans la lecture de la réponse d'Ollama ; l'arrêt n'est pris en compte qu'au premier morceau reçu (2 s modèle chargé, 20 à 40 s sur la VM chargée).
+  Limite acceptée ; la requête est rendue et la place libérée dès que l'arrêt est vu.
+- **Phrase de refus parasite** : le modèle ajoute parfois à la fin d'une bonne réponse une phrase « je ne trouve pas / aucune information » qui n'est pas la phrase exacte (la phrase exacte, elle, est retirée,
+  § 18). Mesure : « Quels sont les horaires de travail ? » 2 essais sur 3 ; « Comment sont remboursés les frais de déplacement ? » et « Quelles sont les conditions de paiement ? » aussi.
+  Tâche séparée.
+- **Balises recopiées** : sur une question large (« Quels montants ou chiffres clés … »), le modèle recopie `extrait n="3" document="…"` dans sa réponse. Tâche séparée.
+- **Questions vagues** : « Résume mes documents les plus récents » et « Quels sont les points principaux de mes documents ? » donnent « je ne trouve pas » (la recherche travaille sur des extraits, pas sur l'ensemble).
+  Les exemples du chat sont donc des questions concrètes mais génériques, vérifiées 3 essais sur 3 sans refus parasite : préavis, règles de sécurité, demande de congés, personne à contacter.
+- **En-têtes de la réponse en direct** : Livewire envoie lui-même les en-têtes dès le premier morceau ; ceux de `SecurityHeaders` et de `PreventPrivatePageCaching`, posés après l'action,
+  ne s'y ajouteraient jamais, et `header_remove()` y levait « headers already sent » (la réponse finale de Livewire, donc l'historique à jour, était perdue : trouvé à la recette Chrome, pas par les tests).
+  `LiveOutput::prepareHeaders()` pose donc avant le premier morceau `Cache-Control: no-store…`, `nosniff`, `X-Frame-Options`, `Referrer-Policy`, une CSP `default-src 'none'` et HSTS en production ; `SecurityHeaders`
+  ne touche plus à `X-Powered-By` si les en-têtes sont partis. Vérifié dans l'onglet Réseau de Chrome.
+- `mod_proxy_fcgi` peut mettre la réponse en tampon : à vérifier par `curl -N` après le déploiement (réglage `flushpackets` seulement si le flux arrive d'un bloc).

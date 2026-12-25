@@ -43,7 +43,20 @@ return [
         'near_limit' => 'Vous approchez de la longueur maximale de la question.',
         'over_limit' => 'La question dépasse la longueur maximale.',
         'interrupted' => 'Réponse interrompue : elle peut être incomplète.',
-        'stopped' => 'Génération arrêtée.',
+        'stopped' => 'Réponse arrêtée.',
+        'stop' => 'Arrêter',
+        'stopping' => 'Arrêt en cours…',
+        'stop_hint' => 'Échap pour arrêter la réponse.',
+        'retry' => 'Réessayer',
+        'live' => [
+            'started' => 'Réponse en cours.',
+            'steps' => [
+                'searching' => 'Recherche dans vos documents',
+                'reading' => 'Lecture des extraits',
+                'writing' => 'Rédaction de la réponse',
+            ],
+            'queue' => '{1} :count question avant la vôtre|[2,*] :count questions avant la vôtre',
+        ],
         'buy_requests' => 'Voir les crédits et achats',
         'first_question' => [
             'title' => 'Posez votre première question',
@@ -51,10 +64,10 @@ return [
             'examples_label' => 'Exemples de questions',
         ],
         'examples' => [
-            'Résume mes documents les plus récents',
-            'Quelles sont les dates importantes à retenir ?',
-            'Quels sont les points principaux de mes documents ?',
-            'Quels montants ou chiffres clés dois-je connaître ?',
+            'Quel est le délai de préavis ?',
+            'Quelles sont les règles de sécurité à respecter ?',
+            'Comment poser une demande de congés ?',
+            'Qui contacter en cas de problème ?',
         ],
         'blocked' => [
             'no_documents' => [
