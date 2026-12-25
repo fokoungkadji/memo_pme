@@ -44,6 +44,8 @@ erDiagram
         enum extraction_status "pending, processing, completed, failed"
         string extraction_failure "nullable"
         int word_count "nullable"
+        date detected_date "nullable, trouvée dans le texte"
+        date user_date "nullable, saisie par l'utilisateur"
         enum indexing_status "pending, processing, completed, failed"
         string indexing_failure "nullable, cause seule"
         int indexing_processed "morceaux calculés"
@@ -167,6 +169,14 @@ par question posée : la source de la requête consommée (`free`, `subscriptio
 conditionnel (`WHERE status = 'reserved'`) : une requête n'est jamais rendue deux fois. Une seule ligne `reserved` récente
 par compte (une question à la fois). Supprimée avec le compte. Ni la question ni la réponse n'y sont écrites.
 
+## Date des documents
+
+`documents.detected_date` est écrite par l'extraction (`App\Support\DocumentDateDetector` lit les 800 premiers caractères
+du texte : « 9 mars 2026 », `09/03/2026`, `2026-03-09` ; une date précédée de « à partir du », « jusqu'au »… n'est pas
+prise ; une date avant 1990 ou plus d'un an dans le futur est refusée). `documents.user_date` est saisie par l'utilisateur
+sur la page du document et n'est jamais écrite par l'extraction. La date retenue (`Document::documentDate()`,
+`App\Support\DocumentDate`) : la date saisie, sinon la date trouvée, sinon le jour du dépôt (fuseau d'affichage). Elle
+accompagne chaque extrait envoyé au modèle, pour qu'il préfère le document le plus récent.
 ## Indexation des documents
 
 `documents.indexing_status` (`pending`, `processing`, `completed`, `failed`) suit l'indexation,

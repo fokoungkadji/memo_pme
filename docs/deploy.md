@@ -28,7 +28,7 @@ secret : les valeurs sont dans le `.env` du serveur et dans les secrets GitHub.
 | PHP-FPM, pool `memo_pme` | Socket `/run/php/memo_pme.sock`. `memory_limit` 256M, `upload_max_filesize` 12M, `post_max_size` 13M. `expose_php=Off`. |
 | MariaDB 11.8 | Base `memo_pme`, utilisateur `memo_pme` (droits limités à cette base). Écoute en local seulement. Type `VECTOR` disponible. |
 | Ollama | Écoute sur `127.0.0.1:11434`. Modèles `llama3.2` (chat), `nomic-embed-text` (embeddings) et `qwen2.5:1.5b` (secours, voir § 7). `OLLAMA_NUM_PARALLEL=1`, deux modèles chargés en permanence (`OLLAMA_MAX_LOADED_MODELS=2`, `OLLAMA_KEEP_ALIVE=-1`). |
-| `memo-ollama-warmup.service` (systemd) | Après chaque démarrage d'Ollama, charge le modèle du chat et celui des embeddings lus dans le `.env` (copie de `.github/deploy/memo-ollama-warmup.sh` dans `/usr/local/bin/memo-ollama-warmup`). |
+| `memo-ollama-warmup.service` (systemd) | Après chaque démarrage d'Ollama, charge le modèle du chat (avec `num_ctx` = `LLM_CONTEXT_TOKENS`, 4096 par défaut, la taille que l'application envoie à chaque question) et celui des embeddings lus dans le `.env` (copie de `.github/deploy/memo-ollama-warmup.sh` dans `/usr/local/bin/memo-ollama-warmup`). |
 | `memo-queue.service` (systemd) | Worker de la file d'attente (`queue:work --queue=default,indexing`, 60 s, 1 essai par défaut), sous `www-data`, relancé s'il s'arrête. Il lit `default` avant `indexing` (voir § 9). |
 | `/etc/cron.d/memo-pme` | `schedule:run` chaque minute (extraction en attente, etc.). |
 | Utilisateur `deploy` | Reçoit les déploiements. Pas de mot de passe. `sudo` limité à `systemctl reload php8.4-fpm` et `systemctl restart memo-queue`. |
@@ -146,7 +146,7 @@ Pour corriger la cause, faire un `git revert` sur `main` : le pipeline redéploi
 | Les emails ne partent pas | `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS` vides, ou adresse d'expéditeur non validée dans Brevo. Après modification du `.env`, `sudo -u deploy php artisan config:cache` dans `current`, puis `systemctl reload php8.4-fpm`. |
 | Un document reste « en attente » | `systemctl status memo-queue`, `journalctl -u memo-queue`. |
 | Un document reste « en attente d'indexation » alors que son texte est extrait | `SELECT queue, COUNT(*) FROM jobs GROUP BY queue;` : si des jobs attendent dans `indexing`, le worker ne lit pas cette file (`ps -o args= -C php` doit montrer `--queue=default,indexing`) ; voir § 9. |
-| La première question après un redémarrage est lente | Préchauffage en échec : `journalctl -u memo-ollama-warmup` (il lit `LLM_MODEL` et `EMBED_MODEL` dans `shared/.env`) ; `curl -s 127.0.0.1:11434/api/ps` doit lister les deux modèles. Relancer : `systemctl start memo-ollama-warmup`. |
+| La première question après un redémarrage est lente | Préchauffage en échec : `journalctl -u memo-ollama-warmup` (il lit `LLM_MODEL` et `EMBED_MODEL` dans `shared/.env`) ; `curl -s 127.0.0.1:11434/api/ps` doit lister les deux modèles, le chat avec `"context_length":4096` (sinon la première question recharge le modèle : réinstaller le script, § 11). Relancer : `systemctl start memo-ollama-warmup`. |
 | Une facture reste sans email | Chercher `Email de facture abandonné` dans `storage/logs/laravel.log` (et « Facture : email abandonné » dans le journal d'administration) : après `billing.invoices.email_max_attempts` essais (5), l'envoi n'est plus retenté ; la facture reste téléchargeable. Corriger le SMTP, puis remettre `email_attempts` à 0 sur la facture (`UPDATE invoices SET email_attempts = 0 WHERE id = …`) : le cron renvoie l'email. |
 | Une facture reste « en cours de préparation » | Même cause (worker arrêté) ou PDF en échec : chercher `Facture non générée` dans `storage/logs/laravel.log`. Le cron relance seul `billing:generate-missing-invoices` toutes les 10 minutes ; pour forcer : `sudo -u www-data php artisan billing:generate-missing-invoices --sync --grace=0`. |
 | `storage` : permission refusée | Fichiers créés avec un `umask` 022 ; corriger avec `chgrp -R www-data` et `chmod -R g+rwX` sur `shared/storage`. |
@@ -300,3 +300,16 @@ Retour arrière : `cp /etc/php/8.4/fpm/php-fpm.conf.bak-20261224 /etc/php/8.4/f
 Ce qui reste coupé : une réponse qui dure plus de 180 s au moment d'un déploiement, et toute réponse lors d'un retour
 arrière ou d'un redémarrage du serveur. Le signe de vie de la réservation (docs/ai.md) débloque alors le compte après 30 s
 et rend la requête.
+
+## 11. Taille du contexte du modèle (`LLM_CONTEXT_TOKENS`, tâche 20.3)
+
+L'application envoie `num_ctx` à chaque génération (`LLM_CONTEXT_TOKENS`, facultative, 4096 par défaut) et calcule le budget du prompt avec cette valeur (`docs/ai.md` § 16). Le préchauffage charge le modèle avec la même valeur : si les deux diffèrent, Ollama recharge le modèle à la première question (plusieurs secondes de plus).
+
+Après toute modification de `.github/deploy/memo-ollama-warmup.sh` (root) :
+```bash
+cp /usr/local/bin/memo-ollama-warmup /root/memo-ollama-warmup.bak-$(date +%Y%m%d)
+install -o root -g root -m 755 /tmp/memo-ollama-warmup.sh /usr/local/bin/memo-ollama-warmup
+systemctl start memo-ollama-warmup && journalctl -u memo-ollama-warmup -n 5   # « chargé (num_ctx 4096) »
+curl -s 127.0.0.1:11434/api/ps                                                  # llama3.2 : "context_length":4096
+```
+Changer la taille : `LLM_CONTEXT_TOKENS` dans `shared/.env` (1024 à 131072 ; plus grand = plus de mémoire), `php artisan config:cache` dans `current`, puis `systemctl start memo-ollama-warmup`.

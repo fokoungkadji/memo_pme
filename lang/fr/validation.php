@@ -179,6 +179,7 @@ return [
         'file' => 'fichier',
         'title' => 'titre',
         'description' => 'description',
+        'documentDate' => 'date du document',
         // Jetons de l'API (page Profil).
         'tokenName' => 'nom du jeton',
         'abilities' => 'droits du jeton',

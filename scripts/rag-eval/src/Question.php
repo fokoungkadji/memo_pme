@@ -14,6 +14,7 @@ final readonly class Question
 {
     /**
      * @param  list<array{document: string, anchor: string}>  $expected
+     * @param  list<string>  $forbidden  Textes qu'une réponse ne doit pas contenir (questions « injection »).
      */
     public function __construct(
         public string $id,
@@ -22,6 +23,7 @@ final readonly class Question
         public array $expected,
         public ?string $defense = null,
         public ?string $preferred = null,
+        public array $forbidden = [],
     ) {}
 
     public function isAnswerable(): bool

@@ -102,6 +102,85 @@ class OllamaWarmupFilesTest extends TestCase
         $this->assertStringContainsString('Ollama ne répond pas', $output);
     }
 
+    /**
+     * @return array<string, array{string, int}>
+     */
+    public static function contextSizes(): array
+    {
+        return [
+            'absente : 4096 comme l\'application' => ['', 4096],
+            'réglée' => ["LLM_CONTEXT_TOKENS=8192\n", 8192],
+            'mal écrite' => ["LLM_CONTEXT_TOKENS=8k\n", 4096],
+            'trop petite' => ["LLM_CONTEXT_TOKENS=512\n", 4096],
+            'injection JSON' => ["LLM_CONTEXT_TOKENS=4096,\"x\":1\n", 4096],
+            'zéro devant' => ["LLM_CONTEXT_TOKENS=04096\n", 4096],
+        ];
+    }
+
+    /**
+     * Le modèle du chat doit être chargé avec le num_ctx que l'application enverra (LLM_CONTEXT_TOKENS) :
+     * sinon la première question le rechargerait.
+     */
+    #[DataProvider('contextSizes')]
+    public function test_the_chat_model_is_loaded_with_the_context_size_of_the_application(string $line, int $expected): void
+    {
+        $requests = $this->runScriptAgainstRecorder("LLM_PROVIDER=ollama\nLLM_MODEL=llama3.2\n{$line}EMBED_PROVIDER=ollama\nEMBED_MODEL=nomic-embed-text\n");
+
+        $generate = array_values(array_filter($requests, fn (array $request): bool => $request['path'] === '/api/generate'));
+        $this->assertCount(1, $generate);
+        $this->assertSame(['model' => 'llama3.2', 'keep_alive' => -1, 'options' => ['num_ctx' => $expected]], $generate[0]['body']);
+    }
+
+    /**
+     * @return list<array{path: string, body: mixed}>
+     */
+    private function runScriptAgainstRecorder(string $env): array
+    {
+        $record = $this->envFile.'.requests';
+        $port = $this->freePort();
+        $server = proc_open(
+            ['php', '-S', '127.0.0.1:'.$port, __DIR__.'/../Fixtures/ollama-recorder.php'],
+            [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']],
+            $pipes,
+            null,
+            ['MEMO_RECORD_FILE' => $record, 'PATH' => (string) getenv('PATH')],
+        );
+        $this->assertIsResource($server);
+
+        try {
+            file_put_contents($this->envFile, $env);
+            $command = sprintf(
+                'MEMO_ENV_FILE=%s OLLAMA_URL=http://127.0.0.1:%d OLLAMA_WAIT_SECONDS=10 sh %s 2>&1',
+                escapeshellarg($this->envFile),
+                $port,
+                escapeshellarg(self::SCRIPT),
+            );
+            exec($command, $output, $status);
+            $this->assertSame(0, $status, implode("\n", $output));
+
+            $lines = is_file($record) ? file($record, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) : [];
+
+            return array_map(fn (string $line): array => json_decode($line, true), $lines === false ? [] : $lines);
+        } finally {
+            proc_terminate($server);
+            proc_close($server);
+
+            if (is_file($record)) {
+                unlink($record);
+            }
+        }
+    }
+
+    private function freePort(): int
+    {
+        $socket = stream_socket_server('tcp://127.0.0.1:0');
+        $this->assertIsResource($socket);
+        $name = (string) stream_socket_get_name($socket, false);
+        fclose($socket);
+
+        return (int) substr($name, strrpos($name, ':') + 1);
+    }
+
     public function test_the_unit_runs_once_after_each_start_of_ollama(): void
     {
         $unit = (string) file_get_contents(self::UNIT);

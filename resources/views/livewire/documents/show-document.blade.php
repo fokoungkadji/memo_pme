@@ -23,6 +23,15 @@
                     <time datetime="{{ $document->created_at?->toIso8601String() }}">{{ $document->created_at?->timezone(config('app.display_timezone'))->format('d/m/Y à H:i') }}</time>
                 </dd>
 
+                @php($documentDate = $document->documentDate())
+                @if ($documentDate !== null)
+                    <dt class="font-medium text-muted">{{ __('documents.date.label') }}</dt>
+                    <dd class="sm:col-span-2">
+                        <time datetime="{{ $documentDate->date->toDateString() }}" class="tabular-nums">{{ $documentDate->label() }}</time>
+                        <span class="text-muted">· {{ __('documents.date.sources.'.$documentDate->source->value) }}</span>
+                    </dd>
+                @endif
+
                 @if ($document->description !== null)
                     <dt class="font-medium text-muted">Description</dt>
                     <dd class="whitespace-pre-line break-words sm:col-span-2">{{ $document->description }}</dd>
@@ -170,6 +179,11 @@
 
                     <x-field for="edit_description" label="Description" error="description" optional>
                         <x-input as="textarea" wire:model="description" rows="4" maxlength="{{ config('documents.description_max_length') }}" />
+                    </x-field>
+
+                    <x-field for="edit_document_date" :label="__('documents.date.label')" error="documentDate" optional
+                             :help="trim(__('documents.date.help').($document->detected_date !== null ? ' '.__('documents.date.found_hint', ['date' => \App\Support\DocumentDate::resolve(null, $document->detected_date, null)?->label()]) : ''))">
+                        <x-input type="date" wire:model="documentDate" min="{{ \App\Support\DocumentDateDetector::MIN_YEAR }}-01-01" max="{{ today()->addYear()->toDateString() }}" />
                     </x-field>
 
                     @if ($saved)

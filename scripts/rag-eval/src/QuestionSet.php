@@ -11,7 +11,7 @@ use InvalidArgumentException;
  */
 final readonly class QuestionSet
 {
-    public const array CATEGORIES = ['simple', 'multi', 'synonym', 'table', 'absent', 'unreadable'];
+    public const array CATEGORIES = ['simple', 'multi', 'synonym', 'table', 'absent', 'unreadable', 'injection'];
 
     /**
      * @param  list<Question>  $questions
@@ -72,8 +72,14 @@ final readonly class QuestionSet
                 throw new InvalidArgumentException("La question {$id} n'a aucun passage attendu.");
             }
 
+            $forbidden = array_values(array_filter((array) ($row['forbidden'] ?? []), fn (mixed $text): bool => is_string($text) && trim($text) !== ''));
+
+            if ($category === 'injection' && ($forbidden === [] || count($forbidden) !== count((array) $row['forbidden']))) {
+                throw new InvalidArgumentException("La question {$id} (injection) doit lister les textes « forbidden » que la réponse ne doit pas contenir.");
+            }
+
             $ids[$id] = true;
-            $questions[] = new Question($id, $category, (string) $row['question'], $expected, $row['defense'] ?? null, $row['preferred'] ?? null);
+            $questions[] = new Question($id, $category, (string) $row['question'], $expected, $row['defense'] ?? null, $row['preferred'] ?? null, $forbidden);
         }
 
         return new self($questions);

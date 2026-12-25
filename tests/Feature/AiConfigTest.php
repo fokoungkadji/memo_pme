@@ -13,7 +13,7 @@ class AiConfigTest extends TestCase
     {
         $this->assertIsArray(config('ai.llm'));
         $this->assertSame(
-            ['provider', 'url', 'key', 'model', 'temperature', 'max_tokens', 'connect_timeout', 'timeout', 'keep_alive', 'retry'],
+            ['provider', 'url', 'key', 'model', 'temperature', 'max_tokens', 'context_tokens', 'connect_timeout', 'timeout', 'keep_alive', 'retry'],
             array_keys(config('ai.llm')),
         );
     }
@@ -78,6 +78,7 @@ class AiConfigTest extends TestCase
             'maximum strict de 1000 caractères' => ['RAG_CHUNK_MAX_CHARACTERS', 'rag.chunk_max_characters', 1000],
             'chevauchement de 80 caractères' => ['RAG_CHUNK_OVERLAP', 'rag.chunk_overlap_characters', 80],
             'réponse de 300 tokens' => ['LLM_MAX_TOKENS', 'llm.max_tokens', 300],
+            'contexte de 4096 tokens' => ['LLM_CONTEXT_TOKENS', 'llm.context_tokens', 4096],
             'température basse' => ['LLM_TEMPERATURE', 'llm.temperature', 0.2],
             'connexion au LLM' => ['LLM_CONNECT_TIMEOUT', 'llm.connect_timeout', 10],
             'réponse du LLM avant les 180 s du navigateur' => ['LLM_TIMEOUT', 'llm.timeout', 150],
@@ -182,6 +183,8 @@ class AiConfigTest extends TestCase
             'tokens décimaux' => ['LLM_MAX_TOKENS', 'llm.max_tokens', '10.9', 300],
             'tokens en notation scientifique' => ['LLM_MAX_TOKENS', 'llm.max_tokens', '1e3', 300],
             'tokens au-delà du contexte' => ['LLM_MAX_TOKENS', 'llm.max_tokens', '99999999', 300],
+            'contexte trop petit' => ['LLM_CONTEXT_TOKENS', 'llm.context_tokens', '100', 4096],
+            'contexte démesuré' => ['LLM_CONTEXT_TOKENS', 'llm.context_tokens', '9999999', 4096],
             'délai au-delà des 180 s du navigateur' => ['LLM_TIMEOUT', 'llm.timeout', '171', 150],
             'délai de connexion trop long' => ['LLM_CONNECT_TIMEOUT', 'llm.connect_timeout', '600', 10],
             'délai des embeddings trop long' => ['EMBED_TIMEOUT', 'embeddings.timeout', '100000', 60],

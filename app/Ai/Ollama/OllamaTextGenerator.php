@@ -23,6 +23,7 @@ final class OllamaTextGenerator implements TextGenerator
         private readonly OllamaClient $client,
         private readonly string $model,
         private readonly ?string $keepAlive = null,
+        private readonly ?int $contextTokens = null,
     ) {}
 
     public function generate(array $messages, ?GenerationOptions $options = null): GenerationResult
@@ -34,7 +35,7 @@ final class OllamaTextGenerator implements TextGenerator
     }
 
     /**
-     * La requête part dès l'appel ; les morceaux sont lus au fur et à mesure.
+     * La requête part dès l'appel ; les morceaux sont lus au fur et à mesure.
      * Arrêter la lecture ferme la connexion, et Ollama arrête de générer.
      */
     public function stream(array $messages, ?GenerationOptions $options = null): Generator
@@ -100,6 +101,11 @@ final class OllamaTextGenerator implements TextGenerator
         $options ??= GenerationOptions::fromConfig();
 
         $ollamaOptions = ['temperature' => $options->temperature, 'num_predict' => $options->maxTokens];
+
+        // Toujours la même taille de contexte que le préchauffage : une autre valeur rechargerait le modèle.
+        if ($this->contextTokens !== null) {
+            $ollamaOptions['num_ctx'] = $this->contextTokens;
+        }
 
         if ($options->stop !== []) {
             $ollamaOptions['stop'] = $options->stop;

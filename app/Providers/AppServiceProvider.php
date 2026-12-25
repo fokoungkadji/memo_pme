@@ -11,11 +11,11 @@ use App\Contracts\PaymentGateway;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Models\User;
 use App\Services\Payment\SimulatedGateway;
-use App\Services\Rag\Answering\BasicPromptBuilder;
 use App\Services\Rag\Answering\Contracts\AnswerGenerator;
 use App\Services\Rag\Answering\Contracts\ChunkRetriever;
 use App\Services\Rag\Answering\Contracts\PromptBuilder;
 use App\Services\Rag\Answering\HybridChunkRetriever;
+use App\Services\Rag\Answering\RagPromptBuilder;
 use App\Services\Rag\Answering\StreamingAnswerGenerator;
 use App\Support\EnsureSafeProductionConfig;
 use App\Support\NumberFormat;
@@ -56,11 +56,11 @@ class AppServiceProvider extends ServiceProvider
         $this->app->scoped(TextGenerator::class, fn (Application $app): TextGenerator => $app->make(AiProviderFactory::class)->textGenerator());
         $this->app->scoped(EmbeddingGenerator::class, fn (Application $app): EmbeddingGenerator => $app->make(AiProviderFactory::class)->embeddingGenerator());
 
-        // Chaîne de réponse (App\Services\Rag\Answering\AskQuestion) : les étapes à venir
-        // remplacent ces implémentations (prompt 20.3, enregistrement 20.4).
+        // Chaîne de réponse (App\Services\Rag\Answering\AskQuestion) : l'enregistrement de la
+        // réponse et des sources (tâche 20.4) remplacera StreamingAnswerGenerator.
         $this->app->bind(GenerationQueue::class, fn (): GenerationQueue => GenerationQueue::fromConfig());
         $this->app->bind(ChunkRetriever::class, HybridChunkRetriever::class);
-        $this->app->bind(PromptBuilder::class, BasicPromptBuilder::class);
+        $this->app->bind(PromptBuilder::class, RagPromptBuilder::class);
         $this->app->bind(AnswerGenerator::class, StreamingAnswerGenerator::class);
     }
 

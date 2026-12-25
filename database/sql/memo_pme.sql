@@ -202,6 +202,8 @@ CREATE TABLE `documents` (
   `extraction_failure` varchar(32) DEFAULT NULL,
   `word_count` int(10) unsigned DEFAULT NULL,
   `extracted_at` timestamp NULL DEFAULT NULL,
+  `detected_date` date DEFAULT NULL,
+  `user_date` date DEFAULT NULL,
   `indexing_status` enum('pending','processing','completed','failed') NOT NULL DEFAULT 'pending',
   `indexing_failure` varchar(32) DEFAULT NULL,
   `indexing_processed` int(10) unsigned NOT NULL DEFAULT 0,
@@ -330,7 +332,7 @@ CREATE TABLE `migrations` (
   `migration` varchar(255) NOT NULL,
   `batch` int(11) NOT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=30 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=32 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 SET character_set_client = @saved_cs_client;
 SET @saved_cs_client     = @@character_set_client;
 SET character_set_client = utf8mb4;
@@ -483,6 +485,7 @@ INSERT INTO `migrations` VALUES
 (27,'2026_12_24_180255_create_credit_reservations_table',1),
 (28,'2026_12_24_184803_add_liveness_to_credit_reservations_table',1),
 (29,'2026_12_24_184804_add_streaming_at_to_ai_queue_tickets_table',1),
-(30,'2026_12_25_010651_add_content_fulltext_index_to_document_chunks_table',1);
+(30,'2026_12_25_010651_add_content_fulltext_index_to_document_chunks_table',1),
+(31,'2026_12_25_061233_add_document_dates_to_documents_table',1);
 COMMIT;
 SET AUTOCOMMIT=@OLD_AUTOCOMMIT;

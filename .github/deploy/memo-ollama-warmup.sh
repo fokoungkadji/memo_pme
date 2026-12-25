@@ -27,6 +27,14 @@ embed=""
 [ "$(read_env LLM_PROVIDER)" = "ollama" ] && llm=$(read_env LLM_MODEL)
 [ "$(read_env EMBED_PROVIDER)" = "ollama" ] && embed=$(read_env EMBED_MODEL)
 [ -n "$llm" ] && check_name "$llm" LLM_MODEL
+
+# Même taille de contexte que l'application (LLM_CONTEXT_TOKENS, config/ai.php) : sinon la première
+# question rechargerait le modèle avec un autre num_ctx. Absente, mal écrite ou hors bornes : 4096,
+# comme dans l'application.
+context=$(read_env LLM_CONTEXT_TOKENS)
+if ! printf '%s' "$context" | grep -Eq '^[1-9][0-9]{3,5}$' || [ "$context" -lt 1024 ] || [ "$context" -gt 131072 ]; then
+    context=4096
+fi
 [ -n "$embed" ] && check_name "$embed" EMBED_MODEL
 
 if [ -z "$llm" ] && [ -z "$embed" ]; then
@@ -53,8 +61,8 @@ if [ -n "$embed" ]; then
 fi
 
 if [ -n "$llm" ]; then
-    curl -sf --max-time 180 "$URL/api/generate" -d "{\"model\":\"$llm\",\"keep_alive\":-1}" > /dev/null \
-        && echo "memo-ollama-warmup : $llm chargé" \
+    curl -sf --max-time 180 "$URL/api/generate" -d "{\"model\":\"$llm\",\"keep_alive\":-1,\"options\":{\"num_ctx\":$context}}" > /dev/null \
+        && echo "memo-ollama-warmup : $llm chargé (num_ctx $context)" \
         || { echo "memo-ollama-warmup : échec du chargement de $llm" >&2; status=1; }
 fi
 

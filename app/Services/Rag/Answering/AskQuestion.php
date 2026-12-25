@@ -32,8 +32,9 @@ use Throwable;
  * 2. limite de questions par minute (QuestionRateLimiter) ;
  * 3. réservation d'une requête (CreditReservations), AVANT tout appel à l'IA ;
  * 4. embedding de la question avec le préfixe de requête (QuestionEmbedder) ;
- * 5. recherche des morceaux (ChunkRetriever : vectorielle, hybride à la tâche 20.2) ;
- * 6. construction du prompt (PromptBuilder, tâche 20.3) ;
+ * 5. recherche des morceaux (ChunkRetriever : recherche hybride, tâche 20.2) ;
+ * 6. construction du prompt (PromptBuilder, tâche 20.3), qui choisit les morceaux transmis (budget de
+ *    tokens) : seuls ceux-là sont annoncés comme sources ;
  * 7. génération en flux (AnswerGenerator, enregistrement à la tâche 20.4) ;
  * 8. règlement de la requête : confirmée ou rendue selon AnswerOutcome, une seule fois.
  *
@@ -117,9 +118,9 @@ class AskQuestion
             yield new StageReached(AnswerStage::Searching);
             $context = $context->withQueryVector($this->embedder->embed($context->question));
             $context = $context->withMatches($this->retriever->retrieve($context));
-            yield new SourcesFound($context->matches);
-
             $context = $context->withPrompt($this->promptBuilder->build($context));
+            // Seulement les morceaux transmis au modèle : jamais une source qu'il n'a pas lue.
+            yield new SourcesFound($context->sources);
             yield new StageReached(AnswerStage::Generating);
 
             $this->signOfLife($reservation, $progress, ReservationPhase::Queued);
@@ -157,8 +158,8 @@ class AskQuestion
     }
 
     /**
-     * Signe de vie : à chaque changement de phase, puis au plus un toutes les
-     * SIGN_OF_LIFE_INTERVAL_SECONDS. Ne lève jamais : une panne du signe de vie ne doit pas
+     * Signe de vie : à chaque changement de phase, puis au plus un toutes les
+     * SIGN_OF_LIFE_INTERVAL_SECONDS. Ne lève jamais : une panne du signe de vie ne doit pas
      * couper la réponse (au pire, la question cesse de bloquer le compte plus tôt).
      */
     private function signOfLife(CreditReservation $reservation, AnswerProgress $progress, ReservationPhase $phase): void

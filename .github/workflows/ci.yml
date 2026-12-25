@@ -91,6 +91,7 @@ jobs:
           EMBED_DIM=768
           LLM_TEMPERATURE=0.2
           LLM_MAX_TOKENS=300
+          LLM_CONTEXT_TOKENS=4096
           LLM_CONNECT_TIMEOUT=10
           LLM_TIMEOUT=150
           LLM_KEEP_ALIVE=

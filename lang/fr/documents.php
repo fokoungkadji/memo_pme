@@ -109,4 +109,18 @@ return [
             'ready_updating_short' => 'Prêt · mise à jour en cours',
         ],
     ],
+    // Date du document (tâche 20.3) : transmise à l'assistant avec chaque extrait.
+    'date' => [
+        'label' => 'Date du document',
+        'help' => 'L’assistant s’en sert pour privilégier l’information la plus récente. Laissez vide pour reprendre la date trouvée dans le texte ou, à défaut, la date d’ajout.',
+        'found_hint' => 'Date trouvée dans le texte : :date.',
+        'sources' => [
+            'user' => 'saisie par vous',
+            'text' => 'trouvée dans le texte',
+            'upload' => 'date d’ajout, aucune date trouvée dans le texte',
+        ],
+        'invalid' => 'Saisissez une date valide.',
+        'too_old' => 'La date du document ne peut pas être antérieure au 1er janvier 1990.',
+        'too_far' => 'La date du document ne peut pas dépasser le :date.',
+    ],
 ];

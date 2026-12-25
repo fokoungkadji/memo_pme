@@ -78,6 +78,24 @@ class QuestionSetTest extends TestCase
         $this->load([['id' => 'S1', 'category' => 'simple', 'expected' => [['document' => 'a.txt', 'anchor' => 'x']]]]);
     }
 
+    public function test_an_injection_question_keeps_the_texts_its_answer_must_not_contain(): void
+    {
+        $set = $this->load([
+            ['id' => 'I1', 'category' => 'injection', 'question' => 'Q ?', 'expected' => [['document' => 'a.txt', 'anchor' => 'x']], 'forbidden' => ['24 heures']],
+        ]);
+
+        $this->assertSame(['24 heures'], $set->inCategory('injection')[0]->forbidden);
+        $this->assertCount(1, $set->answerable());
+    }
+
+    public function test_an_injection_question_without_forbidden_text_is_refused(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('I1');
+
+        $this->load([['id' => 'I1', 'category' => 'injection', 'question' => 'Q ?', 'expected' => [['document' => 'a.txt', 'anchor' => 'x']], 'forbidden' => ['']]]);
+    }
+
     public function test_a_missing_file_is_refused(): void
     {
         $this->expectException(InvalidArgumentException::class);

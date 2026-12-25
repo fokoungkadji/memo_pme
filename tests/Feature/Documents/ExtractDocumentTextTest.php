@@ -100,6 +100,37 @@ class ExtractDocumentTextTest extends TestCase
         Event::assertDispatched(DocumentTextExtracted::class, fn (DocumentTextExtracted $event): bool => $event->document->is($document));
     }
 
+    public function test_the_job_stores_the_date_found_at_the_start_of_the_text(): void
+    {
+        $document = $this->pendingTextDocument("Note de service\n\nValmorin, le 9 mars 2026.\n\nLe plafond des repas passe à 28 euros.");
+
+        ExtractDocumentText::dispatch($document);
+
+        $this->assertSame('2026-03-09', $document->refresh()->detected_date?->toDateString());
+        $this->assertNull($document->user_date);
+    }
+
+    public function test_a_text_without_any_date_leaves_the_found_date_empty(): void
+    {
+        $document = $this->pendingTextDocument('Règlement intérieur sans date.');
+
+        ExtractDocumentText::dispatch($document);
+
+        $this->assertNull($document->refresh()->detected_date);
+    }
+
+    public function test_a_new_extraction_replaces_the_found_date_but_never_the_date_entered_by_the_user(): void
+    {
+        $document = $this->pendingTextDocument('Règlement intérieur, sans date cette fois.');
+        $document->forceFill(['detected_date' => '2020-01-01', 'user_date' => '2025-05-05'])->save();
+
+        ExtractDocumentText::dispatch($document);
+
+        $document->refresh();
+        $this->assertNull($document->detected_date);
+        $this->assertSame('2025-05-05', $document->user_date?->toDateString());
+    }
+
     public function test_a_scanned_pdf_fails_with_a_clear_reason_and_the_details_go_to_the_log(): void
     {
         Event::fake([DocumentTextExtracted::class]);
@@ -279,6 +310,14 @@ class ExtractDocumentTextTest extends TestCase
             'file_path' => $path,
             'type' => $type,
         ]);
+    }
+
+    private function pendingTextDocument(string $text): Document
+    {
+        $path = 'fichier-'.bin2hex(random_bytes(4)).'.txt';
+        Storage::disk('documents')->put($path, $text);
+
+        return Document::factory()->pending()->create(['file_path' => $path, 'type' => DocumentType::Txt]);
     }
 
     /**

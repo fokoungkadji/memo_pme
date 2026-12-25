@@ -78,7 +78,7 @@ class OllamaTextGeneratorTest extends TestCase
                     ['role' => 'user', 'content' => self::SECRET],
                 ],
                 'stream' => false,
-                'options' => ['temperature' => 0.2, 'num_predict' => 300],
+                'options' => ['temperature' => 0.2, 'num_predict' => 300, 'num_ctx' => 4096],
             ], $request->data());
             $this->assertFalse($request->hasHeader('Authorization'));
 
@@ -96,8 +96,28 @@ class OllamaTextGeneratorTest extends TestCase
         Http::assertSent(fn (Request $request): bool => $request['options'] === [
             'temperature' => 0.0,
             'num_predict' => 50,
+            'num_ctx' => 4096,
             'stop' => ['Question :', "\n\n"],
         ]);
+    }
+
+    public function test_the_context_size_comes_from_the_configuration(): void
+    {
+        config(['ai.llm.context_tokens' => 8192]);
+        Http::fake(['*' => Http::response($this->completeResponse())]);
+
+        $this->generator()->generate($this->messages());
+
+        Http::assertSent(fn (Request $request): bool => $request['options']['num_ctx'] === 8192);
+    }
+
+    public function test_the_context_size_is_not_sent_when_the_generator_has_none(): void
+    {
+        Http::fake(['*' => Http::response($this->completeResponse())]);
+
+        (new OllamaTextGenerator(OllamaClient::fromConfig('llm'), 'llama3.2'))->generate($this->messages());
+
+        Http::assertSent(fn (Request $request): bool => ! array_key_exists('num_ctx', $request['options']));
     }
 
     public function test_keep_alive_is_not_sent_when_it_is_not_set(): void
@@ -399,6 +419,7 @@ class OllamaTextGeneratorTest extends TestCase
             OllamaClient::fromConfig('llm'),
             (string) config('ai.llm.model'),
             config('ai.llm.keep_alive'),
+            (int) config('ai.llm.context_tokens'),
         );
     }
 

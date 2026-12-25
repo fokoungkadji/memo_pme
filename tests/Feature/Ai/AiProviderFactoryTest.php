@@ -140,6 +140,45 @@ class AiProviderFactoryTest extends TestCase
     }
 
     /**
+     * @return array<string, array{int, int, int}>
+     */
+    public static function promptsWithoutRoom(): array
+    {
+        return [
+            'réponse aussi longue que le contexte' => [2048, 2048, 2000],
+            'réponse trop longue pour la question la plus longue' => [4096, 1500, 2000],
+            'question trop longue pour le contexte' => [4096, 300, 10000],
+        ];
+    }
+
+    #[DataProvider('promptsWithoutRoom')]
+    public function test_a_context_too_small_for_the_prompt_is_refused(int $contextTokens, int $maxTokens, int $questionCharacters): void
+    {
+        $this->useOllamaForGeneration();
+        Config::set(['ai.llm.context_tokens' => $contextTokens, 'ai.llm.max_tokens' => $maxTokens, 'ai.questions.max_characters' => $questionCharacters]);
+
+        $this->expectException(AiConfigurationException::class);
+        $this->expectExceptionMessage('LLM_CONTEXT_TOKENS');
+
+        app(TextGenerator::class);
+    }
+
+    public function test_the_default_context_leaves_room_for_the_longest_question(): void
+    {
+        $this->useOllamaForGeneration();
+        Config::set(['ai.llm.context_tokens' => 4096, 'ai.llm.max_tokens' => 300, 'ai.questions.max_characters' => 2000]);
+
+        $this->assertInstanceOf(TextGenerator::class, app(TextGenerator::class));
+    }
+
+    public function test_the_fake_provider_ignores_the_context_size(): void
+    {
+        Config::set(['ai.llm.provider' => 'fake', 'ai.llm.context_tokens' => 1024, 'ai.llm.max_tokens' => 4096]);
+
+        $this->assertInstanceOf(TextGenerator::class, app(TextGenerator::class));
+    }
+
+    /**
      * @return array<string, array{string}>
      */
     public static function validKeepAlives(): array

@@ -51,6 +51,15 @@ class AiConfigurationException extends RuntimeException
         return new self("{$variable} n’est pas une durée comprise par Ollama : écrire par exemple 10m, 1h30m, -1 (toujours) ou 0 (décharger aussitôt), ou laisser vide.");
     }
 
+    public static function contextTooSmall(int $contextTokens, int $maxTokens, int $neededPromptTokens): self
+    {
+        return new self(
+            "LLM_CONTEXT_TOKENS={$contextTokens} ne laisse pas assez de place au prompt avec LLM_MAX_TOKENS={$maxTokens} : "
+            ."la consigne, la question la plus longue (AI_QUESTION_MAX_CHARACTERS) et un extrait demandent environ {$neededPromptTokens} tokens, "
+            .'en plus de la réponse et d’une marge de 15 %. Augmenter LLM_CONTEXT_TOKENS, ou baisser LLM_MAX_TOKENS ou AI_QUESTION_MAX_CHARACTERS.',
+        );
+    }
+
     public static function fakeInProduction(string $variable): self
     {
         return new self("{$variable}=fake est interdit en production : le faux fournisseur ne sert qu’aux tests.");

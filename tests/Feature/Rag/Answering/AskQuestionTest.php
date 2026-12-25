@@ -22,7 +22,6 @@ use App\Models\User;
 use App\Services\CreditReservations;
 use App\Services\Rag\Answering\AnswerContext;
 use App\Services\Rag\Answering\AskQuestion;
-use App\Services\Rag\Answering\BasicPromptBuilder;
 use App\Services\Rag\Answering\Contracts\AnswerGenerator;
 use App\Services\Rag\Answering\Contracts\ChunkRetriever;
 use App\Services\Rag\Answering\Contracts\PromptBuilder;
@@ -30,6 +29,7 @@ use App\Services\Rag\Answering\Events\SourcesFound;
 use App\Services\Rag\Answering\Events\StageReached;
 use App\Services\Rag\Answering\Events\TextDelta;
 use App\Services\Rag\Answering\HybridChunkRetriever;
+use App\Services\Rag\Answering\RagPromptBuilder;
 use App\Services\Rag\Answering\StreamingAnswerGenerator;
 use App\Services\Rag\ChunkMatch;
 use Closure;
@@ -129,6 +129,28 @@ class AskQuestionTest extends TestCase
             new TextDelta('Réponse'),
             new TextDelta(' utile.'),
         ], $events);
+    }
+
+    public function test_only_the_chunks_sent_to_the_model_are_announced_as_sources(): void
+    {
+        $first = $this->match();
+        $second = new ChunkMatch(2, 2, 'Autre note', 0, 'Texte moins utile.', 0, 18, null, 0.4);
+        $this->useSteps(retriever: new LoggingRetriever($this->log, [$first, $second]), prompt: new LoggingPromptBuilder($this->log, keep: 1));
+
+        $stream = app(AskQuestion::class)->stream($this->user, 'Question');
+        $sources = array_values(array_filter(iterator_to_array($stream, false), fn ($event): bool => $event instanceof SourcesFound));
+
+        $this->assertEquals([new SourcesFound([$first])], $sources);
+        $this->assertSame([$first], $stream->getReturn()->sources);
+        $this->assertSame([$first, $second], $stream->getReturn()->matches);
+    }
+
+    public function test_the_context_carries_the_estimated_size_of_the_prompt(): void
+    {
+        $context = app(AskQuestion::class)->ask($this->user, 'Question');
+
+        $this->assertGreaterThan(0, $context->estimatedPromptTokens);
+        $this->assertStringStartsWith(RagPromptBuilder::INSTRUCTIONS, $context->prompt[0]->content);
     }
 
     public function test_the_queue_position_is_passed_to_the_caller(): void
@@ -454,7 +476,7 @@ class AskQuestionTest extends TestCase
 
         $this->assertInstanceOf(AskQuestion::class, app(AskQuestion::class));
         $this->assertInstanceOf(HybridChunkRetriever::class, app(ChunkRetriever::class));
-        $this->assertInstanceOf(BasicPromptBuilder::class, app(PromptBuilder::class));
+        $this->assertInstanceOf(RagPromptBuilder::class, app(PromptBuilder::class));
         $this->assertInstanceOf(StreamingAnswerGenerator::class, app(AnswerGenerator::class));
     }
 

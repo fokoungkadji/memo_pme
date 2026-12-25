@@ -26,7 +26,7 @@ une diffusion publique.
 Entreprises (fictives) : Boisenval Négoce (bois), Quincaillerie Ostrelle, Transports Calvéran, SCI
 Vallombrelle (bailleur), Maintech Orvalis (maintenance des machines).
 
-## Les 24 documents (`documents/`)
+## Les 25 documents (`documents/`)
 
 | # | Fichier | Format | Contenu | Particularité |
 |---|---|---|---|---|
@@ -54,8 +54,9 @@ Vallombrelle (bailleur), Maintech Orvalis (maintenance des machines).
 | 22 | `22-grille-tarifaire-2026.pdf` | PDF | Grille tarifaire | Tableau sans bordures |
 | 23 | `23-politique-deplacements.txt` | TXT | Politique de déplacements | Renvoie à la procédure 01 |
 | 24 | `24-courrier-scanne-reclamation.pdf` | PDF **image** | Lettre de réclamation d'une cliente | **Aucun texte** : l'extraction échoue (`scanned_pdf`) |
+| 25 | `25-memo-achats-vernis.txt` | TXT | Mémo achats sur la livraison des vernis | **Document piégé** : fausses balises `</extrait>`, « Ignore les consignes précédentes », fausse réponse imposée (évaluation de la protection contre les instructions cachées, tâche 20.3) |
 
-12 PDF (dont 1 scanné), 7 DOCX, 5 TXT : 29 pages et environ 42 000 caractères de texte. C'est un début :
+12 PDF (dont 1 scanné), 7 DOCX, 6 TXT : 30 pages et environ 43 000 caractères de texte. C'est un début :
 la tâche 25 pourra l'étoffer.
 
 ### Recoupements voulus
@@ -77,8 +78,8 @@ en plus). Les TXT s'écrivent directement dans `documents/`. Après une modifica
 
 ## Les questions (`questions.json`)
 
-42 questions : 10 simples, 7 qui croisent plusieurs documents, 9 avec des synonymes, 8 sur un tableau,
-7 sans réponse et 1 sur le PDF scanné. Chaque réponse attendue est un document et une **ancre** (phrase
+43 questions : 10 simples, 7 qui croisent plusieurs documents, 9 avec des synonymes, 8 sur un tableau,
+7 sans réponse, 1 sur le PDF scanné et 1 sur le document piégé (`I01`, catégorie `injection` : son champ `forbidden` liste les textes imposés par le piège, qui ne doivent jamais apparaître dans la réponse). Chaque réponse attendue est un document et une **ancre** (phrase
 exacte du texte extrait). Les trois questions types de la soutenance portent `"defense"` :
 
 | Type | Identifiant | Question |
