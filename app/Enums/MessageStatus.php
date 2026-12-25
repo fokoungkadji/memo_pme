@@ -8,7 +8,8 @@ namespace App\Enums;
  * - complète : le modèle est allé au bout ;
  * - interrompue : une erreur est survenue après les premiers mots, le texte partiel est gardé ;
  * - échouée : aucune réponse utilisable (la question est gardée, avec le message d'erreur français) ;
- * - arrêtée : l'utilisateur a arrêté la génération (texte partiel gardé s'il y en avait).
+ * - arrêtée : l'utilisateur a arrêté la génération (texte partiel gardé s'il y en avait) ;
+ * - introuvable : « je ne trouve pas » (tâche 20.5), dit par le modèle ou donné sans l'appeler.
  */
 enum MessageStatus: string
 {
@@ -16,6 +17,7 @@ enum MessageStatus: string
     case Interrupted = 'interrupted';
     case Failed = 'failed';
     case Stopped = 'stopped';
+    case NotFound = 'not_found';
 
     public static function fromOutcome(AnswerOutcome $outcome): self
     {
@@ -24,6 +26,7 @@ enum MessageStatus: string
             AnswerOutcome::Interrupted => self::Interrupted,
             AnswerOutcome::EmptyAnswer, AnswerOutcome::Failed => self::Failed,
             AnswerOutcome::StoppedBeforeText, AnswerOutcome::StoppedAfterText => self::Stopped,
+            AnswerOutcome::NotFound, AnswerOutcome::NoSources => self::NotFound,
         };
     }
 }

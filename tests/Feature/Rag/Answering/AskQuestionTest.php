@@ -20,6 +20,7 @@ use App\Exceptions\QuestionAlreadyInProgressException;
 use App\Exceptions\TooManyQuestionsException;
 use App\Models\Conversation;
 use App\Models\CreditReservation;
+use App\Models\Document;
 use App\Models\User;
 use App\Services\CreditReservations;
 use App\Services\Rag\Answering\AnswerContext;
@@ -518,7 +519,7 @@ class AskQuestionTest extends TestCase
         ?ScriptedAnswerGenerator $generator = null,
     ): void {
         $this->app->instance(EmbeddingGenerator::class, $embeddings ?? new LoggingEmbeddings($this->log, $this->embeddings));
-        $this->app->instance(ChunkRetriever::class, $retriever ?? new LoggingRetriever($this->log));
+        $this->app->instance(ChunkRetriever::class, $retriever ?? new LoggingRetriever($this->log, [$this->match()]));
         $this->app->instance(PromptBuilder::class, $prompt ?? new LoggingPromptBuilder($this->log));
         $this->app->instance(AnswerGenerator::class, $generator ?? new ScriptedAnswerGenerator($this->log));
     }
@@ -532,6 +533,8 @@ class AskQuestionTest extends TestCase
     {
         $user = User::factory()->create();
         $user->forceFill(['free_requests_left' => $free, 'credits_balance' => 0])->save();
+        // Un document prêt : sans lui, la question est refusée avant la recherche (tâche 20.5).
+        Document::factory()->for($user)->indexed()->create();
 
         return $user;
     }

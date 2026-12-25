@@ -88,7 +88,7 @@ erDiagram
         bigint conversation_id FK
         enum role "user, assistant"
         text content
-        enum status "completed, interrupted, failed, stopped (réponse seulement)"
+        enum status "completed, interrupted, failed, stopped, not_found (réponse seulement)"
         text error_message "nullable"
         uuid credit_reservation_id FK "nullable"
     }
@@ -232,7 +232,7 @@ suppression du document ou du compte (clés étrangères en cascade) et à l'éc
 Une question enregistre, dans une même logique (`App\Services\Rag\Answering\AnswerRecorder`) :
 
 - `conversations` (une par fil, titre tiré de la première question) et deux `messages` : la question de
-  l'utilisateur, puis la réponse. `messages.status` (`completed`, `interrupted`, `failed`, `stopped`) n'est
+  l'utilisateur, puis la réponse. `messages.status` (`completed`, `interrupted`, `failed`, `stopped`, `not_found`) n'est
   rempli que pour une réponse ; `error_message` est le message français prévu pour l'utilisateur (jamais un
   détail technique) ; `credit_reservation_id` relie la réponse à la requête réservée.
 - `message_sources` : tous les extraits envoyés au modèle, numérotés comme dans le prompt (`citation_number`),

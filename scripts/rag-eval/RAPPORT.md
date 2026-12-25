@@ -400,3 +400,12 @@ Seul l'emplacement compte : le modèle traite le message utilisateur comme la v
 **Limites observées** : Y01 donne 28 € 2 fois sur 5 (il cite la politique de déplacements pour le chiffre de la note de service) ; la règle des valeurs différentes est parfois appliquée à tort (T03 invente un « ancien » total à partir d'un autre tableau du devis) ; M01 a une fois ajouté « Je ne trouve pas cette information dans vos documents. » après une bonne réponse (la tâche 20.5 doit comparer la réponse entière à la phrase).
 
 **Recherche après l'ajout de I01** (`bench.php --grid=base --verify`, 35 questions avec réponse, une question = 2,9 points) : sens seul 74,3 % (MRR 0,561), mots-clés 85,7 %, hybride **94,3 %** (MRR 0,746 ; 94,1 % sur 34 questions avant). `VectorSearch` (SQL) donne le même classement que le banc sur 43 questions sur 43 ; `HybridChunkRetriever` 11,3 ms en médiane. Toujours ratées : S02 et Y03. S01 3ᵉ, M01 1ʳᵉ, I01 1ʳᵉ.
+
+## 15. Réponse « je ne trouve pas » (tâche 20.5, 25/12/2026)
+
+`prompt-eval.php --questions=all --runs=3` classe chaque réponse (exacte, en fin de réponse, au milieu, variante, aucune) et, depuis la tâche 20.5, rapporte
+l'issue enregistrée par la vraie chaîne. Résultats : voir `docs/ai.md` § 18. **Questions sans réponse : 21 essais sur 21 reconnus (A01 3 sur 3).
+Questions avec réponse : 4 faux « introuvable » sur 105 (première mesure), 7 sur 105 (seconde, génération différente) ; tous sauf un viennent de S02 (le morceau du
+préavis n'est pas dans les 4 extraits, rang 12 au sens et 4 aux mots-clés) et Y03 (synonyme pur).** Les chiffres ne sont pas ramenés à zéro : ce sont des limites de
+recherche. Aucune autre formulation de refus n'est reconnue. La piste 800 caractères est renvoyée à la tâche 20.6.
+

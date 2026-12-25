@@ -121,6 +121,8 @@ foreach ($questions as $question) {
             'checks' => checks($question, $answer),
             'category' => $question->category,
             'refusal' => refusalKind($answer),
+            'outcome' => $context->outcome?->value,
+            'recorded_answer' => $context->answerText,
             'prompt' => $options['show-prompt'] ? array_map(fn ($message): string => $message->content, $context->prompt) : null,
         ];
 
@@ -204,7 +206,10 @@ function printRefusalSummary(array $rows): void
             default => $row['category'] === $group,
         }));
         $counts = array_count_values(array_column($ofGroup, 'refusal'));
+        $outcomes = array_count_values(array_map(fn (array $row): string => (string) $row['outcome'], $ofGroup));
+        ksort($outcomes);
         echo sprintf('  %-13s (%d essais) : exact %d · fin %d · milieu %d · variante %d · aucun %d', $label, count($ofGroup), $counts['exact'] ?? 0, $counts['fin'] ?? 0, $counts['milieu'] ?? 0, $counts['variante'] ?? 0, $counts['aucun'] ?? 0).PHP_EOL;
+        echo '                issue enregistrée : '.implode(' · ', array_map(fn (string $name, int $count): string => "{$name} {$count}", array_keys($outcomes), $outcomes)).PHP_EOL;
     }
 }
 

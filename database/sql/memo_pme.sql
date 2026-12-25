@@ -335,7 +335,7 @@ CREATE TABLE `messages` (
   `conversation_id` bigint(20) unsigned NOT NULL,
   `role` enum('user','assistant') NOT NULL,
   `content` text NOT NULL,
-  `status` enum('completed','interrupted','failed','stopped') DEFAULT NULL,
+  `status` enum('completed','interrupted','failed','stopped','not_found') DEFAULT NULL,
   `error_message` text DEFAULT NULL,
   `credit_reservation_id` uuid DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
@@ -511,6 +511,7 @@ INSERT INTO `migrations` VALUES
 (31,'2026_12_25_061233_add_document_dates_to_documents_table',1),
 (32,'2026_12_25_073441_add_answer_fields_to_messages_table',1),
 (33,'2026_12_25_073442_rebuild_message_sources_table_for_citations',1),
-(34,'2026_12_25_073443_add_tracking_to_ai_requests_table',1);
+(34,'2026_12_25_073443_add_tracking_to_ai_requests_table',1),
+(35,'2026_12_25_120000_add_not_found_status_to_messages_table',1);
 COMMIT;
 SET AUTOCOMMIT=@OLD_AUTOCOMMIT;

@@ -254,10 +254,18 @@ components:
 
     AiRequest:
       type: object
-      required: [id, model, input_tokens, output_tokens, estimated_cost, currency, created_at]
+      required: [id, model, status, input_tokens, output_tokens, estimated_cost, currency, created_at]
       properties:
         id: { type: integer }
         model: { type: string, example: llama3.2 }
+        status:
+          type: [string, 'null']
+          enum: [completed, interrupted, failed, stopped, not_found, null]
+          description: >-
+            Issue de la réponse : `completed` (complète), `interrupted` (interrompue par une erreur, texte partiel gardé),
+            `failed` (échouée ou vide), `stopped` (arrêtée par l'utilisateur), `not_found` (« je ne trouve pas » : la
+            requête est rendue, les tokens restent comptés). Vide pour une ligne enregistrée avant les statuts.
+          example: completed
         input_tokens: { type: [integer, 'null'], description: Vide si la réponse n'est pas allée au bout. }
         output_tokens: { type: [integer, 'null'], description: Vide si la réponse n'est pas allée au bout. }
         estimated_cost: { type: [string, 'null'], description: Décimal à 6 chiffres après la virgule. Vide tant que le coût n'est pas calculé., example: '0.012345' }

@@ -330,6 +330,7 @@ Un élément a la forme :
 {
   "id": 7,
   "model": "llama3.2",
+  "status": "completed",
   "input_tokens": 1240,
   "output_tokens": 310,
   "estimated_cost": "0.000000",
@@ -337,6 +338,21 @@ Un élément a la forme :
   "created_at": "2026-12-23T11:02:19Z"
 }
 ```
+
+`status` donne l'issue de la réponse :
+
+| Valeur | Sens |
+|---|---|
+| `completed` | réponse complète |
+| `interrupted` | interrompue par une erreur après les premiers mots (texte partiel gardé) |
+| `failed` | échouée, ou réponse vide |
+| `stopped` | arrêtée par l'utilisateur |
+| `not_found` | « je ne trouve pas » : l'assistant n'a pas trouvé l'information dans les documents |
+
+Une réponse `not_found` ne consomme pas de requête (elle est rendue) ; ses tokens restent comptés, car le
+modèle a travaillé. Quand aucun document n'est prêt ou qu'aucun passage n'est trouvé, le modèle n'est pas
+appelé : la question ne laisse alors aucune ligne dans cet historique. `status` vaut `null` pour une ligne
+enregistrée avant l'existence des statuts.
 
 `estimated_cost` est une chaîne (décimal exact, six chiffres après la virgule). `input_tokens`,
 `output_tokens` et `estimated_cost` valent `null` quand la valeur n'est pas connue : les tokens
