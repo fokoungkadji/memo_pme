@@ -4,6 +4,7 @@ namespace App\Services\Rag;
 
 use App\Ai\VectorColumnDimension;
 use App\Models\User;
+use Closure;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -41,6 +42,16 @@ class VectorSearch
      */
     public const string QUERY_VARIABLE = '@memo_query_vector';
 
+    /**
+     * Colonnes lues pour construire un ChunkMatch (alias `c` = document_chunks, `d` = documents).
+     */
+    public const string MATCH_COLUMNS = 'c.id, c.document_id, d.title, c.position, c.content, c.start_offset, c.end_offset, c.section';
+
+    /**
+     * Distance cosinus du morceau `c` à la question (variable de session, voir withQueryVector()).
+     */
+    public const string DISTANCE = 'VEC_DISTANCE_COSINE(c.embedding, '.self::QUERY_VARIABLE.')';
+
     public function __construct(private readonly VectorColumnDimension $vectorColumn) {}
 
     /**
@@ -54,13 +65,37 @@ class VectorSearch
      */
     public function search(User $user, array $queryVector, int $limit): array
     {
-        $dimensions = (int) config('ai.embeddings.dim');
-        $this->assertValidVector($queryVector, $dimensions);
-
         if ($limit < 1) {
             throw new InvalidArgumentException('Le nombre de morceaux demandés doit être au moins 1.');
         }
 
+        return $this->withQueryVector($queryVector, fn (): array => self::toMatches(DB::selectFromWriteConnection(
+            'SELECT '.self::MATCH_COLUMNS.', '.self::DISTANCE.' AS distance '
+            .'FROM document_chunks c IGNORE INDEX ('.self::VECTOR_INDEX.') '
+            .'JOIN documents d ON d.id = c.document_id AND d.user_id = c.user_id '
+            .'WHERE c.user_id = ? AND d.user_id = ? AND c.embedding_model = ? AND d.indexed_at IS NOT NULL ORDER BY distance, c.id LIMIT ?',
+            [$user->id, $user->id, (string) config('ai.embeddings.model'), min($limit, self::MAX_RESULTS)],
+        )));
+    }
+
+    /**
+     * Exécute $query avec le vecteur de la question dans la variable de session QUERY_VARIABLE
+     * (lisible dans le SQL par DISTANCE), puis l'efface de la connexion, même en cas d'erreur.
+     * La requête doit passer par DB::selectFromWriteConnection() : une connexion de lecture
+     * séparée ne connaîtrait pas la variable (distances NULL, sans erreur).
+     *
+     * @template TResult
+     *
+     * @param  array<mixed>  $queryVector  Embedding de la question (préfixe de requête déjà appliqué).
+     * @param  Closure(): TResult  $query
+     * @return TResult
+     *
+     * @throws InvalidArgumentException Si le vecteur n'a pas la bonne taille ou contient autre chose que des nombres finis.
+     */
+    public function withQueryVector(array $queryVector, Closure $query): mixed
+    {
+        $dimensions = (int) config('ai.embeddings.dim');
+        $this->assertValidVector($queryVector, $dimensions);
         $this->vectorColumn->assertMatches($dimensions);
 
         // Écrit VEC_FromText(?) dans la distance, le vecteur serait relu pour chaque ligne
@@ -68,22 +103,22 @@ class VectorSearch
         DB::statement('SET '.self::QUERY_VARIABLE.' = VEC_FromText(?)', [json_encode($queryVector, JSON_THROW_ON_ERROR)]);
 
         try {
-            // Sur la connexion qui porte la variable : une connexion de lecture séparée ne la
-            // connaîtrait pas (distances NULL, sans erreur).
-            $rows = DB::selectFromWriteConnection(
-                'SELECT c.id, c.document_id, d.title, c.position, c.content, c.start_offset, c.end_offset, c.section, '
-                .'VEC_DISTANCE_COSINE(c.embedding, '.self::QUERY_VARIABLE.') AS distance '
-                .'FROM document_chunks c IGNORE INDEX ('.self::VECTOR_INDEX.') '
-                .'JOIN documents d ON d.id = c.document_id AND d.user_id = c.user_id '
-                .'WHERE c.user_id = ? AND d.user_id = ? AND c.embedding_model = ? AND d.indexed_at IS NOT NULL ORDER BY distance, c.id LIMIT ?',
-                [$user->id, $user->id, (string) config('ai.embeddings.model'), min($limit, self::MAX_RESULTS)],
-            );
+            return $query();
         } finally {
             // La connexion est réutilisée (worker, requêtes suivantes) : la question n'y reste pas.
             DB::statement('SET '.self::QUERY_VARIABLE.' = NULL');
         }
+    }
 
-        return array_map(fn (object $row): ChunkMatch => new ChunkMatch(
+    /**
+     * Lignes lues avec MATCH_COLUMNS et une colonne `distance` → morceaux trouvés.
+     *
+     * @param  array<int, object>  $rows
+     * @return list<ChunkMatch>
+     */
+    public static function toMatches(array $rows): array
+    {
+        return array_values(array_map(fn (object $row): ChunkMatch => new ChunkMatch(
             chunkId: (int) $row->id,
             documentId: (int) $row->document_id,
             documentTitle: (string) $row->title,
@@ -92,9 +127,9 @@ class VectorSearch
             startOffset: (int) $row->start_offset,
             endOffset: (int) $row->end_offset,
             section: $row->section === null ? null : (string) $row->section,
-            // L'arrondi du float32 peut donner -1e-9 pour un vecteur identique : une distance n'est jamais négative.
+            // L'arrondi du float32 peut donner -1e-9 pour un vecteur identique : une distance n'est jamais négative.
             distance: max(0.0, (float) $row->distance),
-        ), $rows);
+        ), $rows));
     }
 
     /**

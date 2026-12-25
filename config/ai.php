@@ -204,6 +204,14 @@ return [
             // Bornée à 30 min : le job d'indexation expire au bout d'une heure (retryUntil).
             'max_seconds' => $env->integer('RAG_INDEX_PAUSE_MAX_SECONDS', 600, 1, 1800),
         ],
+        // Recherche hybride (tâche 20.2) : N candidats par le sens et N par les mots-clés,
+        // fusionnés par RRF (score = Σ poids / (k + rang)). Un poids à 0 coupe une recherche.
+        'hybrid' => [
+            'candidates' => $env->integer('RAG_HYBRID_CANDIDATES', 10, 1, 50),
+            'rrf_k' => $env->integer('RAG_RRF_K', 60, 1, 1000),
+            'vector_weight' => $env->decimal('RAG_HYBRID_VECTOR_WEIGHT', 1.0, 0, 10),
+            'keyword_weight' => $env->decimal('RAG_HYBRID_KEYWORD_WEIGHT', 1.0, 0, 10),
+        ],
     ],
 
     /*

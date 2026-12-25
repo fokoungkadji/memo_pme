@@ -29,8 +29,8 @@ use App\Services\Rag\Answering\Contracts\PromptBuilder;
 use App\Services\Rag\Answering\Events\SourcesFound;
 use App\Services\Rag\Answering\Events\StageReached;
 use App\Services\Rag\Answering\Events\TextDelta;
+use App\Services\Rag\Answering\HybridChunkRetriever;
 use App\Services\Rag\Answering\StreamingAnswerGenerator;
-use App\Services\Rag\Answering\VectorChunkRetriever;
 use App\Services\Rag\ChunkMatch;
 use Closure;
 use Generator;
@@ -453,7 +453,7 @@ class AskQuestionTest extends TestCase
         $this->app->forgetInstance(AnswerGenerator::class);
 
         $this->assertInstanceOf(AskQuestion::class, app(AskQuestion::class));
-        $this->assertInstanceOf(VectorChunkRetriever::class, app(ChunkRetriever::class));
+        $this->assertInstanceOf(HybridChunkRetriever::class, app(ChunkRetriever::class));
         $this->assertInstanceOf(BasicPromptBuilder::class, app(PromptBuilder::class));
         $this->assertInstanceOf(StreamingAnswerGenerator::class, app(AnswerGenerator::class));
     }

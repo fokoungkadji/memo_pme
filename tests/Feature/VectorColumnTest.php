@@ -40,6 +40,17 @@ class VectorColumnTest extends TestCase
         $this->assertSame('VECTOR', $index->index_type);
     }
 
+    public function test_the_chunk_text_has_a_fulltext_index_for_the_keyword_search(): void
+    {
+        $index = DB::selectOne(
+            'SELECT INDEX_NAME AS index_name, INDEX_TYPE AS index_type FROM information_schema.STATISTICS
+             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?',
+            ['document_chunks', 'content'],
+        );
+
+        $this->assertSame(['document_chunks_content_fulltext', 'FULLTEXT'], [$index->index_name, $index->index_type]);
+    }
+
     public function test_the_nearest_chunk_of_a_user_is_found_among_their_own_chunks_only(): void
     {
         $dimensions = config('ai.embeddings.dim');

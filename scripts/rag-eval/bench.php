@@ -9,9 +9,10 @@
  * passages attendus trouvés), MRR (rang du premier bon passage, sur 10 résultats) et, pour les questions
  * sans réponse, la meilleure distance (pour juger d'un seuil « je ne trouve pas »).
  *
- * Les distances sont calculées en PHP (recherche exacte, comme VectorSearch). L'option --verify écrit le
- * réglage de référence dans une base locale `test_*`/`bench_*` et vérifie que VectorSearch (la vraie classe,
- * en SQL) rend les mêmes résultats.
+ * Les distances sont calculées en PHP (recherche exacte, comme VectorSearch). L'option --verify écrit chaque
+ * réglage demandé dans une base locale `test_*`/`bench_*`, vérifie que VectorSearch (la vraie classe, en SQL)
+ * rend les mêmes résultats, puis mesure les vraies classes de la recherche hybride (tâche 20.2) :
+ * KeywordSearch (index FULLTEXT de la migration) et HybridChunkRetriever (fusion RRF, réglages ai.rag.hybrid).
  *
  * Exemples :
  *   php scripts/rag-eval/bench.php --label=axes
@@ -26,9 +27,14 @@ declare(strict_types=1);
 
 use App\Ai\Contracts\EmbeddingGenerator;
 use App\Enums\DocumentType;
+use App\Models\CreditReservation;
 use App\Models\Document;
 use App\Models\User;
+use App\Services\Rag\Answering\AnswerContext;
+use App\Services\Rag\Answering\HybridChunkRetriever;
 use App\Services\Rag\ChunkEmbeddingText;
+use App\Services\Rag\ChunkMatch;
+use App\Services\Rag\KeywordSearch;
 use App\Services\Rag\TextChunker;
 use App\Services\Rag\VectorSearch;
 use App\Services\TextExtraction\ExtractionException;
@@ -159,8 +165,8 @@ foreach (configurations((string) $options['grid']) as $name => $config) {
         microtime(true) - $started,
     );
 
-    if ($options['verify'] && $name === 'base') {
-        verifyAgainstDatabase($chunks, $vectors, $set, $queryVectors, $details);
+    if ($options['verify']) {
+        $results['configs'][$name]['database'] = verifyAgainstDatabase($chunks, $vectors, $set, $queryVectors, $details);
     }
 }
 
@@ -350,8 +356,9 @@ function aggregate(QuestionSet $set, array $details, string $mode): array
  * @param  list<list<float>>  $vectors
  * @param  list<list<float>>  $queryVectors
  * @param  array<string, array<string, array<string, mixed>>>  $details
+ * @return array<string, mixed>
  */
-function verifyAgainstDatabase(array $chunks, array $vectors, QuestionSet $set, array $queryVectors, array $details): void
+function verifyAgainstDatabase(array $chunks, array $vectors, QuestionSet $set, array $queryVectors, array $details): array
 {
     Artisan::call('migrate:fresh', ['--force' => true]);
     $user = User::factory()->create();
@@ -381,64 +388,78 @@ function verifyAgainstDatabase(array $chunks, array $vectors, QuestionSet $set, 
 
     echo "  Vérification SQL (VectorSearch) : {$same}/{$total} questions avec les mêmes 4 documents dans le même ordre".PHP_EOL;
 
-    measureMariaDbFulltext($user, $set, $queryVectors);
+    return measureRealHybrid($user, $set, $queryVectors);
 }
 
 /**
- * Recherche par mots-clés native de MariaDB (index FULLTEXT InnoDB, mode langage naturel) et sa fusion
- * avec la recherche vectorielle : ce qu'une recherche hybride coûterait sans rien développer de plus
- * que l'index. L'index n'est créé que dans la base de banc (aucune migration).
+ * Les vraies classes de la recherche hybride (tâche 20.2) sur la base de banc : VectorSearch seule,
+ * KeywordSearch seule et HybridChunkRetriever (top_k porté à DEPTH pour calculer le MRR sur 10 résultats ;
+ * l'ordre de la fusion ne dépend pas de la coupe, les 4 premiers sont ceux que verrait le modèle).
+ * Affiche le rang de chaque question des catégories « synonym » et des questions de soutenance, puis les
+ * questions ratées (aucun bon passage dans les 4 premiers) avec leur rang dans chaque recherche.
  *
  * @param  list<list<float>>  $queryVectors
+ * @return array<string, mixed>
  */
-function measureMariaDbFulltext(User $user, QuestionSet $set, array $queryVectors): void
+function measureRealHybrid(User $user, QuestionSet $set, array $queryVectors): array
 {
-    DB::statement('ALTER TABLE document_chunks ADD FULLTEXT INDEX bench_content_fulltext (content)');
-    $search = app(VectorSearch::class);
-    $modes = ['fulltext' => ['n' => 0, 'hits' => 0, 'mrr' => 0.0], 'fusion' => ['n' => 0, 'hits' => 0, 'mrr' => 0.0]];
+    config(['ai.rag.top_k' => DEPTH]);
+    $vectorSearch = app(VectorSearch::class);
+    $keywordSearch = app(KeywordSearch::class);
+    $retriever = app(HybridChunkRetriever::class);
+    $reservation = CreditReservation::factory()->for($user)->create();
+    $modes = ['vector' => [], 'keywords' => [], 'hybrid' => []];
+    $timings = [];
 
     foreach ($set->answerable() as $question) {
         $index = (int) array_search($question, $set->questions, true);
-        $rows = DB::select(
-            'SELECT c.id, d.title AS document, c.content FROM document_chunks c JOIN documents d ON d.id = c.document_id '
-            .'WHERE c.user_id = ? AND MATCH(c.content) AGAINST (? IN NATURAL LANGUAGE MODE) '
-            .'ORDER BY MATCH(c.content) AGAINST (? IN NATURAL LANGUAGE MODE) DESC, c.id LIMIT ?',
-            [$user->id, $question->text, $question->text, DEPTH],
-        );
-        $vectorMatches = $search->search($user, $queryVectors[$index], DEPTH);
-        $byId = [];
-
-        foreach ($vectorMatches as $match) {
-            $byId[$match->chunkId] = ['document' => $match->documentTitle, 'content' => $match->content, 'distance' => $match->distance];
-        }
-
-        foreach ($rows as $row) {
-            $byId[$row->id] ??= ['document' => $row->document, 'content' => $row->content, 'distance' => 1.0];
-        }
-
-        $ids = array_keys($byId);
-        $position = array_flip($ids);
-        $fused = Lexical::reciprocalRankFusion([
-            array_map(fn ($match): int => $position[$match->chunkId], $vectorMatches),
-            array_map(fn ($row): int => $position[$row->id], $rows),
-        ]);
-
+        $started = hrtime(true);
         $lists = [
-            'fulltext' => array_map(fn ($row): array => ['document' => $row->document, 'content' => $row->content, 'distance' => 0.0], $rows),
-            'fusion' => array_map(fn (int $at): array => $byId[$ids[$at]], $fused),
+            'vector' => $vectorSearch->search($user, $queryVectors[$index], DEPTH),
+            'keywords' => $keywordSearch->search($user, $question->text, $queryVectors[$index], DEPTH),
         ];
+        $hybridStarted = hrtime(true);
+        $lists['hybrid'] = $retriever->retrieve((new AnswerContext($user, $question->text, $reservation))->withQueryVector($queryVectors[$index]));
+        $timings[] = (hrtime(true) - $hybridStarted) / 1e6;
 
-        foreach ($lists as $mode => $list) {
-            $summary = Scoring::summarize(Scoring::ranks($question->expected, $list), TOP_K);
-            $modes[$mode]['n']++;
-            $modes[$mode]['hits'] += (int) $summary['hit'];
-            $modes[$mode]['mrr'] += $summary['reciprocalRank'];
+        foreach ($lists as $mode => $matches) {
+            $rows = array_map(fn (ChunkMatch $match): array => ['document' => $match->documentTitle, 'content' => $match->content, 'distance' => $match->distance], $matches);
+            $modes[$mode][$question->id] = Scoring::summarize(Scoring::ranks($question->expected, $rows), TOP_K);
         }
     }
 
-    foreach ($modes as $mode => $row) {
-        printf("  MariaDB %-8s : rappel@4 %5.1f %%  MRR %.3f  (%d questions)\n", $mode === 'fulltext' ? 'FULLTEXT' : 'fusion', 100 * $row['hits'] / max(1, $row['n']), $row['mrr'] / max(1, $row['n']), $row['n']);
+    $metrics = [];
+
+    foreach ($modes as $mode => $summaries) {
+        $n = max(1, count($summaries));
+        $metrics[$mode] = [
+            'recall' => count(array_filter($summaries, fn (array $summary): bool => $summary['hit'])) / $n,
+            'mrr' => array_sum(array_column($summaries, 'reciprocalRank')) / $n,
+            'questions' => count($summaries),
+        ];
+        printf("  Vraies classes %-9s : rappel@4 %5.1f %%  MRR %.3f  (%d questions)\n", $mode, 100 * $metrics[$mode]['recall'], $metrics[$mode]['mrr'], $metrics[$mode]['questions']);
     }
+
+    sort($timings);
+    printf("  Temps de HybridChunkRetriever : médiane %.1f ms, max %.1f ms\n", $timings[intdiv(count($timings), 2)], end($timings));
+    $rank = fn (string $mode, string $id): string => (string) ($modes[$mode][$id]['firstRank'] ?? '–');
+    $watched = array_filter($set->answerable(), fn (Question $question): bool => $question->defense !== null || $question->category === 'synonym');
+
+    echo '  Questions suivies (rang du premier bon passage : sens / mots-clés / hybride) :'.PHP_EOL;
+
+    foreach ($watched as $question) {
+        printf("    %s %-8s %2s / %2s / %2s  %s\n", $question->id, $question->category, $rank('vector', $question->id), $rank('keywords', $question->id), $rank('hybrid', $question->id), $question->text);
+    }
+
+    echo '  Ratées par l’hybride (hors des 4 premiers) :'.PHP_EOL;
+
+    foreach ($set->answerable() as $question) {
+        if (! $modes['hybrid'][$question->id]['hit']) {
+            printf("    %s %-8s %2s / %2s / %2s  %s\n", $question->id, $question->category, $rank('vector', $question->id), $rank('keywords', $question->id), $rank('hybrid', $question->id), $question->text);
+        }
+    }
+
+    return ['metrics' => $metrics, 'ranks' => array_map(fn (array $summaries): array => array_map(fn (array $summary): ?int => $summary['firstRank'], $summaries), $modes)];
 }
 
 /**
