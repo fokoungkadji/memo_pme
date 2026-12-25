@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Rag;
 
+use App\Enums\DocumentDateSource;
 use App\Enums\IndexingFailure;
 use App\Enums\IndexingStatus;
 use App\Models\Document;
@@ -87,6 +88,34 @@ class VectorSearchTest extends TestCase
         $this->assertSame(120, $match->startOffset);
         $this->assertSame(148, $match->endOffset);
         $this->assertSame('ARTICLE 2', $match->section);
+    }
+
+    /**
+     * @return array<string, array{array<string, string|null>, string, DocumentDateSource}>
+     */
+    public static function documentDates(): array
+    {
+        return [
+            'saisie' => [['detected_date' => '2026-03-09', 'user_date' => '2025-12-01'], '2025-12-01', DocumentDateSource::User],
+            'trouvée dans le texte' => [['detected_date' => '2026-03-09', 'user_date' => null], '2026-03-09', DocumentDateSource::Text],
+            // 23 h 30 UTC le 24 = 25 décembre à Paris : le jour du dépôt est celui du fuseau d'affichage.
+            'jour du dépôt à Paris' => [['detected_date' => null, 'user_date' => null], '2026-12-25', DocumentDateSource::Upload],
+        ];
+    }
+
+    /**
+     * @param  array<string, string|null>  $dates
+     */
+    #[DataProvider('documentDates')]
+    public function test_a_match_carries_the_date_of_its_document(array $dates, string $date, DocumentDateSource $source): void
+    {
+        $document = Document::factory()->indexed()->create([...$dates, 'created_at' => '2026-12-24 23:30:00']);
+        $this->chunk($document, $this->axis(0));
+
+        [$match] = $this->search($document->user, $this->axis(0), 1);
+
+        $this->assertSame($date, $match->documentDate?->date->toDateString());
+        $this->assertSame($source, $match->documentDate->source);
     }
 
     public function test_another_users_chunks_are_never_returned_even_when_they_are_much_closer(): void

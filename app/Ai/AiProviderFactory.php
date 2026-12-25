@@ -12,11 +12,11 @@ use App\Ai\Testing\FakeTextGenerator;
 use App\Enums\AiProvider;
 
 /**
- * Seul endroit qui connaît les fournisseurs : construit l'implémentation choisie
+ * Seul endroit qui connaît les fournisseurs : construit l'implémentation choisie
  * par LLM_PROVIDER et EMBED_PROVIDER. AppServiceProvider lie les contrats à ces
- * méthodes ; le code métier ne demande que TextGenerator ou EmbeddingGenerator.
+ * méthodes ; le code métier ne demande que TextGenerator ou EmbeddingGenerator.
  * Les adaptateurs réels sont enveloppés (journal des erreurs, texte partiel d'un flux
- * interrompu) ; les faux fournisseurs de test ne le sont pas.
+ * interrompu) ; les faux fournisseurs de test ne le sont pas.
  */
 final class AiProviderFactory
 {
@@ -34,6 +34,7 @@ final class AiProviderFactory
                     OllamaClient::fromConfig('llm'),
                     $this->model('ai.llm.model'),
                     $this->keepAlive('ai.llm.keep_alive'),
+                    (int) config('ai.llm.context_tokens'),
                 ),
                 $this->model('ai.llm.model'),
                 new AiFailureLogger,
@@ -64,7 +65,7 @@ final class AiProviderFactory
     }
 
     /**
-     * Le modèle configuré ; vide, $default (seul le faux fournisseur en a un :
+     * Le modèle configuré ; vide, $default (seul le faux fournisseur en a un :
      * pour Ollama, AiConfiguration refuse déjà un modèle vide).
      */
     private function model(string $key, string $default = ''): string

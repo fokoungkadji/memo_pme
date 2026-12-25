@@ -3,6 +3,7 @@
 namespace App\Services\Rag\Answering;
 
 use App\Ai\Contracts\TextGenerator;
+use App\Ai\Data\GenerationOptions;
 use App\Ai\Queue\GenerationQueue;
 use App\Services\Rag\Answering\Contracts\AnswerGenerator;
 use Closure;
@@ -28,7 +29,7 @@ class StreamingAnswerGenerator implements AnswerGenerator
                 // mot commence ici. Le flux n'est créé (requête envoyée) qu'une fois le tour venu.
                 $onWaiting?->__invoke(1);
 
-                return $this->generator->stream($context->prompt);
+                return $this->generator->stream($context->prompt, GenerationOptions::fromConfig()->withStop($context->stopSequences));
             },
             $context->user->id,
             $onWaiting,

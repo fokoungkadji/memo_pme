@@ -9,6 +9,7 @@ use App\Models\Document;
 use App\Services\DocumentService;
 use App\Services\TextExtraction\ExtractionException;
 use App\Services\TextExtraction\TextExtractionService;
+use App\Support\DocumentDateDetector;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Queue\Queueable;
@@ -21,12 +22,12 @@ use Throwable;
  * Extrait le texte d'un document déposé, en arrière-plan (file `database`).
  *
  * Le job « réserve » d'abord le document (en attente → en cours) par une mise à
- * jour conditionnelle : un job en double (commande de relance, double clic) ne
- * trouve plus le document en attente et s'arrête. Un seul essai : une extraction
+ * jour conditionnelle : un job en double (commande de relance, double clic) ne
+ * trouve plus le document en attente et s'arrête. Un seul essai : une extraction
  * qui échoue échouera encore, l'utilisateur relance lui-même avec « Réessayer ».
  *
- * Échec prévu (PDF scanné, fichier corrompu…) : la cause est enregistrée et le
- * détail technique part dans le journal. Erreur imprévue ou délai dépassé : la file
+ * Échec prévu (PDF scanné, fichier corrompu…) : la cause est enregistrée et le
+ * détail technique part dans le journal. Erreur imprévue ou délai dépassé : la file
  * appelle failed(), et le gestionnaire d'exceptions de Laravel la journalise.
  */
 class ExtractDocumentText implements ShouldQueue
@@ -43,7 +44,7 @@ class ExtractDocumentText implements ShouldQueue
     public bool $failOnTimeout = true;
 
     /**
-     * Document supprimé avant que le job ne tourne : rien à faire.
+     * Document supprimé avant que le job ne tourne : rien à faire.
      */
     public bool $deleteWhenMissingModels = true;
 
@@ -52,7 +53,7 @@ class ExtractDocumentText implements ShouldQueue
         $this->timeout = (int) config('documents.extraction.timeout_seconds');
     }
 
-    public function handle(TextExtractionService $extractor, DocumentService $documents): void
+    public function handle(TextExtractionService $extractor, DocumentService $documents, DocumentDateDetector $dates): void
     {
         if (! $this->claim()) {
             return;
@@ -80,9 +81,11 @@ class ExtractDocumentText implements ShouldQueue
             'extraction_failure' => null,
             'word_count' => $extracted->wordCount,
             'extracted_at' => now(),
+            // Remplacée à chaque extraction ; la date saisie par l'utilisateur (user_date) n'est jamais touchée.
+            'detected_date' => $dates->detect($extracted->text)?->toDateString(),
         ];
 
-        // Aucune ligne modifiée : le document a été supprimé pendant l'extraction.
+        // Aucune ligne modifiée : le document a été supprimé pendant l'extraction.
         if ($this->documentQuery()->where('extraction_status', ExtractionStatus::Processing->value)->update($attributes) === 1) {
             $this->document->forceFill($attributes)->syncOriginal();
             DocumentTextExtracted::dispatch($this->document);
@@ -91,8 +94,8 @@ class ExtractDocumentText implements ShouldQueue
 
     /**
      * Appelé par la file après une erreur imprévue, un délai dépassé, ou quand le
-     * worker est mort pendant le seul essai (mémoire épuisée : erreur fatale que PHP
-     * ne laisse pas attraper ; la file le constate en reprenant le job).
+     * worker est mort pendant le seul essai (mémoire épuisée : erreur fatale que PHP
+     * ne laisse pas attraper ; la file le constate en reprenant le job).
      */
     public function failed(?Throwable $exception): void
     {

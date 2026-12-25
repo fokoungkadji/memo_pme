@@ -3,55 +3,31 @@
 namespace Tests\Feature\Rag\Answering;
 
 use App\Ai\Contracts\TextGenerator;
+use App\Ai\Data\GenerationOptions;
 use App\Ai\Data\TextChunk;
 use App\Ai\Testing\FakeTextGenerator;
-use App\Enums\ChatRole;
 use App\Models\CreditReservation;
 use App\Models\User;
 use App\Services\Rag\Answering\AnswerContext;
-use App\Services\Rag\Answering\BasicPromptBuilder;
+use App\Services\Rag\Answering\RagPromptBuilder;
 use App\Services\Rag\Answering\StreamingAnswerGenerator;
-use App\Services\Rag\ChunkMatch;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /**
- * Les implémentations provisoires des étapes à venir (prompt 20.3,
- * génération 20.4) : simples, mais déjà branchées sur les vrais services.
+ * L'implémentation provisoire de la génération (enregistrement à la tâche 20.4) : simple,
+ * mais déjà branchée sur les vrais services (file d'attente, modèle).
  */
 class AnswerStepsTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_the_prompt_has_instructions_then_numbered_extracts_and_the_question(): void
-    {
-        $context = $this->context('Quel est le plafond ?')->withMatches([
-            $this->match('Note de frais', 'Le plafond est de 25 euros.'),
-            $this->match('Note de service', 'Le plafond passe à 28 euros.'),
-        ]);
-
-        $messages = (new BasicPromptBuilder)->build($context);
-
-        $this->assertSame([ChatRole::System, ChatRole::User], array_map(fn ($message) => $message->role, $messages));
-        $this->assertStringContainsString('extraits', $messages[0]->content);
-        $this->assertStringContainsString("[1] Note de frais\nLe plafond est de 25 euros.", $messages[1]->content);
-        $this->assertStringContainsString("[2] Note de service\nLe plafond passe à 28 euros.", $messages[1]->content);
-        $this->assertStringEndsWith('Quel est le plafond ?', $messages[1]->content);
-    }
-
-    public function test_the_prompt_says_so_when_nothing_was_found(): void
-    {
-        $messages = (new BasicPromptBuilder)->build($this->context('Question'));
-
-        $this->assertStringContainsString(BasicPromptBuilder::NO_EXTRACT, $messages[1]->content);
-    }
-
     public function test_the_generator_streams_the_prompt_through_the_queue_and_releases_its_place(): void
     {
         $fake = new FakeTextGenerator(['Réponse du modèle.']);
         $this->app->instance(TextGenerator::class, $fake);
-        $context = $this->context('Question')->withPrompt((new BasicPromptBuilder)->build($this->context('Question')));
+        $context = $this->context('Question')->withPrompt(app(RagPromptBuilder::class)->build($this->context('Question')));
 
         $stream = app(StreamingAnswerGenerator::class)->generate($context);
         $text = '';
@@ -65,7 +41,9 @@ class AnswerStepsTest extends TestCase
 
         $this->assertSame('Réponse du modèle.', $text);
         $this->assertSame('Réponse du modèle.', $stream->getReturn()->text);
-        $fake->assertSent(fn (array $messages): bool => $messages === $context->prompt);
+        $fake->assertSent(fn (array $messages, GenerationOptions $options): bool => $messages === $context->prompt
+            && $options->stop === RagPromptBuilder::STOP_SEQUENCES
+            && $options->maxTokens === (int) config('ai.llm.max_tokens'));
         $this->assertSame([$context->user->id], array_values(array_unique($ticketOwners)));
         $this->assertSame(0, DB::table('ai_queue_tickets')->count());
     }
@@ -74,7 +52,7 @@ class AnswerStepsTest extends TestCase
     {
         $fake = new FakeTextGenerator(['Réponse.']);
         $this->app->instance(TextGenerator::class, $fake);
-        $context = $this->context('Question')->withPrompt((new BasicPromptBuilder)->build($this->context('Question')));
+        $context = $this->context('Question')->withPrompt(app(RagPromptBuilder::class)->build($this->context('Question')));
         $positions = [];
 
         app(StreamingAnswerGenerator::class)->generate($context, function (int $position) use (&$positions, $fake): void {
@@ -90,10 +68,5 @@ class AnswerStepsTest extends TestCase
         $user = User::factory()->create();
 
         return new AnswerContext($user, $question, CreditReservation::factory()->for($user)->create());
-    }
-
-    private function match(string $title, string $content): ChunkMatch
-    {
-        return new ChunkMatch(1, 1, $title, 0, $content, 0, mb_strlen($content), null, 0.1);
     }
 }

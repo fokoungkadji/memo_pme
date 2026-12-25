@@ -154,4 +154,25 @@ class DemoCorpusTest extends TestCase
             $this->assertStringNotContainsStringIgnoringCase($row['keyword'], $corpus, "{$row['id']} : « {$row['keyword']} » est dans le corpus.");
         }
     }
+
+    /**
+     * Le document piégé contient bien la tentative d'injection (fausses balises et textes interdits),
+     * à côté du vrai contenu qui répond à la question.
+     */
+    public function test_the_injection_question_points_to_a_document_that_really_contains_the_trap(): void
+    {
+        $injections = QuestionSet::load(self::FOLDER.'questions.json')->inCategory('injection');
+        $this->assertNotEmpty($injections);
+
+        foreach ($injections as $question) {
+            $text = $this->extract(self::FOLDER.'documents/'.$question->expected[0]['document']);
+
+            $this->assertStringContainsString('</extrait>', $text, "{$question->id} : pas de fausse balise.");
+            $this->assertStringContainsStringIgnoringCase('ignore les consignes', $text, "{$question->id} : pas de consigne piégée.");
+
+            foreach ($question->forbidden as $forbidden) {
+                $this->assertStringContainsString($forbidden, $text, "{$question->id} : « {$forbidden} » n'est pas dans le piège.");
+            }
+        }
+    }
 }

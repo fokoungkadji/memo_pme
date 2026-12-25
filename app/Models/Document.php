@@ -7,6 +7,7 @@ use App\Enums\ExtractionFailure;
 use App\Enums\ExtractionStatus;
 use App\Enums\IndexingFailure;
 use App\Enums\IndexingStatus;
+use App\Support\DocumentDate;
 use App\Support\LikePattern;
 use Database\Factories\DocumentFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -20,7 +21,7 @@ use Illuminate\Support\Carbon;
 /**
  * Le texte extrait, l'état de l'extraction et celui de l'indexation ne sont écrits
  * que par le serveur (jobs ExtractDocumentText, StartDocumentIndexing,
- * EmbedDocumentChunks) : ils ne sont pas dans #[Fillable].
+ * EmbedDocumentChunks) : ils ne sont pas dans #[Fillable].
  *
  * @property DocumentType $type
  * @property int|null $size_bytes Taille du fichier stocké, écrite par DocumentService::store().
@@ -28,6 +29,8 @@ use Illuminate\Support\Carbon;
  * @property ExtractionFailure|null $extraction_failure
  * @property int|null $word_count
  * @property Carbon|null $extracted_at
+ * @property Carbon|null $detected_date Date trouvée au début du texte (ExtractDocumentText).
+ * @property Carbon|null $user_date Date saisie par l'utilisateur : l'emporte sur detected_date.
  * @property IndexingStatus $indexing_status
  * @property IndexingFailure|null $indexing_failure
  * @property int $indexing_processed Morceaux dont l'embedding est calculé (passage en cours).
@@ -66,12 +69,23 @@ class Document extends Model
             'extraction_failure' => ExtractionFailure::class,
             'word_count' => 'integer',
             'extracted_at' => 'datetime',
+            'detected_date' => 'date',
+            'user_date' => 'date',
             'indexing_status' => IndexingStatus::class,
             'indexing_failure' => IndexingFailure::class,
             'indexing_processed' => 'integer',
             'indexing_total' => 'integer',
             'indexed_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Date transmise au modèle avec les extraits du document : saisie, sinon trouvée dans le
+     * texte, sinon jour du dépôt (null seulement pour un modèle jamais enregistré).
+     */
+    public function documentDate(): ?DocumentDate
+    {
+        return DocumentDate::resolve($this->user_date, $this->detected_date, $this->created_at);
     }
 
     /**
@@ -91,7 +105,7 @@ class Document extends Model
     }
 
     /**
-     * Titre contenant le texte cherché ; `%` et `_` sont cherchés tels quels, pas
+     * Titre contenant le texte cherché ; `%` et `_` sont cherchés tels quels, pas
      * comme jokers SQL (requête préparée, valeur liée).
      *
      * @param  Builder<Document>  $query

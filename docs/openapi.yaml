@@ -221,7 +221,7 @@ components:
 
     Document:
       type: object
-      required: [id, title, description, type, original_name, size_bytes, extraction, created_at, updated_at]
+      required: [id, title, description, type, original_name, size_bytes, document_date, extraction, created_at, updated_at]
       properties:
         id: { type: integer, example: 12 }
         title: { type: string, example: Contrat de maintenance }
@@ -229,6 +229,16 @@ components:
         type: { type: string, enum: [txt, pdf, docx] }
         original_name: { type: string, example: contrat.pdf }
         size_bytes: { type: [integer, 'null'], example: 48213 }
+        document_date:
+          type: object
+          description: >-
+            Date du document, en lecture seule. Transmise à l'assistant avec chaque extrait pour privilégier
+            l'information la plus récente. `source` vaut `user` (saisie sur le site), `text` (trouvée au début
+            du texte) ou `upload` (jour du dépôt, à défaut).
+          required: [date, source]
+          properties:
+            date: { type: string, format: date, example: '2026-03-09' }
+            source: { type: string, enum: [user, text, upload] }
         extraction:
           type: object
           required: [status, failure, word_count, extracted_at]

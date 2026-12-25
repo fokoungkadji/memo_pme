@@ -19,6 +19,8 @@ final readonly class AnswerContext
      * @param  list<float>  $queryVector  Embedding de la question (préfixe de requête appliqué).
      * @param  list<ChunkMatch>  $matches  Morceaux trouvés, du plus proche au plus lointain.
      * @param  list<ChatMessage>  $prompt  Messages envoyés au modèle.
+     * @param  list<ChunkMatch>  $sources  Morceaux réellement transmis au modèle, numérotés [1]…[n] dans cet ordre.
+     * @param  list<string>  $stopSequences  Textes qui arrêtent la génération (balises du prompt).
      */
     public function __construct(
         public User $user,
@@ -27,6 +29,9 @@ final readonly class AnswerContext
         public array $queryVector = [],
         public array $matches = [],
         public array $prompt = [],
+        public array $sources = [],
+        public int $estimatedPromptTokens = 0,
+        public array $stopSequences = [],
         public string $answerText = '',
         public ?GenerationResult $generation = null,
         public ?AnswerOutcome $outcome = null,
@@ -48,12 +53,14 @@ final readonly class AnswerContext
         return $this->copy(['matches' => $matches]);
     }
 
-    /**
-     * @param  list<ChatMessage>  $prompt
-     */
-    public function withPrompt(array $prompt): self
+    public function withPrompt(BuiltPrompt $prompt): self
     {
-        return $this->copy(['prompt' => $prompt]);
+        return $this->copy([
+            'prompt' => $prompt->messages,
+            'sources' => $prompt->sources,
+            'estimatedPromptTokens' => $prompt->estimatedTokens,
+            'stopSequences' => $prompt->stop,
+        ]);
     }
 
     public function withAnswer(string $answerText, GenerationResult $generation): self

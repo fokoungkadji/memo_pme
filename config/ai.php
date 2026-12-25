@@ -66,6 +66,10 @@ return [
         'temperature' => $env->decimal('LLM_TEMPERATURE', 0.2, 0, 2),
         // 4096 : contexte du modèle sur la VM (num_ctx).
         'max_tokens' => $env->integer('LLM_MAX_TOKENS', 300, 1, 4096),
+        // Taille du contexte (num_ctx) envoyée à chaque génération ET utilisée pour le budget du
+        // prompt (RagPromptBuilder) : prompt + réponse doivent y tenir, sinon Ollama coupe le début
+        // (la consigne) sans prévenir. Le préchauffage de la VM charge le modèle avec la même valeur.
+        'context_tokens' => $env->integer('LLM_CONTEXT_TOKENS', 4096, 1024, 131072),
         'connect_timeout' => $env->integer('LLM_CONNECT_TIMEOUT', 10, 1, 60),
         // 170 s au plus : sous les 180 s après lesquelles le navigateur abandonne.
         'timeout' => $env->integer('LLM_TIMEOUT', 150, 1, 170),

@@ -4,6 +4,7 @@ namespace App\Ai;
 
 use App\Ai\Exceptions\AiConfigurationException;
 use App\Enums\AiProvider;
+use App\Services\Rag\Answering\RagPromptBuilder;
 
 /**
  * Contrôle des blocs `llm` et `embeddings` de config/ai.php. Chaque bloc est
@@ -64,6 +65,10 @@ final class AiConfiguration
             }
 
             $this->checkKeepAlive(config("ai.{$block}.keep_alive"), "{$prefix}_KEEP_ALIVE");
+
+            if ($block === 'llm') {
+                $this->checkPromptRoom();
+            }
         }
 
         return $provider;
@@ -90,6 +95,21 @@ final class AiConfiguration
 
         if (! is_string($keepAlive) || preg_match(self::KEEP_ALIVE, $keepAlive) !== 1) {
             throw AiConfigurationException::invalidKeepAlive($variable);
+        }
+    }
+
+    /**
+     * Le prompt (consigne, question la plus longue, un extrait) et la réponse doivent tenir dans
+     * num_ctx : sinon Ollama coupe le début du prompt, la consigne, sans aucune erreur.
+     */
+    private function checkPromptRoom(): void
+    {
+        $contextTokens = (int) config('ai.llm.context_tokens');
+        $maxTokens = (int) config('ai.llm.max_tokens');
+        $needed = RagPromptBuilder::minimumPromptTokens((int) config('ai.questions.max_characters'));
+
+        if (RagPromptBuilder::budgetFor($contextTokens, $maxTokens) < $needed) {
+            throw AiConfigurationException::contextTooSmall($contextTokens, $maxTokens, $needed);
         }
     }
 

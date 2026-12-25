@@ -197,6 +197,7 @@ curl -s "$API/documents?search=contrat&per_page=5" \
       "type": "pdf",
       "original_name": "contrat.pdf",
       "size_bytes": 48213,
+      "document_date": { "date": "2026-03-09", "source": "text" },
       "extraction": {
         "status": "completed",
         "failure": null,
@@ -216,6 +217,11 @@ curl -s "$API/documents?search=contrat&per_page=5" \
 `completed` (texte prêt) ou `failed`. En cas d'échec, `extraction.failure` donne
 la cause : `scanned_pdf`, `protected_pdf`, `corrupted`, `unsafe_archive`,
 `no_text`, `too_much_text`, `timeout`, `resource_limit` ou `unknown`.
+
+`document_date` (lecture seule) est la date du document que l'assistant reçoit avec
+chaque extrait pour privilégier l'information la plus récente. `source` vaut `user`
+(date saisie sur la page du document), `text` (date trouvée au début du texte) ou
+`upload` (jour du dépôt, à défaut). Elle se modifie seulement sur le site.
 
 Ni le texte extrait ni le chemin du fichier sur le serveur ne sont renvoyés.
 

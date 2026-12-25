@@ -27,7 +27,7 @@ class DocumentsApiTest extends TestCase
     use RefreshDatabase;
     use UsesDocumentFixtures;
 
-    private const DOCUMENT_FIELDS = ['id', 'title', 'description', 'type', 'original_name', 'size_bytes', 'extraction', 'created_at', 'updated_at'];
+    private const DOCUMENT_FIELDS = ['id', 'title', 'description', 'type', 'original_name', 'size_bytes', 'document_date', 'extraction', 'created_at', 'updated_at'];
 
     protected function setUp(): void
     {
@@ -113,6 +113,33 @@ class DocumentsApiTest extends TestCase
         $this->assertStringNotContainsString($document->file_path, $content);
         $this->assertStringNotContainsString('user_id', $content);
         $this->assertStringNotContainsString('extracted_text', $content);
+    }
+
+    /**
+     * @return array<string, array{array<string, string|null>, string, string}>
+     */
+    public static function documentDates(): array
+    {
+        return [
+            'saisie par l\'utilisateur' => [['detected_date' => '2026-03-09', 'user_date' => '2025-12-01'], '2025-12-01', 'user'],
+            'trouvée dans le texte' => [['detected_date' => '2026-03-09', 'user_date' => null], '2026-03-09', 'text'],
+            'jour du dépôt à défaut' => [['detected_date' => null, 'user_date' => null], '2026-12-24', 'upload'],
+        ];
+    }
+
+    /**
+     * @param  array<string, string|null>  $dates
+     */
+    #[DataProvider('documentDates')]
+    public function test_the_detail_gives_the_date_of_the_document_and_where_it_comes_from(array $dates, string $date, string $source): void
+    {
+        $user = User::factory()->create();
+        $document = Document::factory()->for($user)->create([...$dates, 'created_at' => '2026-12-24 10:00:00']);
+
+        $this->withToken($this->tokenFor($user))
+            ->getJson('/api/v1/documents/'.$document->id)
+            ->assertOk()
+            ->assertJsonPath('data.document_date', ['date' => $date, 'source' => $source]);
     }
 
     public function test_the_document_of_another_user_answers_404(): void
