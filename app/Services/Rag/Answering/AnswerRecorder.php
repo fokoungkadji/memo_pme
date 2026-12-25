@@ -210,6 +210,7 @@ class AnswerRecorder
         $lastSpace = mb_strrpos($cut, ' ');
         $words = $lastSpace === false ? $cut : mb_substr($cut, 0, $lastSpace);
 
-        return rtrim($words, " ,;:.-\u{00A0}").'…';
+        // Par caractères, pas par octets : rtrim() avec « \u{00A0} » (C2 A0) coupait l'octet A0 de « à » (C3 A0).
+        return preg_replace('/[\s,;:.\-]+$/u', '', $words).'…';
     }
 }

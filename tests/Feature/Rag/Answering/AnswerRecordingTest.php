@@ -474,6 +474,20 @@ class AnswerRecordingTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('/\s…$/u', $title);
     }
 
+    public function test_a_title_cut_after_a_word_ending_with_a_grave_accent_stays_valid_utf8(): void
+    {
+        // « à » vaut les octets C3 A0 : un rtrim() sur les octets de l'espace insécable (C2 A0) en
+        // emportait un et laissait un C3 isolé, que MariaDB refuse (la réponse n'était pas enregistrée).
+        $question = str_repeat('a', 50).'à bbbbbbbb cccccccccc';
+
+        app(AskQuestion::class)->ask($this->user, $question);
+
+        $title = (string) Conversation::query()->sole()->title;
+        $this->assertTrue(mb_check_encoding($title, 'UTF-8'));
+        $this->assertSame(str_repeat('a', 50).'à…', $title);
+        $this->assertSame(1, Message::query()->where('role', MessageRole::Assistant)->count());
+    }
+
     public function test_neither_the_question_nor_the_answer_reach_the_logs(): void
     {
         $logged = $this->captureLogs();

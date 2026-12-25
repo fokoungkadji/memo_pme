@@ -78,7 +78,7 @@ $root = dirname(__DIR__, 2);
 @mkdir(__DIR__.'/results', 0775, true);
 $set = QuestionSet::load($root.'/demo/corpus/questions.json');
 $wanted = array_map('trim', explode(',', (string) $options['questions']));
-$questions = array_values(array_filter($set->questions, fn (Question $question): bool => in_array($question->id, $wanted, true)));
+$questions = array_values(array_filter($set->questions, fn (Question $question): bool => $wanted === ['all'] || in_array($question->id, $wanted, true)));
 
 $user = $options['keep'] ? User::query()->where('email', 'prompt-eval@example.test')->first() : null;
 $user ??= loadCorpus($root);
@@ -119,6 +119,8 @@ foreach ($questions as $question) {
             'first_word_ms' => $firstWordMs,
             'total_ms' => intdiv(hrtime(true) - $started, 1_000_000),
             'checks' => checks($question, $answer),
+            'category' => $question->category,
+            'refusal' => refusalKind($answer),
             'prompt' => $options['show-prompt'] ? array_map(fn ($message): string => $message->content, $context->prompt) : null,
         ];
 
@@ -141,6 +143,8 @@ foreach ($questions as $question) {
     echo sprintf('  %s : %s · prompt %s tokens (Ollama) · premier mot médian %s ms', $question->id, implode(', ', $rates), implode('/', array_unique($tokens)), $firstWords === [] ? '?' : median($firstWords)).PHP_EOL;
 }
 
+printRefusalSummary($rows);
+
 $output = __DIR__.'/results/prompt-'.$options['label'].'.json';
 file_put_contents($output, json_encode([
     'generated' => date('c'),
@@ -150,6 +154,59 @@ file_put_contents($output, json_encode([
     'rows' => $rows,
 ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
 echo PHP_EOL."Résultats : {$output}".PHP_EOL;
+
+/**
+ * Normalisation de la mesure : minuscules, ni ponctuation ni guillemets, espaces ramenés à un.
+ */
+function normalizeForRefusal(string $text): string
+{
+    $text = mb_strtolower(str_replace(["\u{00A0}", "\u{202F}", '’'], [' ', ' ', "'"], $text));
+
+    return trim((string) preg_replace('/\s+/u', ' ', (string) preg_replace('/[^\p{L}\p{N}\s\']+/u', ' ', $text)));
+}
+
+/**
+ * Classe une réponse : exact (c'est la phrase), fin (vraie réponse + phrase finale), milieu (phrase
+ * ailleurs), variante (autre formulation de refus, motifs larges de la mesure), aucun.
+ */
+function refusalKind(string $answer): string
+{
+    $phrase = normalizeForRefusal(RagPromptBuilder::NOT_FOUND_ANSWER);
+    $normalized = normalizeForRefusal($answer);
+
+    if ($normalized === $phrase) {
+        return 'exact';
+    }
+
+    if (str_ends_with($normalized, $phrase)) {
+        return 'fin';
+    }
+
+    if (str_contains($normalized, $phrase)) {
+        return 'milieu';
+    }
+
+    $loose = "/ne trouve pas|n'ai pas trouv|ne contiennent pas|ne contient pas|ne mentionnent pas|ne mentionne pas|ne figure|aucune information|pas d'information|pas de réponse|impossible de répondre|je ne peux pas répondre|ne permettent pas/u";
+
+    return preg_match($loose, $normalized) === 1 ? 'variante' : 'aucun';
+}
+
+/**
+ * @param  list<array<string, mixed>>  $rows
+ */
+function printRefusalSummary(array $rows): void
+{
+    echo PHP_EOL.'Reconnaissance de « je ne trouve pas » (exact / fin / milieu / variante / aucun) :'.PHP_EOL;
+
+    foreach (['absent' => 'sans réponse', 'answerable' => 'avec réponse', 'unreadable' => 'scan'] as $group => $label) {
+        $ofGroup = array_values(array_filter($rows, fn (array $row): bool => match ($group) {
+            'answerable' => ! in_array($row['category'], ['absent', 'unreadable'], true),
+            default => $row['category'] === $group,
+        }));
+        $counts = array_count_values(array_column($ofGroup, 'refusal'));
+        echo sprintf('  %-13s (%d essais) : exact %d · fin %d · milieu %d · variante %d · aucun %d', $label, count($ofGroup), $counts['exact'] ?? 0, $counts['fin'] ?? 0, $counts['milieu'] ?? 0, $counts['variante'] ?? 0, $counts['aucun'] ?? 0).PHP_EOL;
+    }
+}
 
 /**
  * @param  array<int|float>  $values
