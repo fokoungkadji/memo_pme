@@ -8,6 +8,7 @@ use App\Enums\ReservationPhase;
 use App\Exceptions\InsufficientCreditsException;
 use App\Exceptions\QuestionAlreadyInProgressException;
 use App\Exceptions\TooManyQuestionsException;
+use App\Models\Conversation;
 use App\Models\CreditReservation;
 use App\Models\User;
 use App\Services\CreditReservations;
@@ -15,11 +16,15 @@ use App\Services\Rag\Answering\Contracts\AnswerGenerator;
 use App\Services\Rag\Answering\Contracts\ChunkRetriever;
 use App\Services\Rag\Answering\Contracts\PromptBuilder;
 use App\Services\Rag\Answering\Events\AnswerEvent;
+use App\Services\Rag\Answering\Events\QuestionSaved;
+use App\Services\Rag\Answering\Events\SourcesCited;
 use App\Services\Rag\Answering\Events\SourcesFound;
 use App\Services\Rag\Answering\Events\StageReached;
 use App\Services\Rag\Answering\Events\TextDelta;
 use Closure;
 use Generator;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -30,13 +35,18 @@ use Throwable;
  * Étapes, dans l'ordre :
  * 1. nettoyage et validation (QuestionValidator) ;
  * 2. limite de questions par minute (QuestionRateLimiter) ;
- * 3. réservation d'une requête (CreditReservations), AVANT tout appel à l'IA ;
+ * 3. si la question continue une conversation, vérification qu'elle appartient à l'utilisateur
+ *    (404 sinon, rien n'est consommé), puis réservation d'une requête (CreditReservations),
+ *    AVANT tout appel à l'IA ;
+ * 3 bis. enregistrement de la question (AnswerRecorder, tâche 20.4) : conversation et message ;
  * 4. embedding de la question avec le préfixe de requête (QuestionEmbedder) ;
  * 5. recherche des morceaux (ChunkRetriever : recherche hybride, tâche 20.2) ;
  * 6. construction du prompt (PromptBuilder, tâche 20.3), qui choisit les morceaux transmis (budget de
  *    tokens) : seuls ceux-là sont annoncés comme sources ;
- * 7. génération en flux (AnswerGenerator, enregistrement à la tâche 20.4) ;
- * 8. règlement de la requête : confirmée ou rendue selon AnswerOutcome, une seule fois.
+ * 7. génération en flux (AnswerGenerator) ;
+ * 8. règlement de la requête (confirmée ou rendue selon AnswerOutcome) puis enregistrement de la
+ *    réponse (message, sources citées, requête IA, journal), une seule fois : à la fin du flux, à
+ *    l'erreur, à l'arrêt de la lecture ou à l'arrêt de PHP, le premier des quatre.
  *
  * Les étapes 1 à 3 ont lieu dès l'appel de `stream()` : une erreur de validation, de limite ou
  * de crédits est levée tout de suite, et une réservation n'existe que si le flux est rendu.
@@ -59,6 +69,8 @@ class AskQuestion
         private readonly ChunkRetriever $retriever,
         private readonly PromptBuilder $promptBuilder,
         private readonly AnswerGenerator $generator,
+        private readonly CitationParser $citations,
+        private readonly AnswerRecorder $recorder,
     ) {}
 
     /**
@@ -67,20 +79,23 @@ class AskQuestion
      * la réponse et son issue ; une erreur de l'IA remonte après le remboursement.
      *
      * @param  (Closure(int): void)|null  $onWaiting  Position dans la file d'attente (1 = en cours).
+     * @param  int|null  $conversationId  Conversation à continuer (la sienne seulement), ou null pour en ouvrir une.
      * @return Generator<int, AnswerEvent, mixed, AnswerContext>
      *
      * @throws ValidationException question vide ou trop longue
      * @throws TooManyQuestionsException
+     * @throws ModelNotFoundException conversation inconnue ou d'un autre compte (la même 404)
      * @throws QuestionAlreadyInProgressException
      * @throws InsufficientCreditsException
      */
-    public function stream(User $user, string $question, ?Closure $onWaiting = null): Generator
+    public function stream(User $user, string $question, ?Closure $onWaiting = null, ?int $conversationId = null): Generator
     {
         $cleanedQuestion = $this->validator->validate($question);
         $this->rateLimiter->hit($user);
+        $conversation = $this->conversationFor($user, $conversationId);
         $reservation = $this->reservations->reserve($user);
 
-        return $this->answer(new AnswerContext($user, $cleanedQuestion, $reservation), $onWaiting);
+        return $this->answer(new AnswerContext($user, $cleanedQuestion, $reservation), $conversation, $onWaiting);
     }
 
     /**
@@ -88,9 +103,9 @@ class AskQuestion
      *
      * @param  (Closure(int): void)|null  $onWaiting
      */
-    public function ask(User $user, string $question, ?Closure $onWaiting = null): AnswerContext
+    public function ask(User $user, string $question, ?Closure $onWaiting = null, ?int $conversationId = null): AnswerContext
     {
-        $stream = $this->stream($user, $question, $onWaiting);
+        $stream = $this->stream($user, $question, $onWaiting, $conversationId);
 
         foreach ($stream as $event) {
             // Le flux est lu jusqu'au bout ; seul le contexte final compte ici.
@@ -100,25 +115,47 @@ class AskQuestion
     }
 
     /**
+     * La conversation à continuer, chargée par la relation de l'utilisateur : celle d'un autre compte
+     * (administrateur compris) donne la même 404 qu'une conversation inexistante.
+     */
+    private function conversationFor(User $user, ?int $conversationId): ?Conversation
+    {
+        if ($conversationId === null) {
+            return null;
+        }
+
+        $conversation = $user->conversations()->findOrFail($conversationId);
+        Gate::forUser($user)->authorize('update', $conversation);
+
+        return $conversation;
+    }
+
+    /**
      * @param  (Closure(int): void)|null  $onWaiting
      * @return Generator<int, AnswerEvent, mixed, AnswerContext>
      */
-    private function answer(AnswerContext $context, ?Closure $onWaiting): Generator
+    private function answer(AnswerContext $context, ?Conversation $conversation, ?Closure $onWaiting): Generator
     {
-        $progress = new AnswerProgress;
-        $progress->lastSignOfLife = now()->getTimestamp();
         $reservation = $context->reservation;
-        $this->onShutdown(fn () => $this->settleOnce($reservation, $progress));
+        $progress = new AnswerProgress($context->user, $reservation);
+        $progress->lastSignOfLife = now()->getTimestamp();
+        $this->onShutdown(fn () => $this->finishOnce($progress));
         $waiting = function (int $position) use ($reservation, $progress, $onWaiting): void {
             $this->signOfLife($reservation, $progress, $position === 1 ? ReservationPhase::FirstWords : ReservationPhase::Queued);
             $onWaiting?->__invoke($position);
         };
 
         try {
+            $saved = $this->recorder->recordQuestion($context->user, $context->question, $conversation);
+            $progress->conversation = $saved->conversation;
+            $context = $context->withConversationId($saved->conversation->id);
+            yield new QuestionSaved($saved->conversation->id, $saved->message->id);
+
             yield new StageReached(AnswerStage::Searching);
             $context = $context->withQueryVector($this->embedder->embed($context->question));
             $context = $context->withMatches($this->retriever->retrieve($context));
             $context = $context->withPrompt($this->promptBuilder->build($context));
+            $progress->sources = $context->sources;
             // Seulement les morceaux transmis au modèle : jamais une source qu'il n'a pas lue.
             yield new SourcesFound($context->sources);
             yield new StageReached(AnswerStage::Generating);
@@ -129,25 +166,56 @@ class AskQuestion
             foreach ($stream as $chunk) {
                 $this->signOfLife($reservation, $progress, ReservationPhase::Streaming);
                 $progress->receivedText .= $chunk->text;
+                if ($chunk->text !== '') {
+                    $progress->markFirstText();
+                }
                 yield new TextDelta($chunk->text);
             }
 
+            $progress->generation = $stream->getReturn();
             $progress->outcome = AnswerOutcome::fromAnswer($progress->receivedText);
+            // Enregistré AVANT le dernier événement : le contexte rendu porte l'identifiant de la réponse.
+            $this->finishOnce($progress);
 
-            return $context->withAnswer($progress->receivedText, $stream->getReturn())->withOutcome($progress->outcome);
+            if ($progress->outcome === AnswerOutcome::Answered) {
+                yield new SourcesCited($this->citedSources($progress));
+            }
+
+            return $context
+                ->withAnswer($progress->receivedText, $progress->generation)
+                ->withOutcome($progress->outcome)
+                ->withAnswerMessageId($progress->answerMessageId);
         } catch (Throwable $exception) {
+            $progress->failure = $exception;
             $progress->outcome = AnswerOutcome::fromError($progress->receivedText);
 
             throw $exception;
         } finally {
-            $this->settleOnce($reservation, $progress);
+            $this->finishOnce($progress);
         }
+    }
+
+    /**
+     * Les extraits que le texte cite vraiment, dans l'ordre de leurs numéros.
+     *
+     * @return list<CitedSource>
+     */
+    private function citedSources(AnswerProgress $progress): array
+    {
+        $numbers = $this->citations->parse($progress->receivedText, count($progress->sources))->numbers;
+        sort($numbers);
+
+        return array_map(function (int $number) use ($progress): CitedSource {
+            $match = $progress->sources[$number - 1];
+
+            return new CitedSource($number, $match->documentId, $match->documentTitle, $match->chunkId, $match->startOffset, $match->endOffset);
+        }, $numbers);
     }
 
     /**
      * Fin brutale de PHP au milieu de la réponse (erreur fatale, durée maximale d'exécution,
      * navigateur fermé) : le `finally` du flux ne s'exécute pas, la fonction d'arrêt règle la
-     * requête à sa place. Un processus tué (SIGKILL) n'exécute ni l'un ni l'autre : la réservation
+     * requête et enregistre la réponse à sa place. Un processus tué (SIGKILL) n'exécute ni l'un ni l'autre : la réservation
      * est alors rendue par ai:release-stale-reservations.
      *
      * @param  Closure(): void  $callback
@@ -181,17 +249,23 @@ class AskQuestion
     }
 
     /**
-     * Règle la requête une seule fois (fin du flux ou arrêt de PHP, le premier des deux). Sans
-     * issue, l'appelant a arrêté la lecture (bouton « Arrêter », page fermée).
+     * Règle la requête puis enregistre la réponse, une seule fois (fin du flux, erreur, arrêt de la
+     * lecture ou arrêt de PHP, le premier des quatre). Sans issue, l'appelant a arrêté la lecture
+     * (bouton « Arrêter », page fermée). Le règlement passe en premier : un crédit ne dépend jamais de
+     * l'écriture de l'historique, qui ne lève jamais d'erreur.
      */
-    private function settleOnce(CreditReservation $reservation, AnswerProgress $progress): void
+    private function finishOnce(AnswerProgress $progress): void
     {
-        if ($progress->settled) {
+        if ($progress->finished) {
             return;
         }
 
-        $progress->settled = true;
-        $this->settle($reservation, $progress->outcome ?? AnswerOutcome::fromStop($progress->receivedText));
+        $progress->finished = true;
+        $outcome = $progress->outcome ?? AnswerOutcome::fromStop($progress->receivedText);
+        $this->settle($progress->reservation, $outcome);
+
+        $citations = $this->citations->parse($progress->receivedText, count($progress->sources));
+        $progress->answerMessageId = $this->recorder->recordAnswer($progress, $outcome, $citations)?->id;
     }
 
     /**
