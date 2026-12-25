@@ -15,5 +15,10 @@ return [
         'too_many' => 'Vous avez posé beaucoup de questions en peu de temps. Réessayez dans :delay.',
         'in_progress' => 'Une question est déjà en cours. Attendez sa réponse avant d’en poser une autre.',
         'unexpected' => 'L’assistant n’a pas pu répondre. Réessayez dans un instant.',
+        'empty_answer' => 'L’assistant n’a pas donné de réponse. Réessayez.',
+    ],
+    'sources' => [
+        'document_deleted' => 'Document supprimé',
+        'passage_changed' => 'Passage modifié depuis cette réponse',
     ],
 ];

@@ -12,11 +12,13 @@ use App\Ai\Exceptions\AiTimeoutException;
 use App\Ai\Testing\FakeEmbeddingGenerator;
 use App\Enums\AnswerOutcome;
 use App\Enums\AnswerStage;
+use App\Enums\MessageRole;
 use App\Enums\ReservationPhase;
 use App\Enums\ReservationStatus;
 use App\Exceptions\InsufficientCreditsException;
 use App\Exceptions\QuestionAlreadyInProgressException;
 use App\Exceptions\TooManyQuestionsException;
+use App\Models\Conversation;
 use App\Models\CreditReservation;
 use App\Models\User;
 use App\Services\CreditReservations;
@@ -25,6 +27,8 @@ use App\Services\Rag\Answering\AskQuestion;
 use App\Services\Rag\Answering\Contracts\AnswerGenerator;
 use App\Services\Rag\Answering\Contracts\ChunkRetriever;
 use App\Services\Rag\Answering\Contracts\PromptBuilder;
+use App\Services\Rag\Answering\Events\QuestionSaved;
+use App\Services\Rag\Answering\Events\SourcesCited;
 use App\Services\Rag\Answering\Events\SourcesFound;
 use App\Services\Rag\Answering\Events\StageReached;
 use App\Services\Rag\Answering\Events\TextDelta;
@@ -122,12 +126,15 @@ class AskQuestionTest extends TestCase
 
         $events = iterator_to_array(app(AskQuestion::class)->stream($this->user, 'Question'), false);
 
+        $conversation = Conversation::query()->sole();
         $this->assertEquals([
+            new QuestionSaved($conversation->id, $conversation->messages()->where('role', MessageRole::User)->sole()->id),
             new StageReached(AnswerStage::Searching),
             new SourcesFound([$match]),
             new StageReached(AnswerStage::Generating),
             new TextDelta('Réponse'),
             new TextDelta(' utile.'),
+            new SourcesCited([]),
         ], $events);
     }
 

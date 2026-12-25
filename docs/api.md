@@ -338,7 +338,9 @@ Un élément a la forme :
 }
 ```
 
-`estimated_cost` est une chaîne (décimal exact, six chiffres après la virgule).
+`estimated_cost` est une chaîne (décimal exact, six chiffres après la virgule). `input_tokens`,
+`output_tokens` et `estimated_cost` valent `null` quand la valeur n'est pas connue : les tokens
+manquent si la réponse n'est pas allée au bout, et le coût n'est pas encore calculé.
 
 ## 6. Journal d'activité
 

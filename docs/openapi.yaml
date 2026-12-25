@@ -258,9 +258,9 @@ components:
       properties:
         id: { type: integer }
         model: { type: string, example: llama3.2 }
-        input_tokens: { type: integer }
-        output_tokens: { type: integer }
-        estimated_cost: { type: string, description: Décimal à 6 chiffres après la virgule., example: '0.012345' }
+        input_tokens: { type: [integer, 'null'], description: Vide si la réponse n'est pas allée au bout. }
+        output_tokens: { type: [integer, 'null'], description: Vide si la réponse n'est pas allée au bout. }
+        estimated_cost: { type: [string, 'null'], description: Décimal à 6 chiffres après la virgule. Vide tant que le coût n'est pas calculé., example: '0.012345' }
         currency: { type: string, example: EUR }
         created_at: { type: string, format: date-time }
 

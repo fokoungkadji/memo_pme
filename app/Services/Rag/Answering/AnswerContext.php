@@ -35,6 +35,8 @@ final readonly class AnswerContext
         public string $answerText = '',
         public ?GenerationResult $generation = null,
         public ?AnswerOutcome $outcome = null,
+        public ?int $conversationId = null,
+        public ?int $answerMessageId = null,
     ) {}
 
     /**
@@ -71,6 +73,19 @@ final readonly class AnswerContext
     public function withOutcome(AnswerOutcome $outcome): self
     {
         return $this->copy(['outcome' => $outcome]);
+    }
+
+    public function withConversationId(int $conversationId): self
+    {
+        return $this->copy(['conversationId' => $conversationId]);
+    }
+
+    /**
+     * Le message de la réponse enregistrée (null si l'enregistrement a échoué : la réponse reste valable).
+     */
+    public function withAnswerMessageId(?int $answerMessageId): self
+    {
+        return $this->copy(['answerMessageId' => $answerMessageId]);
     }
 
     /**

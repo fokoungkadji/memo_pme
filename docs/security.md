@@ -329,6 +329,31 @@ L'en-tête `X-Powered-By` (version de PHP) est retiré. En développement, quand
   commerce (article L123-22) impose de conserver les pièces comptables 10 ans. Ils ne sont plus
   rattachés au compte (`user_id` vide). Aucune suppression automatique n'est en place : les
   factures de plus de 10 ans seront à retirer à la main (procédure à écrire avant 2036).
+- **Conversations de l'assistant et sources de leurs réponses (tâche 20.4) : gardées tant que le
+  compte existe, lisibles de leur seul propriétaire.** Une conversation (questions, réponses et, pour
+  chaque réponse, les extraits envoyés au modèle) appartient à un seul compte. `ConversationPolicy`
+  refuse tout autre compte, administrateur compris (contrairement aux documents, qu'il peut consulter
+  pour la modération), et `AskQuestion` charge la conversation par `$user->conversations()` : celle d'un
+  autre compte donne la même 404 qu'une conversation inexistante, avant toute réservation de requête.
+  Le journal ne contient JAMAIS la question ni la réponse : la ligne `ai.request` porte seulement la
+  date, le compte et l'action (le suivi chiffré, sans texte, est dans `ai_requests`).
+  - **Ce que garde une source (`message_sources`) :** le titre du document au moment de la réponse, le
+    numéro de citation, les positions dans le texte et la distance de recherche. **Jamais le texte de
+    l'extrait** : il se relit dans `document_chunks` tant que le morceau existe, et disparaît avec lui.
+  - **Document supprimé** : le morceau disparaît, la source reste avec son titre, son numéro et ses
+    positions, et l'affichage dit « Document supprimé ». **Document réindexé** : un passage identique garde
+    sa source ; un passage remplacé perd seulement son lien (« Passage modifié depuis cette réponse »).
+  - **Pourquoi le titre est gardé ici alors qu'il est remplacé par « Document supprimé » dans le journal** :
+    le journal est lu par les administrateurs, qui peuvent consulter les lignes de n'importe quel compte ;
+    le titre d'un document (« Bilan médical… ») y serait une donnée personnelle montrée à un tiers. Une
+    conversation n'est lue que par son propriétaire, qui est aussi celui qui avait déposé le document :
+    garder le titre ne l'expose à personne d'autre, et c'est ce qui permet de comprendre une ancienne
+    réponse (d'après quel document ?).
+  - **Limite connue** : la réponse elle-même, qui peut citer ou reprendre un passage du document, reste
+    aussi longtemps que la conversation. Elle disparaît avec la conversation (suppression par son
+    propriétaire, prévue avec l'interface de la tâche 21) ou avec le compte (suppression en cascade des
+    conversations, messages et sources ; `ai_requests` reste, sans texte, avec `user_id` vide).
+  - Tests : `AnswerRecordingTest`, `ConversationPolicyTest`, `CascadeDeletionTest`.
 - Tests : `ActivityLogPrivacyTest`.
 - La route Sanctum `sanctum/csrf-cookie` est coupée (`config/sanctum.php`) : l'API
   utilise des jetons Bearer, pas l'authentification par cookie.

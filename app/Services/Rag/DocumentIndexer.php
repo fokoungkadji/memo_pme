@@ -174,9 +174,10 @@ class DocumentIndexer
      *
      * Un morceau dont le texte et la place n'ont pas changé garde son identifiant
      * (seuls son vecteur et son contexte sont mis à jour) : les sources déjà citées
-     * par d'anciennes réponses restent valables (`message_sources` est supprimé en
-     * cascade avec le morceau). Un morceau modifié ou en trop est supprimé, un nouveau
-     * est ajouté.
+     * par d'anciennes réponses restent valables. Un morceau modifié ou en trop est supprimé, un
+     * nouveau est ajouté ; la source d'une ancienne réponse qui pointait vers un morceau supprimé
+     * garde son titre, son numéro et ses positions et perd seulement son lien (`message_sources`
+     * passe à NULL, l'affichage dit « Passage modifié »).
      *
      * @return bool|null Vrai si publié, faux s'il reste des morceaux sans vecteur, null si ce passage n'est plus le bon.
      */

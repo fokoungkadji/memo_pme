@@ -488,7 +488,7 @@ porte la question nettoyée, la réservation, le vecteur, les extraits, le promp
 | Embedding de la question | `QuestionEmbedder` (préfixe `search_query:`) | fait |
 | Recherche | contrat `ChunkRetriever` → `HybridChunkRetriever` (sens + mots-clés, RRF) | fait (§ 15) |
 | Prompt | contrat `PromptBuilder` → `RagPromptBuilder` (consigne, extraits datés, budget de tokens) | fait (§ 16) |
-| Génération | contrat `AnswerGenerator` → `StreamingAnswerGenerator` (file + modèle, rien d'enregistré) | enregistrement à la tâche 20.4 |
+| Génération | contrat `AnswerGenerator` → `StreamingAnswerGenerator` (file + modèle, rien d'enregistré) | fait (§ 17 : citations, enregistrement) |
 
 Les trois premières étapes ont lieu dès l'appel de `stream()` : une question refusée (vide, trop longue, limite, question
 déjà en cours, crédits épuisés) ne coûte rien et n'appelle jamais l'IA. Message français pour toute erreur :
@@ -627,3 +627,58 @@ Temps : 1 007 à 1 161 tokens avant, 1 153 à 1 307 après ; question jamais p
 - La règle des valeurs différentes est parfois appliquée à tort : T03 (total d'un devis) ajoute un faux « ancien » total pris dans un autre tableau du même devis ; S01 a ajouté une fois « au lieu de 5 jours ouvrés ».
 - Pour la tâche 20.5 : le modèle a une fois ajouté « Je ne trouve pas cette information dans vos documents. » APRÈS une bonne réponse ; la détection doit exiger que la réponse entière soit cette phrase, pas qu'elle la contienne.
 - Un modèle de 3 milliards de paramètres reste suggestible : les défenses réduisent le risque, elles ne le suppriment pas. Les sources sont toujours affichées à l'utilisateur, qui peut vérifier.
+
+## 17. Génération, sources et enregistrement (tâche 20.4)
+
+`AskQuestion` enregistre maintenant ce qui se passe, une seule fois par question (fin normale, erreur ou arrêt). Le flux
+d'événements de la tâche 20.1 est conservé : le chat (tâche 21) lit `QuestionSaved` (la conversation et la question sont déjà
+en base), `SourcesFound`, les `TextDelta`, puis `SourcesCited` (les sources que la réponse cite vraiment).
+
+**Citations.** `CitationParser` lit `[1]`, `[1][2]`, `[1, 2]`, `[1-3]` (aussi avec `;` ou un tiret long) et ignore les blocs de code
+et le code en ligne. Chaque numéro est rattaché à l'extrait réellement envoyé au modèle (`AnswerContext::sources`, ceux de
+`promptMatches`). Un numéro qui n'existe pas (`[9]`, `[0]`, plage hors bornes ou inversée) est ignoré : l'utilisateur ne voit
+aucune erreur, le nombre est écrit dans `ai_requests.invalid_citations` et une ligne `Citations inventées ignorées.` va au
+journal technique (sans le texte). Les sources affichées sont les extraits cités ; si rien n'est cité, le chat montre les extraits
+consultés dans un bloc replié « Extraits consultés (non cités par l'assistant) » (tous les extraits envoyés sont enregistrés,
+`message_sources.cited` les distingue).
+
+**Enregistrement** (`AnswerRecorder`).
+
+| Table | Contenu |
+|---|---|
+| `conversations` | une conversation par première question, titre tiré de la question (60 caractères, coupé au mot) ; propriétaire seul (`ConversationPolicy`, aucun droit admin, 404 pour un autre compte) |
+| `messages` | la question (rôle utilisateur) puis la réponse, avec `status`, `error_message` (français, sans détail technique) et `credit_reservation_id` |
+| `message_sources` | un extrait envoyé par ligne : numéro, `cited`, titre du document, positions, distance. Le texte de l'extrait n'est jamais recopié |
+| `ai_requests` | une ligne par réponse : modèle, tokens lus dans la réponse d'Ollama, durée, délai avant le premier mot, statut, lien vers le message, `invalid_citations`, coût vide (tâche 22) |
+
+Journal d'activité : une ligne `ai.request` (utilisateur seulement, ni la question ni la réponse).
+Si le document ou le morceau disparaît (suppression, réindexation), les clés étrangères passent à NULL (`ON DELETE SET NULL`) :
+la source garde son titre, son numéro et ses positions et s'affiche « Document supprimé » ou « Passage modifié depuis cette réponse »
+(`SourceAvailability`). Raisonnement et limites : `docs/security.md` § 10.
+
+| Statut du message | Issue (`AnswerOutcome`) | Requête réservée |
+|---|---|---|
+| `completed` | `Answered` | gardée |
+| `failed` | `EmptyAnswer`, `Failed` | rendue |
+| `interrupted` (texte partiel gardé) | `Interrupted` | rendue |
+| `stopped` | `StoppedAfterText` | gardée |
+| `stopped` | `StoppedBeforeText` | rendue |
+
+La réservation est réglée AVANT l'enregistrement de la réponse (la règle des crédits ne dépend jamais de l'écriture en base) ;
+`recordAnswer()` ne lève jamais d'exception (elle est rapportée par `report()`), donc une panne de la base ne coûte pas de requête.
+Un processus PHP tué net n'enregistre rien : la réservation est rendue par `ai:release-stale-reservations`.
+
+**Vérification réelle** (Ollama local, llama3.2, corpus fictif, vraie chaîne) :
+
+| Question | Réponse | Citations | Tokens (prompt / réponse) | Premier mot / total |
+|---|---|---|---|---|
+| S01 | « 30 jours [1] » | 1, exacte | 1211 / 6 | 31 s / 32 s |
+| M01 | 28 € [2], 25 € signalé [1] | 1 et 2 | 1194 / 102 | |
+| A01 | « Je ne trouve pas cette information dans vos documents. » | aucune | 1153 / 11 | |
+
+Pour chacune : conversation, deux messages, réservation reliée, quatre sources, une ligne `ai_requests`, une ligne `ai.request` sans
+mot de la question ni de la réponse. Un document cité supprimé ensuite : ses sources passent à NULL, titre, numéro et positions restent.
+Un autre compte : `ModelNotFoundException` (404), aucune réservation.
+
+**Limite pour la tâche 20.5** : A01 est enregistrée `completed` (la requête est confirmée) et ses extraits sont stockés non cités ;
+le traitement de « je ne trouve pas » (requête rendue, extraits masqués) est la tâche 20.5.

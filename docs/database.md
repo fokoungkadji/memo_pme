@@ -22,7 +22,11 @@ erDiagram
     documents ||--o{ document_chunks : "découpé en"
     documents ||--o{ document_chunk_drafts : "brouillon d'indexation"
     conversations ||--o{ messages : "contient"
-    messages }o--o{ document_chunks : "sources (message_sources)"
+    messages ||--o{ message_sources : "cite"
+    message_sources }o--o| document_chunks : "morceau (NULL s'il a disparu)"
+    message_sources }o--o| documents : "document (NULL s'il est supprimé)"
+    messages ||--o| ai_requests : "suivie par"
+    credit_reservations |o--o{ messages : "réponse payée par"
     purchases ||--o| invoices : "facturé par"
 
     users {
@@ -84,14 +88,34 @@ erDiagram
         bigint conversation_id FK
         enum role "user, assistant"
         text content
+        enum status "completed, interrupted, failed, stopped (réponse seulement)"
+        text error_message "nullable"
+        uuid credit_reservation_id FK "nullable"
+    }
+    message_sources {
+        bigint id PK
+        bigint message_id FK
+        bigint document_chunk_id FK "nullable"
+        bigint document_id FK "nullable"
+        string document_title
+        smallint citation_number "unique avec message_id"
+        boolean cited
+        int start_offset
+        int end_offset
+        float score "distance cosinus"
     }
     ai_requests {
         bigint id PK
         bigint user_id FK "nullable"
+        bigint message_id FK "nullable"
         string model
-        int input_tokens
-        int output_tokens
-        decimal estimated_cost
+        int input_tokens "nullable"
+        int output_tokens "nullable"
+        decimal estimated_cost "nullable, tâche 22"
+        string status "issue de la réponse"
+        int duration_ms "nullable"
+        int first_token_ms "nullable"
+        smallint invalid_citations
     }
     ai_pricing {
         bigint id PK
@@ -197,19 +221,49 @@ donne les vecteurs à recalculer.
 morceaux y sont écrits sans vecteur, puis chaque lot de morceaux reçoit le sien. Quand tous
 les vecteurs sont là, UNE transaction met `document_chunks` à jour depuis le brouillon : un morceau
 dont le texte et la place sont identiques garde son identifiant (nouveau vecteur et nouveau contexte
-seulement), car `message_sources` est supprimé en cascade avec le morceau et les sources des réponses
-déjà données doivent survivre à une réindexation ; un morceau modifié ou en trop est supprimé, un
+seulement), car les sources des réponses déjà données doivent survivre à une réindexation (la source d'un
+morceau remplacé perd seulement son lien, voir « Réponses de l'assistant ») ; un morceau modifié ou en trop est supprimé, un
 nouveau est ajouté (`INSERT … SELECT`, vecteurs copiés tels quels). Le brouillon est ensuite effacé. La recherche ne lit jamais le brouillon : un document n'est jamais à moitié indexé,
 et un échec au milieu laisse les anciens morceaux en place. Le brouillon disparaît aussi à la
 suppression du document ou du compte (clés étrangères en cascade) et à l'échec du passage.
+
+## Réponses de l'assistant (tâche 20.4)
+
+Une question enregistre, dans une même logique (`App\Services\Rag\Answering\AnswerRecorder`) :
+
+- `conversations` (une par fil, titre tiré de la première question) et deux `messages` : la question de
+  l'utilisateur, puis la réponse. `messages.status` (`completed`, `interrupted`, `failed`, `stopped`) n'est
+  rempli que pour une réponse ; `error_message` est le message français prévu pour l'utilisateur (jamais un
+  détail technique) ; `credit_reservation_id` relie la réponse à la requête réservée.
+- `message_sources` : tous les extraits envoyés au modèle, numérotés comme dans le prompt (`citation_number`),
+  avec `cited` vrai pour ceux que la réponse cite (lecture de `[1]`, `[1][2]`, `[1, 2]`, `[1-3]`, hors blocs de
+  code ; un numéro qui ne correspond à aucun extrait est ignoré et compté dans `ai_requests.invalid_citations`).
+  Sans citation, les extraits restent enregistrés avec `cited` faux : le chat les montre repliés, « non cités
+  par l'assistant ». Aucune ligne n'est écrite pour une réponse sans texte. **Le texte de l'extrait n'est jamais
+  copié :** seulement le titre du document au moment de la réponse, le numéro, les positions (`start_offset`
+  inclus, `end_offset` exclu, en caractères) et la distance (`score`, plus petit = plus proche).
+- `ai_requests` : une ligne par réponse (échecs et arrêts compris) : modèle, tokens lus dans la réponse
+  d'Ollama (vides si elle n'est pas allée au bout), durée, délai avant le premier mot, issue (`status`, valeur de
+  `AnswerOutcome`) et lien vers le message. `estimated_cost` est vide : la tâche 22 le calcule.
+
+Ce qu'il reste d'une source quand son document change (`MessageSource::availability()`) :
+
+| Situation | `document_chunk_id` | `document_id` | Affichage |
+|---|---|---|---|
+| le morceau existe encore | rempli | rempli | l'extrait, relu dans `document_chunks` |
+| le document est supprimé | `NULL` | `NULL` | « Document supprimé » (titre, numéro et positions gardés) |
+| une réindexation a remplacé le passage | `NULL` | rempli | « Passage modifié depuis cette réponse » |
+
+La règle de confidentialité (pourquoi le titre est gardé ici et pas dans le journal) est dans `docs/security.md`
+§ 10. Le parcours complet d'une réponse (citations, statuts, règle des crédits) est dans `docs/ai.md` § 17.
 
 ## Suppression en cascade
 
 | Quand on supprime… | …la base supprime aussi | …et conserve |
 |---|---|---|
-| un document | ses morceaux (`document_chunks`), son brouillon d'indexation et les liens de sources | les messages qui les citaient |
-| une conversation | ses messages | |
-| un compte | ses documents, morceaux, conversations, messages, abonnements et réservations de requêtes | `ai_requests`, `purchases`, `invoices` et `activity_logs`, avec `user_id` à `NULL` |
+| un document | ses morceaux (`document_chunks`) et son brouillon d'indexation | les messages qui les citaient et leurs sources (`message_sources`) : `document_chunk_id` et `document_id` passent à `NULL`, le titre, le numéro et les positions restent |
+| une conversation | ses messages et leurs sources | `ai_requests` (`message_id` à `NULL`) |
+| un compte | ses documents, morceaux, conversations, messages, sources, abonnements et réservations de requêtes | `ai_requests` (sans texte), `purchases`, `invoices` et `activity_logs`, avec `user_id` à `NULL` |
 | un achat | sa facture | |
 
 Les coûts IA, les achats et les journaux survivent à la suppression d'un compte :
