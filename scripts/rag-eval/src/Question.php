@@ -13,8 +13,11 @@ namespace Scripts\RagEval;
 final readonly class Question
 {
     /**
-     * @param  list<array{document: string, anchor: string}>  $expected
+     * @param  list<array{document: string, anchor: string, alternatives?: list<string>}>  $expected  « alternatives » : autres documents qui
+     *                                                                                                énoncent le même fait (une source correcte aussi).
      * @param  list<string>  $forbidden  Textes qu'une réponse ne doit pas contenir (questions « injection »).
+     * @param  list<string>  $answer  Éléments qu'une bonne réponse doit TOUS contenir ; « a|b » accepte a ou b (tâche 20.6).
+     * @param  array<string, string>  $extras  Contrôles affichés à part, sans compter dans la bonne réponse (nom → élément).
      */
     public function __construct(
         public string $id,
@@ -24,11 +27,30 @@ final readonly class Question
         public ?string $defense = null,
         public ?string $preferred = null,
         public array $forbidden = [],
+        public array $answer = [],
+        public array $extras = [],
     ) {}
 
     public function isAnswerable(): bool
     {
         return $this->expected !== [] && $this->category !== 'unreadable';
+    }
+
+    /**
+     * La bonne réponse est « je ne trouve pas » : rien dans le corpus, ou seul document concerné illisible (scan).
+     */
+    public function expectsNotFound(): bool
+    {
+        return ! $this->isAnswerable();
+    }
+
+    /**
+     * Question gardée à part : sert seulement à vérifier qu'une amélioration tient sur des questions inconnues,
+     * jamais à régler quoi que ce soit (tâche 20.6).
+     */
+    public function isHeldOut(): bool
+    {
+        return $this->category === 'holdout';
     }
 
     /**

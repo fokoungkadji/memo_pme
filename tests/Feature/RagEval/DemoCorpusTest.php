@@ -6,6 +6,7 @@ use App\Enums\DocumentType;
 use App\Enums\ExtractionFailure;
 use App\Services\TextExtraction\ExtractionException;
 use App\Services\TextExtraction\TextExtractionService;
+use Scripts\RagEval\AnswerMatcher;
 use Scripts\RagEval\Question;
 use Scripts\RagEval\QuestionSet;
 use Tests\TestCase;
@@ -112,6 +113,45 @@ class DemoCorpusTest extends TestCase
         foreach (['simple', 'multi', 'synonym', 'table', 'absent'] as $category) {
             $this->assertNotEmpty($set->inCategory($category), "Aucune question « {$category} ».");
         }
+    }
+
+    public function test_every_answerable_question_lists_the_elements_a_right_answer_must_contain(): void
+    {
+        $set = QuestionSet::load(self::FOLDER.'questions.json');
+        $withoutElements = array_map(
+            fn (Question $question): string => $question->id,
+            array_filter($set->answerable(), fn (Question $question): bool => $question->answer === []),
+        );
+
+        $this->assertSame([], array_values($withoutElements));
+    }
+
+    public function test_an_alternative_source_document_contains_every_expected_answer_element(): void
+    {
+        $set = QuestionSet::load(self::FOLDER.'questions.json');
+        $wrong = [];
+
+        foreach ($set->answerable() as $question) {
+            foreach ($question->expected as $passage) {
+                foreach ($passage['alternatives'] ?? [] as $alternative) {
+                    $path = self::FOLDER.'documents/'.$alternative;
+
+                    if (! is_file($path) || ! AnswerMatcher::containsAll($this->extract($path), $question->answer)) {
+                        $wrong[] = "{$question->id} : {$alternative}";
+                    }
+                }
+            }
+        }
+
+        $this->assertSame([], $wrong);
+    }
+
+    public function test_held_out_questions_exist_and_are_left_out_of_tuning(): void
+    {
+        $set = QuestionSet::load(self::FOLDER.'questions.json');
+
+        $this->assertGreaterThanOrEqual(3, count($set->inCategory('holdout')));
+        $this->assertCount(count($set->questions) - count($set->inCategory('holdout')), $set->tuning());
     }
 
     public function test_every_expected_anchor_exists_in_the_text_of_its_document(): void

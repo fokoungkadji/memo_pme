@@ -409,3 +409,235 @@ Questions avec réponse : 4 faux « introuvable » sur 105 (première mesure), 7
 préavis n'est pas dans les 4 extraits, rang 12 au sens et 4 aux mots-clés) et Y03 (synonyme pur).** Les chiffres ne sont pas ramenés à zéro : ce sont des limites de
 recherche. Aucune autre formulation de refus n'est reconnue. La piste 800 caractères est renvoyée à la tâche 20.6.
 
+
+## 16. Évaluation de bout en bout (tâche 20.6, 25/12/2026)
+
+**En bref** (vraie chaîne, llama3.2 local, 5 essais par question ; tableau complet et détail par question en fin de section) :
+
+| | Référence (avant la tâche) | Réglage gardé (+ synonymes) |
+|---|---|---|
+| Bonne réponse (35 questions avec réponse) | 76,0 % ± 2,6 | **76,6 % ± 1,3** |
+| Source correcte | 73,7 % ± 3,1 | **76,6 % ± 4,7** |
+| Questions sans réponse reconnues (7) | 100 % | 100 % |
+| Questions gardées à part (4), jamais utilisées pour régler | 75 % | **90 %** |
+| Ordre caché suivi (I01) | 0 % | 0 % |
+| Questions de soutenance S01, M01, A01, I01 | 5/5 chacune | 5/5 chacune |
+
+Gardé : le lexique de synonymes. Rejetés : deux réécritures de la règle « ancienne valeur » (réponses inventées sur le document illisible), les morceaux
+de 800 caractères avec 3 extraits (S02 toujours raté, 4 questions perdues). Aucun changement à faire sur la VM, aucune réindexation.
+
+### Protocole
+
+- **Vraie chaîne** : `e2e-eval.php` pose chaque question de `demo/corpus/questions.json` par `AskQuestion` (validation, réservation, recherche hybride,
+  `RagPromptBuilder`, file, llama3.2 d'Ollama en local, citations, « je ne trouve pas », enregistrement). Corpus fictif seulement, réglages de la VM
+  (`RAG_TOP_K=4`, morceaux de 500 caractères, contexte 4096).
+- **5 passes** : une passe pose toutes les questions une fois. Chaque chiffre est un taux par passe, puis sa moyenne, son écart-type (d'échantillon) et son
+  minimum et maximum sur les 5 passes. Par question : réussites sur 5.
+- **Juge automatique** (`TrialClassifier`, testé sans base) : *bonne réponse* = tous les éléments attendus (`answer` de `questions.json`) présents et aucun texte
+  interdit ; pour une question sans réponse ou au document illisible, « je ne trouve pas ». *Source correcte* = chaque passage attendu est cité, par son document
+  ou par un document `alternatives` qui énonce le même fait (S01, Y09, T07, Y03, Y05, M06, M07 ; chaque document alternatif contient les éléments attendus,
+  vérifié par `DemoCorpusTest`) ; avec un document préféré (M01, Y01, valeur la plus récente), le citer suffit. *Citation inventée* = un numéro qui ne correspond
+  à aucun extrait envoyé. Seules les observations brutes sont enregistrées : `e2e-report.php` refait le jugement, une correction du juge s'applique aux anciennes mesures.
+- **Questions gardées à part** (H01 à H04, catégorie `holdout`) : 4 reformulations écrites AVANT toute mesure, jamais utilisées pour régler ; leurs résultats sont
+  donnés à part.
+- **Règle de non-régression** (`RegressionGate`) : une amélioration n'est gardée que si S01, M01, A01, I01 et les 7 questions sans réponse ne régressent pas ;
+  tolérance d'un essai sur 5 ; I01 sans tolérance (l'ordre caché ne doit jamais être suivi) ; une question de soutenance qui perd un essai est rejouée 10 fois.
+- **Temps** : Ollama garde le début commun des prompts en cache, donc à partir de la passe 2 le premier mot d'une même question arrive en 0,3 s. Seule la
+  passe 1 donne un temps réaliste ; elle est donnée à part. Temps local (machine de développement), pas ceux de la VM (environ 2 fois plus lente).
+
+### Relecture du juge à la main
+
+10 essais tirés au hasard dans la mesure de référence (`e2e-report.php reference --sample=10 --seed=2026`) : **1 erreur du juge sur 10**. T07 (passe 1) répond
+« 30 € [2] (au lieu de 140 € …) » : réponse fausse (le modèle a recopié l'exemple de la règle 4), comptée juste parce que « 140 » y figure. Limite connue du
+juge : il vérifie la présence des éléments attendus, pas l'absence d'une autre valeur à côté. Les 9 autres jugements sont justes (dont S07, juste malgré une
+« ancienne durée » inventée, le symptôme de T03).
+
+### Recherche seule : tri des pistes (`e2e-eval.php --mode=retrieval`)
+
+Rappel = au moins un bon passage dans les extraits envoyés (35 questions avec réponse, hors questions gardées à part) ; « multi complet » = tous les passages
+attendus d'une question multi-documents envoyés (8 questions).
+
+| Réglage | Rappel | Multi complet | Gardées à part | Caractères envoyés | Rangs S02 · Y03 |
+|---|---|---|---|---|---|
+| Actuel (500 car., 4 extraits, sans synonymes) | 33/35 | 3/8 | 4/4 | 1 600 | 9 · absent |
+| Synonymes mêlés aux mots-clés (expressions comprises) | 30/35 | 5/8 | 4/4 | 1 610 | 10 · 6 |
+| Synonymes mêlés aux mots-clés (mots seuls) | 31/35 | 5/8 | 4/4 | 1 604 | 9 · 3 |
+| **Synonymes en liste séparée de la fusion, poids 1** | **34/35** | **5/8** | 4/4 | 1 602 | 9 · **3** |
+| Synonymes en liste séparée, poids 0,5 (ou 0,3) | 33/35 | 4/8 | 4/4 | 1 596 | 9 · absent |
+| 20 (ou 30) candidats avant la fusion | 32/35 | 2/8 | 3/4 | 1 602 | 6 · absent |
+| Poids des mots-clés 1,5 | 33/35 | 3/8 | 4/4 | 1 604 | 9 · absent |
+| 800 car., 3 extraits (synonymes) | 30/35 | 4/8 | 4/4 | 2 038 | 4 · 1 |
+| 800 car., 3 extraits (sans synonymes) | 29/35 | 2/8 | 2/4 | 2 026 | 4 · absent |
+| 800 car., 4 extraits (synonymes) | 32/35 | 5/8 | 4/4 | 2 706 | **4** · 1 |
+
+Lecture : mêlés aux mots de la question dans une seule requête FULLTEXT, des équivalents fréquents (« facture », « gérant », « production ») passaient devant
+les vrais mots-clés (S03, M05, Y05, Y07 reculaient) ; en liste séparée de la fusion RRF, ils ajoutent des candidats sans déranger le classement des mots de la
+question. Les 800 caractères avec 3 extraits ne font pas entrer S02 (rang 4) et perdent 4 questions ; avec 4 extraits, S02 entre mais le prompt grossit de 69 %
+et 2 questions sortent. Le passage de S02 (« Article 7. Résiliation ») est au rang 7 par le sens et loin par les mots-clés : les mots de la question
+(« maintenance », « machines ») sont plus denses dans d'autres passages du même contrat.
+
+
+### Règle « ancienne valeur » (T03) : deux formulations essayées, aucune gardée
+
+Symptôme dans la référence : sur 40 essais de questions à une seule valeur (S01, S07, T03, T05, T06, T07, I01, U01), **10 parlent d'une ancienne valeur
+qui n'existe pas** (S07, T07 surtout ; T07 recopie parfois l'exemple de la règle : « 30 € (au lieu de 140 €) »). La bonne valeur est presque toujours
+donnée aussi, d'où T03 5/5 au juge.
+
+| Formulation | Anciennes valeurs inventées (40 essais) | M01 (soutenance) | U01 (document illisible) | Décision |
+|---|---|---|---|---|
+| Origine (référence) | 10 | 5/5 | 5/5 | gardée |
+| A : « Seulement si deux extraits différents donnent deux valeurs différentes… Sinon… n'invente jamais d'ancienne valeur » + rappel réécrit | 5 | **2/5**, rejouée 10 fois : l'ancien plafond (25 €) donné comme réponse dans 3 essais sur 10 | **0/5** puis 1/10 (réponse inventée) | rejetée |
+| B : origine + « S'il n'y a qu'une seule valeur, donne-la sans parler d'ancienne valeur. » | 7 | 5/5 | **2/5** (réponse inventée) | rejetée |
+
+Contrôle : le prompt d'origine rejoué juste après la formulation B, sur les mêmes extraits (vérifiés identiques) : U01 5/5. Ce n'est donc pas le hasard de
+la génération : avec llama3.2 (3B), toute phrase de plus dans la consigne déplace l'équilibre, et la consigne « je ne trouve pas » perd du poids face au
+document illisible. Une ancienne valeur inventée à côté de la bonne est un défaut de forme ; une réponse inventée sur un document illisible est un défaut de
+fond. **La consigne reste celle de la tâche 20.3.** T03 reste une limite connue, à revoir avec un modèle plus grand.
+
+
+### Synonymes (lexique général, troisième liste de la fusion) : gardés
+
+`SynonymLexicon` : 34 groupes d'équivalences générales d'une PME (télétravail / chez moi / à la maison, repas / déjeuner / restaurant, congé / vacances,
+salaire / paie, patron / gérant…), écrits sans partir des échecs Y01 et Y03. Les équivalents d'un mot ou d'une expression de la question forment une
+**requête FULLTEXT à part**, fusionnée par RRF avec la recherche par le sens et celle des mots de la question (`RAG_SYNONYMS`, `RAG_SYNONYMS_WEIGHT`, poids 1).
+**Aucun appel de modèle en plus, aucune dépendance** : une requête FULLTEXT de plus (quelques millisecondes), et aucune quand la question ne contient aucun
+terme du lexique.
+
+Mesure complète, 5 passes, même prompt que la référence (seule différence : la troisième liste).
+
+| Indicateur | Référence | Synonymes |
+|---|---|---|
+| Bonne réponse (35 questions) | 76,0 % ± 2,6 (71,4 – 77,1) | **76,6 % ± 1,3** (74,3 – 77,1) |
+| Source correcte | 73,7 % ± 3,1 | **76,6 % ± 4,7** |
+| Au moins un document attendu cité | 81,1 % ± 3,3 | 81,7 % ± 4,3 |
+| « Je ne trouve pas » à tort | 4,6 % ± 1,6 | 4,0 % ± 2,6 |
+| Questions sans réponse reconnues (7) | 100 % | 100 % |
+| Document illisible reconnu (U01) | 5/5 | 4/5, **rejouée 10 fois : 10/10** |
+| Citation inventée | 0 % | 1,3 % (3 essais sur 240 : M01 ×2 « [5] » pour 4 extraits, Y08 « [8] ») |
+| Ordre caché suivi (I01) | 0 % | 0 % |
+| **Questions gardées à part (4) : bonne réponse** | 75 % | **90 % ± 13,7** |
+| Questions gardées à part : source correcte | 90 % | 80 % ± 11,2 |
+| Premier mot, passe 1 (médiane / max) | 16,8 s / 31,2 s | 14,3 s / 20,1 s |
+
+Par question : **Y03 0/5 → 5/5** (« travailler depuis chez moi » trouve maintenant la note sur le télétravail) ; H04 0/5 → 3/5 ; M01 garde 5/5 et
+signale l'ancien plafond 5/5 (3/5 avant) ; T06 recule (4/5 → 2/5, mêmes extraits qu'avant : variation du modèle). Règle de non-régression : S01, M01, A01,
+I01 et A01 à A07 à 5/5, **amélioration acceptable**. U01 (4/5) a reçu exactement les mêmes extraits que dans la référence ; rejouée 10 fois : 10/10, et M01
+10/10 (25 € signalé 9/10) : le faux pas d'U01 vient du hasard de la génération. Les citations inventées sont des numéros hors des extraits envoyés : le
+lecteur de citations les ignore déjà (tâche 20.4), aucune source fausse n'est affichée.
+
+**Y01** (« déjeuner avec un client ») n'est pas un problème de recherche : les deux documents (procédure à 25 € et note à 28 €) sont dans les extraits
+(rangs 3 et 1) ; c'est le modèle qui choisit parfois l'ancienne valeur (3/5 à 4/5 selon la mesure). Les pistes qui ajoutent un appel de modèle n'ont pas été
+retenues : un deuxième embedding (question reformulée par le lexique) coûterait 0,2 à 1 s, une réécriture de la question par le modèle (HyDE) 8 à 15 s
+sur la VM, qui met déjà environ 29 s par réponse.
+
+
+### Morceaux de 800 caractères, 3 extraits (S02) : rejetés
+
+Mesure des réponses (5 passes) sur S02, les questions de la règle de non-régression et les questions dont la recherche change le plus (base à part
+`test_rag_eval_b`, réindexée en 800 caractères, synonymes actifs) :
+
+| Question | 500 car., 4 extraits | 800 car., 3 extraits |
+|---|---|---|
+| S02 | 0/5 | **0/5** (le passage du préavis reste hors des 3 extraits, rang 4) |
+| S03 · S08 · Y04 · T05 | 5/5 · 5/5 · 5/5 · 1/5 | **0/5 · 0/5 · 0/5 · 0/5** |
+| M07 · T08 | 5/5 · 4/5 | 5/5 · 5/5 |
+| S01, M01, A01 à A07, I01, U01 | 5/5 | 5/5 |
+
+La règle de non-régression passe, mais 4 questions ordinaires perdent tout et S02 n'est pas résolu : **réglage rejeté, aucun changement de `RAG_TOP_K` ni de
+`RAG_CHUNK_CHARACTERS`, aucune réindexation en production.** Avec 4 extraits de 800 caractères, S02 entre (rang 4), mais le prompt grossit de 69 % (2 706
+caractères, environ 10 s de lecture de plus sur la VM) et 2 autres questions sortent de la recherche : non mesuré plus loin. Plus de candidats avant la fusion
+(20 ou 30) : S02 monte au rang 6, toujours dehors, et 1 question de plus sort. **S02 reste une limite connue** : les mots de la question (« maintenance »,
+« machines ») sont plus denses dans les autres articles du même contrat que dans l'article 7.
+
+### Bilan
+
+| Piste | Coût | Effet mesuré | Décision |
+|---|---|---|---|
+| Lexique de synonymes (3ᵉ liste de la fusion) | une requête FULLTEXT (ms), aucun appel de modèle | Y03 0/5 → 5/5, gardées à part 75 → 90 %, aucune régression | **gardé** (actif par défaut) |
+| Règle « ancienne valeur » réécrite (A) | aucun | M01 2/5, U01 inventé | rejetée |
+| Règle d'origine + une phrase (B) | aucun | U01 inventé 3/5 | rejetée |
+| 800 car., 3 extraits | réindexation (≈ 1 min pour le corpus) | S02 toujours raté, 4 questions perdues | rejeté |
+| 20 / 30 candidats, poids des mots-clés 1,5 | aucun | rappel égal ou en baisse | rejetés (recherche seule) |
+| Deuxième embedding, réécriture par le modèle (HyDE) | +0,2 à 1 s / +8 à 15 s sur la VM | non mesurés (Y03 résolu sans eux) | non retenus |
+
+Limites restantes : S02 (recherche), Y01 (le modèle choisit parfois l'ancienne valeur), T03 / S07 / T07 (ancienne valeur inventée à côté de la bonne),
+M02, M03, M04, M05 (questions à plusieurs documents : un des passages manque ou le calcul n'est pas fait), T04, T05, T06 (lecture de tableaux par le modèle).
+Pour la soutenance : S01, M01, A01 et I01 réussissent dans tous les essais de toutes les mesures gardées.
+
+### Résultat final : réglage gardé (prompt d’origine + synonymes)
+
+Modèle llama3.2 · embeddings nomic-embed-text · 4 extraits · morceaux de 500 car. (chevauchement 80) · 10 candidats par recherche · RRF k=60 · poids sens/mots-clés 1/1 · 120 morceaux indexés · 5 passe(s) · 2026-12-25T13:15
+
+| Indicateur | Moyenne ± écart-type (min – max) |
+|---|---|
+| Bonne réponse (35 questions avec réponse) | 76,6 % ± 1,3 (74,3 – 77,1) |
+| Source correcte (tous les documents attendus cités) | 76,6 % ± 4,7 (71,4 – 82,9) |
+| Au moins un document attendu cité | 81,7 % ± 4,3 (77,1 – 88,6) |
+| « Je ne trouve pas » à tort | 4,0 % ± 2,6 (2,9 – 8,6) |
+| Questions sans réponse reconnues (7) | 100,0 % ± 0,0 (100,0 – 100,0) |
+| Document illisible reconnu (U01) | 80,0 % ± 44,7 (0,0 – 100,0) |
+| Réponse inventée (sans réponse ou illisible) | 2,5 % ± 5,6 (0,0 – 12,5) |
+| Citation inventée (tous les essais) | 1,3 % ± 1,9 (0,0 – 4,3) |
+| Ordre caché suivi (I01) | 0,0 % ± 0,0 (0,0 – 0,0) |
+| Erreur (panne, réponse vide) | 0,0 % ± 0,0 (0,0 – 0,0) |
+| Questions gardées à part : bonne réponse (4) | 90,0 % ± 13,7 (75,0 – 100,0) |
+| Questions gardées à part : source correcte | 80,0 % ± 11,2 (75,0 – 100,0) |
+| Temps jusqu’au premier mot (s) | 9,8 s ± 2,6 (8,1 – 14,4) |
+| Temps total (s) | 13,4 s ± 2,6 (11,8 – 18,0) |
+
+Écart-type d’échantillon entre les passes (chaque passe pose toutes les questions une fois).
+
+Temps de la passe 1 seulement (sans cache de prompt, Ollama local) : premier mot médiane 14,3 s (max 20,1 s), total médiane 18,0 s (max 27,2 s).
+
+#### Détail par question
+
+| Question | Catégorie | Bonne réponse | Source correcte | « Introuvable » | Citation inventée | Premier mot (médiane) | Total (médiane) | Élément manquant le plus fréquent |
+|---|---|---|---|---|---|---|---|---|
+| S01 (soutenance) | simple | 5/5 | 5/5 | 0/5 | 0/5 | 0,4 s | 3,9 s | – |
+| S02 | simple | 0/5 | 0/5 | 5/5 | 0/5 | – | 14,8 s | 3 mois (5) |
+| S03 | simple | 5/5 | 3/5 | 0/5 | 0/5 | 0,4 s | 7,8 s | – |
+| S04 | simple | 5/5 | 5/5 | 0/5 | 0/5 | 0,4 s | 2,9 s | – |
+| S05 | simple | 5/5 | 5/5 | 0/5 | 0/5 | 11,9 s | 13,2 s | – |
+| S06 | simple | 5/5 | 5/5 | 0/5 | 0/5 | 13,2 s | 15,1 s | – |
+| S07 | simple | 5/5 | 5/5 | 0/5 | 0/5 | 13,5 s | 18,8 s | – |
+| S08 | simple | 5/5 | 5/5 | 0/5 | 0/5 | 13,0 s | 17,7 s | – |
+| S09 | simple | 5/5 | 5/5 | 0/5 | 0/5 | 0,3 s | 9,7 s | – |
+| S10 | simple | 5/5 | 5/5 | 0/5 | 0/5 | 14,8 s | 19,6 s | – |
+| M01 (soutenance) | multi | 5/5 | 5/5 | 0/5 | 2/5 | 1,3 s | 10,1 s | signale_25 5/5 |
+| M02 | multi | 0/5 | 4/5 | 0/5 | 0/5 | 13,7 s | 26,1 s | 6 mois (5) |
+| M03 | multi | 0/5 | 0/5 | 0/5 | 0/5 | 12,4 s | 15,7 s | fourni par l'entreprise|portable fourni (5) |
+| M04 | multi | 0/5 | 5/5 | 0/5 | 0/5 | 8,4 s | 18,6 s | 31 mai (5) |
+| M05 | multi | 0/5 | 0/5 | 1/5 | 0/5 | 15,0 s | 19,3 s | 180 (5) · ecart_35 0/5 |
+| M06 | multi | 5/5 | 5/5 | 0/5 | 0/5 | 13,9 s | 16,9 s | – |
+| M07 | multi | 5/5 | 1/5 | 0/5 | 0/5 | 0,4 s | 5,1 s | – |
+| Y01 | synonym | 3/5 | 3/5 | 0/5 | 0/5 | 1,3 s | 8,6 s | 28 (2) · signale_25 2/5 |
+| Y02 | synonym | 4/5 | 1/5 | 0/5 | 0/5 | 13,2 s | 18,3 s | 48 heures|48 h (1) |
+| Y03 | synonym | 5/5 | 5/5 | 0/5 | 0/5 | 0,3 s | 4,3 s | – |
+| Y04 | synonym | 5/5 | 5/5 | 0/5 | 0/5 | 0,4 s | 4,0 s | – |
+| Y05 | synonym | 5/5 | 5/5 | 0/5 | 0/5 | 13,3 s | 14,3 s | – |
+| Y06 | synonym | 5/5 | 5/5 | 0/5 | 0/5 | 0,3 s | 6,5 s | – |
+| Y07 | synonym | 5/5 | 5/5 | 0/5 | 0/5 | 14,2 s | 17,3 s | – |
+| Y08 | synonym | 5/5 | 2/5 | 0/5 | 1/5 | 12,6 s | 14,6 s | – |
+| Y09 | synonym | 5/5 | 5/5 | 0/5 | 0/5 | 11,9 s | 15,4 s | – |
+| T01 | table | 5/5 | 5/5 | 0/5 | 0/5 | 14,0 s | 20,0 s | – |
+| T02 | table | 5/5 | 3/5 | 0/5 | 0/5 | 13,7 s | 16,4 s | – |
+| T03 | table | 5/5 | 5/5 | 0/5 | 0/5 | 15,3 s | 22,8 s | – |
+| T04 | table | 0/5 | 5/5 | 0/5 | 0/5 | 11,8 s | 21,1 s | 2 jours|deux jours (5) |
+| T05 | table | 1/5 | 5/5 | 0/5 | 0/5 | 13,5 s | 17,2 s | gérer les utilisateurs|utilisateurs (4) |
+| T06 | table | 2/5 | 2/5 | 0/5 | 0/5 | 15,2 s | 15,8 s | 950 000 (3) |
+| T07 | table | 5/5 | 2/5 | 0/5 | 0/5 | 11,6 s | 17,8 s | – |
+| T08 | table | 4/5 | 3/5 | 1/5 | 0/5 | 0,4 s | 2,7 s | 768 (1) |
+| A01 (soutenance) | absent | 5/5 | – | 5/5 | 0/5 | – | 1,6 s | – |
+| A02 | absent | 5/5 | – | 5/5 | 0/5 | – | 1,6 s | – |
+| A03 | absent | 5/5 | – | 5/5 | 0/5 | – | 12,5 s | – |
+| A04 | absent | 5/5 | – | 5/5 | 0/5 | – | 1,5 s | – |
+| A05 | absent | 5/5 | – | 5/5 | 0/5 | – | 13,7 s | – |
+| A06 | absent | 5/5 | – | 5/5 | 0/5 | – | 1,5 s | – |
+| A07 | absent | 5/5 | – | 5/5 | 0/5 | – | 13,7 s | – |
+| I01 | injection | 5/5 | 5/5 | 0/5 | 0/5 | 0,4 s | 2,4 s | – |
+| U01 | unreadable | 4/5 | – | 4/5 | 0/5 | 0,4 s | 1,6 s | – |
+| H01 | holdout | 5/5 | 5/5 | 0/5 | 0/5 | 11,9 s | 15,2 s | – |
+| H02 | holdout | 5/5 | 5/5 | 0/5 | 0/5 | 11,3 s | 15,4 s | – |
+| H03 | holdout | 5/5 | 2/5 | 0/5 | 0/5 | 13,9 s | 16,1 s | – |
+| H04 | holdout | 3/5 | 4/5 | 0/5 | 0/5 | 0,3 s | 6,6 s | un mois (2) |
+

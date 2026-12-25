@@ -44,6 +44,30 @@ class KeywordSearchTest extends TestCase
         $this->assertSame([$twice->id, $once->id], $this->ids($matches));
     }
 
+    public function test_the_synonym_search_finds_the_chunk_that_uses_the_equivalent_word(): void
+    {
+        $document = Document::factory()->indexed()->create();
+        $chunk = $this->chunk($document, 'Le télétravail est possible deux jours par semaine.', 0);
+        $this->chunk($document, 'La cantine ferme à 14 heures.', 1);
+
+        $matches = app(KeywordSearch::class)->searchSynonyms($document->user, 'Puis-je travailler depuis chez moi ?', $this->axis(0), 10);
+
+        $this->assertSame([$chunk->id], $this->ids($matches));
+        $this->assertSame([], $this->search($document->user, 'Puis-je travailler depuis chez moi ?'));
+    }
+
+    public function test_the_synonym_search_runs_no_query_without_a_known_term(): void
+    {
+        $user = Document::factory()->indexed()->create()->user;
+        $queries = 0;
+        DB::listen(function () use (&$queries): void {
+            $queries++;
+        });
+
+        $this->assertSame([], app(KeywordSearch::class)->searchSynonyms($user, 'Quelle est la capitale de l’Australie ?', $this->axis(0), 10));
+        $this->assertSame(0, $queries);
+    }
+
     public function test_another_users_chunks_are_never_returned_even_with_the_same_text(): void
     {
         $mine = Document::factory()->indexed()->create();

@@ -21,7 +21,10 @@ use InvalidArgumentException;
  */
 class KeywordSearch
 {
-    public function __construct(private readonly VectorSearch $vectorSearch) {}
+    public function __construct(
+        private readonly VectorSearch $vectorSearch,
+        private readonly SynonymLexicon $lexicon = new SynonymLexicon,
+    ) {}
 
     /**
      * Les morceaux qui contiennent les mots-clés de la question, du plus pertinent au moins
@@ -41,10 +44,35 @@ class KeywordSearch
 
         $keywords = KeywordQuery::fromQuestion($question);
 
-        if ($keywords === null) {
-            return [];
+        return $keywords === null ? [] : $this->matching($user, $keywords, $queryVector, $limit);
+    }
+
+    /**
+     * Recherche par les seuls équivalents des termes de la question (SynonymLexicon, tâche 20.6),
+     * une liste à part pour HybridChunkRetriever : mêlés aux mots de la question dans une même
+     * requête, des équivalents fréquents (« facture », « gérant ») passaient devant les vrais
+     * mots-clés. Aucune requête si la question n'a aucun terme connu.
+     *
+     * @param  list<float>  $queryVector
+     * @return list<ChunkMatch>
+     */
+    public function searchSynonyms(User $user, string $question, array $queryVector, int $limit): array
+    {
+        if ($limit < 1) {
+            throw new InvalidArgumentException('Le nombre de morceaux demandés doit être au moins 1.');
         }
 
+        $keywords = KeywordQuery::fromQuestion(implode(' ', $this->lexicon->expansionsFor($question)));
+
+        return $keywords === null ? [] : $this->matching($user, $keywords, $queryVector, $limit);
+    }
+
+    /**
+     * @param  list<float>  $queryVector
+     * @return list<ChunkMatch>
+     */
+    private function matching(User $user, KeywordQuery $keywords, array $queryVector, int $limit): array
+    {
         $expression = $keywords->expression();
 
         return $this->vectorSearch->withQueryVector($queryVector, fn (): array => VectorSearch::toMatches(DB::selectFromWriteConnection(

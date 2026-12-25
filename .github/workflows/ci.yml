@@ -126,6 +126,8 @@ jobs:
           RAG_RRF_K=
           RAG_HYBRID_VECTOR_WEIGHT=
           RAG_HYBRID_KEYWORD_WEIGHT=
+          RAG_SYNONYMS=
+          RAG_SYNONYMS_WEIGHT=
           DOCUMENT_DISK=documents
           DOCUMENT_MAX_SIZE_KB=10240
           DOCUMENT_INDEXING_WATCH_MINUTES=

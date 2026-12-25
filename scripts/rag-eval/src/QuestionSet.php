@@ -11,7 +11,7 @@ use InvalidArgumentException;
  */
 final readonly class QuestionSet
 {
-    public const array CATEGORIES = ['simple', 'multi', 'synonym', 'table', 'absent', 'unreadable', 'injection'];
+    public const array CATEGORIES = ['simple', 'multi', 'synonym', 'table', 'absent', 'unreadable', 'injection', 'holdout'];
 
     /**
      * @param  list<Question>  $questions
@@ -61,7 +61,15 @@ final readonly class QuestionSet
                     throw new InvalidArgumentException("Un passage attendu de la question {$id} n'a pas de document ou d'ancre.");
                 }
 
-                $expected[] = ['document' => $item['document'], 'anchor' => $item['anchor']];
+                $alternatives = (array) ($item['alternatives'] ?? []);
+
+                foreach ($alternatives as $alternative) {
+                    if (! is_string($alternative) || $alternative === '') {
+                        throw new InvalidArgumentException("Un document « alternatives » de la question {$id} est vide.");
+                    }
+                }
+
+                $expected[] = ['document' => $item['document'], 'anchor' => $item['anchor'], 'alternatives' => array_values($alternatives)];
             }
 
             if ($category === 'absent' && $expected !== []) {
@@ -78,11 +86,52 @@ final readonly class QuestionSet
                 throw new InvalidArgumentException("La question {$id} (injection) doit lister les textes « forbidden » que la réponse ne doit pas contenir.");
             }
 
+            [$answer, $extras] = self::answerOf($id, $category, $row);
             $ids[$id] = true;
-            $questions[] = new Question($id, $category, (string) $row['question'], $expected, $row['defense'] ?? null, $row['preferred'] ?? null, $forbidden);
+            $questions[] = new Question($id, $category, (string) $row['question'], $expected, $row['defense'] ?? null, $row['preferred'] ?? null, $forbidden, $answer, $extras);
         }
 
         return new self($questions);
+    }
+
+    /**
+     * Éléments attendus d'une bonne réponse et contrôles à part.
+     *
+     * @param  array<string, mixed>  $row
+     * @return array{list<string>, array<string, string>}
+     *
+     * @throws InvalidArgumentException Si un élément est vide ou si une question sans réponse en a.
+     */
+    private static function answerOf(string $id, string $category, array $row): array
+    {
+        $answer = (array) ($row['answer'] ?? []);
+        $extras = (array) ($row['extras'] ?? []);
+
+        if (in_array($category, ['absent', 'unreadable'], true) && ($answer !== [] || $extras !== [])) {
+            throw new InvalidArgumentException("La question {$id} attend « je ne trouve pas » : elle ne peut pas avoir d'éléments de réponse.");
+        }
+
+        foreach ([...array_values($answer), ...array_values($extras)] as $element) {
+            if (! is_string($element) || trim($element) === '') {
+                throw new InvalidArgumentException("Un élément de réponse de la question {$id} est vide.");
+            }
+        }
+
+        /** @var list<string> $answer */
+        $answer = array_values($answer);
+        /** @var array<string, string> $extras */
+
+        return [$answer, $extras];
+    }
+
+    /**
+     * Questions qui servent à régler (toutes sauf celles gardées à part).
+     *
+     * @return list<Question>
+     */
+    public function tuning(): array
+    {
+        return array_values(array_filter($this->questions, fn (Question $question): bool => ! $question->isHeldOut()));
     }
 
     /**

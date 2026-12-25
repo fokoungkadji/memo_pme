@@ -40,6 +40,8 @@ class HybridChunkRetrieverTest extends TestCase
             'ai.rag.hybrid.rrf_k' => 60,
             'ai.rag.hybrid.vector_weight' => 1.0,
             'ai.rag.hybrid.keyword_weight' => 1.0,
+            'ai.rag.synonyms.enabled' => false,
+            'ai.rag.synonyms.weight' => 0.5,
         ]);
         $this->vectorSearch = Mockery::mock(VectorSearch::class);
         $this->keywordSearch = Mockery::mock(KeywordSearch::class);
@@ -113,6 +115,37 @@ class HybridChunkRetrieverTest extends TestCase
         $this->keywordSearch->allows('search')->andReturn($this->found(2, 5));
 
         $this->assertSame([2, 5], $this->ids($this->retrieve($this->context())));
+    }
+
+    public function test_the_synonym_search_is_a_third_list_fused_with_its_own_weight(): void
+    {
+        config(['ai.rag.synonyms.enabled' => true]);
+        $context = $this->context('Puis-je travailler depuis chez moi ?');
+        $this->vectorSearch->allows('search')->andReturn($this->found(1, 2));
+        $this->keywordSearch->allows('search')->andReturn([]);
+        $this->keywordSearch->expects('searchSynonyms')->with($context->user, 'Puis-je travailler depuis chez moi ?', [0.1, 0.2], 10)->andReturn($this->found(9));
+
+        // 9 vaut 0,5/61 : derrière 1 (1/61) et 2 (1/62).
+        $this->assertSame([1, 2, 9], $this->ids($this->retrieve($context)));
+    }
+
+    public function test_a_heavier_synonym_weight_moves_its_results_up(): void
+    {
+        config(['ai.rag.synonyms.enabled' => true, 'ai.rag.synonyms.weight' => 2.0]);
+        $this->vectorSearch->allows('search')->andReturn($this->found(1, 2));
+        $this->keywordSearch->allows('search')->andReturn([]);
+        $this->keywordSearch->allows('searchSynonyms')->andReturn($this->found(9));
+
+        $this->assertSame(9, $this->ids($this->retrieve($this->context()))[0]);
+    }
+
+    public function test_switched_off_synonyms_run_no_synonym_search(): void
+    {
+        $this->vectorSearch->allows('search')->andReturn($this->found(1));
+        $this->keywordSearch->allows('search')->andReturn([]);
+        $this->keywordSearch->expects('searchSynonyms')->never();
+
+        $this->assertSame([1], $this->ids($this->retrieve($this->context())));
     }
 
     public function test_a_keyword_sql_error_falls_back_to_the_vector_search_with_one_log_line(): void

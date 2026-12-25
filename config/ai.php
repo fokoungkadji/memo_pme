@@ -216,6 +216,13 @@ return [
             'vector_weight' => $env->decimal('RAG_HYBRID_VECTOR_WEIGHT', 1.0, 0, 10),
             'keyword_weight' => $env->decimal('RAG_HYBRID_KEYWORD_WEIGHT', 1.0, 0, 10),
         ],
+        // Synonymes généraux (tâche 20.6, SynonymLexicon) : une troisième liste de la fusion RRF,
+        // cherchée par les seuls équivalents des termes de la question, avec son propre poids.
+        // Actifs sauf si RAG_SYNONYMS vaut « false ».
+        'synonyms' => [
+            'enabled' => $env->boolean('RAG_SYNONYMS', true),
+            'weight' => $env->decimal('RAG_SYNONYMS_WEIGHT', 1.0, 0, 10),
+        ],
     ],
 
     /*
