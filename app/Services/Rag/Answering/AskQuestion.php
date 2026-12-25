@@ -182,18 +182,19 @@ class AskQuestion
             $stream = $this->generator->generate($context, $waiting);
 
             // Le début du flux est retenu tant qu'il pourrait devenir la phrase « je ne trouve pas » :
-            // elle n'est alors jamais diffusée. Un début qui s'en écarte est diffusé en entier.
+            // elle n'est alors jamais diffusée. Un début qui s'en écarte est diffusé en entier. Seul le texte
+            // diffusé compte pour l'issue (arrêt, erreur) et pour le premier mot : l'utilisateur n'a rien vu du reste.
             $held = '';
             $holding = true;
 
             foreach ($stream as $chunk) {
                 $this->signOfLife($reservation, $progress, ReservationPhase::Streaming);
-                $progress->receivedText .= $chunk->text;
-                if ($chunk->text !== '') {
-                    $progress->markFirstText();
-                }
 
                 if (! $holding) {
+                    $progress->receivedText .= $chunk->text;
+                    if ($chunk->text !== '') {
+                        $progress->markFirstText();
+                    }
                     yield new TextDelta($chunk->text);
 
                     continue;
@@ -203,14 +204,21 @@ class AskQuestion
 
                 if (! $this->notFound->couldStillBecomePhrase($held)) {
                     $holding = false;
+                    $progress->receivedText .= $held;
+                    $progress->markFirstText();
                     yield new TextDelta($held);
                 }
             }
 
             $progress->generation = $stream->getReturn();
-            $reading = $this->notFound->read($progress->receivedText);
+            $fullText = $progress->receivedText.($holding ? $held : '');
+            $reading = $this->notFound->read($fullText);
 
             if ($holding && $held !== '' && $reading->kind !== NotFoundKind::Exact) {
+                $progress->receivedText = $fullText;
+                if (trim($held) !== '') {
+                    $progress->markFirstText();
+                }
                 yield new TextDelta($held);
             }
 

@@ -21,6 +21,12 @@ class NotFoundAnswer
      */
     private const string CITATION = '/\[\d+(?:\s*[,\-–]\s*\d+)*\]/u';
 
+    /**
+     * Un libellé seul devant la phrase (« Réponse : ») n'en fait pas une vraie réponse ; toute autre introduction
+     * (« Pour la date du contrat : ») est gardée : seule la réponse ENTIÈRE est « introuvable ».
+     */
+    private const string LABEL = '/^(?:réponse|reponse|résultat|resultat|conclusion|assistant)\s*:$/iu';
+
     private readonly string $normalizedPhrase;
 
     private readonly string $trailingPattern;
@@ -42,7 +48,7 @@ class NotFoundAnswer
         $kept = (string) preg_replace('/[\s«“"‘\x{2014}\x{2013}-]+$/u', '', $before);
         $introduction = trim((string) preg_replace(self::CITATION, '', $kept));
 
-        if ($introduction === '' || preg_match('/[\p{L}\p{N}]/u', $introduction) !== 1 || str_ends_with($introduction, ':')) {
+        if ($introduction === '' || preg_match('/[\p{L}\p{N}]/u', $introduction) !== 1 || preg_match(self::LABEL, $introduction) === 1) {
             return new NotFoundReading(NotFoundKind::Exact, RagPromptBuilder::NOT_FOUND_ANSWER);
         }
 

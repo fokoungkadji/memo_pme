@@ -3,6 +3,8 @@
 namespace Tests\Feature\Rag\Answering;
 
 use App\Ai\Contracts\EmbeddingGenerator;
+use App\Ai\Exceptions\AiStreamInterruptedException;
+use App\Ai\Exceptions\AiTimeoutException;
 use App\Ai\Testing\FakeEmbeddingGenerator;
 use App\Enums\ActivityAction;
 use App\Enums\AnswerOutcome;
@@ -30,6 +32,7 @@ use App\Services\Rag\Answering\Events\AnswerEvent;
 use App\Services\Rag\Answering\Events\AnswerTextCorrected;
 use App\Services\Rag\Answering\Events\NotFoundAnswered;
 use App\Services\Rag\Answering\Events\SourcesCited;
+use App\Services\Rag\Answering\Events\SourcesFound;
 use App\Services\Rag\Answering\Events\TextDelta;
 use App\Services\Rag\Answering\RagPromptBuilder;
 use App\Services\Rag\ChunkMatch;
@@ -286,6 +289,67 @@ class NotFoundAnswerFlowTest extends TestCase
         $cited = $this->eventsOf($events, SourcesCited::class);
         $this->assertCount(1, $cited);
         $this->assertSame([1], array_map(fn ($source): int => $source->number, $cited[0]->sources));
+    }
+
+    public function test_an_error_while_the_beginning_is_held_records_only_what_was_shown_and_refunds(): void
+    {
+        $this->chunks = $this->readyChunks(2);
+        $failure = AiStreamInterruptedException::after('Je ne', AiTimeoutException::waitingForResponse('ollama'));
+        $this->useSteps(generator: new ScriptedAnswerGenerator($this->log, ['Je ne', ' trouve'], failAfterChunk: 1, failure: $failure));
+
+        try {
+            $this->ask();
+            $this->fail('L’erreur aurait dû remonter.');
+        } catch (AiStreamInterruptedException) {
+            // attendu
+        }
+
+        $answer = $this->assistantMessage();
+        $this->assertSame(MessageStatus::Failed, $answer->status, 'Rien n’a été montré : la réponse est échouée, pas interrompue.');
+        $this->assertSame('', $answer->content);
+        $this->assertSame(ReservationStatus::Refunded, CreditReservation::query()->sole()->status);
+        $this->assertNull(AiRequest::query()->sole()->first_token_ms, 'Le premier mot est celui que l’utilisateur voit.');
+    }
+
+    public function test_stopping_while_the_beginning_is_held_returns_the_request_because_nothing_was_shown(): void
+    {
+        $this->chunks = $this->readyChunks(2);
+        $this->useSteps(generator: new ScriptedAnswerGenerator($this->log, ['Je ne', ' trouve', ' pas']));
+
+        $stream = app(AskQuestion::class)->stream($this->user, self::QUESTION);
+
+        foreach ($stream as $event) {
+            if ($event instanceof SourcesFound) {
+                break;
+            }
+        }
+
+        unset($stream);
+        gc_collect_cycles();
+
+        $this->assertSame(ReservationStatus::Refunded, CreditReservation::query()->sole()->status);
+        $this->assertSame(MessageStatus::Stopped, $this->assistantMessage()->status);
+    }
+
+    public function test_the_first_word_time_is_the_time_of_the_first_word_shown(): void
+    {
+        $this->chunks = $this->readyChunks(2);
+        $this->useSteps(generator: new ScriptedAnswerGenerator($this->log, ['Je ne trouve pas de date précise [1].']));
+
+        $this->ask();
+
+        $this->assertNotNull(AiRequest::query()->sole()->first_token_ms);
+    }
+
+    public function test_a_label_before_the_phrase_is_ignored_but_any_other_introduction_is_kept(): void
+    {
+        $this->chunks = $this->readyChunks(2);
+        $this->useSteps(generator: new ScriptedAnswerGenerator($this->log, ['Pour la date du contrat : Je ne trouve pas cette information dans vos documents.']));
+
+        [, $context] = $this->ask();
+
+        $this->assertSame(AnswerOutcome::Answered, $context->outcome, 'Seule la réponse entière compte : une introduction n’est pas un libellé.');
+        $this->assertSame('Pour la date du contrat :', $context->answerText);
     }
 
     public function test_an_other_wording_of_the_refusal_is_not_recognised(): void

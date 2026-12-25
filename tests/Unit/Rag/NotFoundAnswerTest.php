@@ -33,7 +33,8 @@ class NotFoundAnswerTest extends TestCase
             'guillemets anglais' => ["“{$phrase}”"],
             'espaces et retours à la ligne' => ["  Je ne trouve pas   cette information\ndans vos documents.  \n"],
             'espaces insécables' => ["Je\u{00A0}ne trouve pas cette information dans vos documents.\u{202F}"],
-            'précédée d’un deux-points' => ["Réponse : {$phrase}"],
+            'précédée d’un libellé' => ["Réponse : {$phrase}"],
+            'précédée d’un autre libellé' => ["Résultat: {$phrase}"],
             'précédée d’une citation seule' => ["[1] {$phrase}"],
             'précédée d’un tiret' => ["— {$phrase}"],
         ];
@@ -88,6 +89,7 @@ class NotFoundAnswerTest extends TestCase
             'sur la même ligne' => ["Le plafond est de 28 € [1]. {$phrase}", 'Le plafond est de 28 € [1].'],
             'entre guillemets' => ["Le plafond est de 28 € [1]. «\u{00A0}{$phrase}\u{00A0}»", 'Le plafond est de 28 € [1].'],
             'sans point final et en majuscules' => ["Le préavis est de 3 mois [2].\n".mb_strtoupper(rtrim($phrase, '.')), 'Le préavis est de 3 mois [2].'],
+            'après une introduction qui finit par un deux-points' => ['Vérification faite : Je ne trouve pas cette information dans vos documents.', 'Vérification faite :'],
             'après une liste' => ["- 3 jours [1]\n- 5 jours [2]\n\n{$phrase}", "- 3 jours [1]\n- 5 jours [2]"],
         ];
     }

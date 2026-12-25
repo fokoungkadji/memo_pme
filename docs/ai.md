@@ -708,8 +708,9 @@ rend toujours les plus proches voisins quand le compte a un morceau prêt.
 milieu d'un texte, ou continuée (« …documents sur les congés »), ne compte pas. Une **vraie réponse suivie de la phrase** garde sa réponse et perd la
 phrase finale (enregistrée sans elle ; événement `AnswerTextCorrected`). **Autres formulations : non reconnues** (voir la mesure).
 
-**Flux.** Le début du flux est retenu tant qu'il pourrait devenir la phrase (`couldStillBecomePhrase`) : une phrase « introuvable » n'est jamais
-diffusée, l'événement final `NotFoundAnswered` porte le texte. Un début qui s'en écarte (« Je ne trouve pas de date précise, mais… ») est diffusé en
+**Flux.** Le début du flux est retenu tant qu'il pourrait devenir la phrase (`couldStillBecomePhrase`) : une phrase « introuvable » qui commence la réponse n'est pas
+diffusée, l'événement final `NotFoundAnswered` porte le texte (si elle commence par un libellé, « Réponse : », elle l'a été et l'interface la remplace). Seul le texte
+diffusé compte pour l'issue d'un arrêt ou d'une erreur et pour le délai du premier mot : un arrêt pendant la retenue rend la requête. Un début qui s'en écarte (« Je ne trouve pas de date précise, mais… ») est diffusé en
 entier, sans perdre un caractère (testé). La phrase finale d'une vraie réponse, elle, est déjà diffusée : **le chat (tâche 21) doit remplacer le texte
 affiché par `AnswerTextCorrected::$text`, et masquer les extraits annoncés par `SourcesFound` à la réception de `NotFoundAnswered`.**
 
@@ -741,3 +742,5 @@ Hors S02 et Y03, 1 faux refus sur 99. **Autres formulations** : aucune sur les 7
 Tests : `NotFoundAnswerTest` (ponctuation, casse, guillemets, phrase au milieu ou à la fin, début retenu), `NotFoundAnswerFlowTest` (trois cas sans modèle,
 cas mixte, début « Je ne trouve pas de date précise » diffusé en entier, phrase finale retirée, statut, crédit rendu, aucun extrait, tokens gardés),
 `DocumentReadinessTest`, `AiHistoryTest`.
+
+**Limite connue.** Si `EMBED_MODEL` change sans réindexation, les documents restent « prêts » (`indexed_at`) mais `VectorSearch` n'y trouve rien (filtre sur `embedding_model`) : la réponse est « je ne trouve pas ». La procédure de changement de modèle (§ 3) impose `documents:reindex --all` ; `DocumentReadiness` ne le détecte pas.
