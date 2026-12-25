@@ -130,6 +130,10 @@ if ($options['mode'] === 'retrieval') {
     exit(0);
 }
 
+// Une mesure interrompue (Ctrl+C, arrêt du processus) laisse une réservation en cours :
+// sur ce compte de banc, elle bloquerait la première question pendant sa fenêtre de signe de vie.
+CreditReservation::query()->whereBelongsTo($user)->where('status', 'reserved')->delete();
+
 $runs = max(1, (int) $options['runs']);
 $meta['runs'] = $runs;
 $trials = [];
