@@ -680,7 +680,9 @@ const CONNECTION_MESSAGES = {
 };
 
 /** Au-delà, une requête Livewire est abandonnée : large, car une réponse du modèle local peut durer 45 à 90 s. */
+// Le chat (tâche 21.2) garde sa requête ouverte pendant toute la réponse : attente dans la file (90 s au plus), puis le modèle (150 s au plus).
 const REQUEST_TIMEOUT_MS = 180000;
+const CHAT_REQUEST_TIMEOUT_MS = 450000;
 
 /**
  * `wire:loading.attr="disabled"` restaure l'attribut tel qu'il était à l'envoi : sur un succès, le
@@ -715,7 +717,7 @@ document.addEventListener('livewire:init', () => {
         const timer = setTimeout(() => {
             timedOut = true;
             request.cancel();
-        }, REQUEST_TIMEOUT_MS);
+        }, document.querySelector('[data-stop-url]') !== null ? CHAT_REQUEST_TIMEOUT_MS : REQUEST_TIMEOUT_MS);
         const stopTimer = () => clearTimeout(timer);
 
         onSuccess(() => {
@@ -768,6 +770,10 @@ const chatPage = () => ({
     value: '',
     sending: false,
     pendingQuestion: '',
+    token: '',
+    stopping: false,
+    stopUrl: '',
+    csrf: '',
     following: true,
     maxCharacters: 2000,
     nearLimitMessage: '',
@@ -780,6 +786,8 @@ const chatPage = () => ({
         this.maxCharacters = Number(data.maxCharacters) || this.maxCharacters;
         this.nearLimitMessage = data.nearLimitMessage || '';
         this.overLimitMessage = data.overLimitMessage || '';
+        this.stopUrl = data.stopUrl || '';
+        this.csrf = data.csrf || '';
         this.value = this.$refs.input ? this.$refs.input.value : '';
 
         // Une conversation existante s'ouvre sur son dernier message.
@@ -790,6 +798,8 @@ const chatPage = () => ({
         // Tout ajout au fil (message, et plus tard texte reçu en direct) suit le bas si l'on y est.
         this.observer = new MutationObserver(() => this.followLatest());
         this.observer.observe(this.$refs.log, { childList: true, subtree: true, characterData: true });
+        // La réponse en direct (étapes, texte reçu mot par mot) fait aussi défiler la page quand on suit le bas.
+        this.observer.observe(this.$refs.live, { childList: true, subtree: true, characterData: true });
     },
 
     destroy() {
@@ -895,19 +905,97 @@ const chatPage = () => ({
             return;
         }
 
-        this.sending = true;
-        this.pendingQuestion = this.value;
-        this.following = true;
-        // La question et l'attente apparaissent sous le fil (x-show) : on les amène à l'écran.
-        this.$nextTick(() => this.scrollToBottom());
+        this.begin(this.value);
 
         try {
-            await this.$wire.send();
+            await this.$wire.send(this.token);
         } finally {
-            this.sending = false;
-            this.pendingQuestion = '';
-            this.syncFromInput();
-            this.$refs.input?.focus();
+            this.finish();
+        }
+    },
+
+    // --- Réponse en direct (tâche 21.2) ------------------------------------------------------
+
+    // Jeton propre à chaque envoi : « Arrêter » vise CETTE réponse, jamais la suivante ni celle d'un autre onglet.
+    newToken() {
+        const bytes = new Uint8Array(16);
+        window.crypto.getRandomValues(bytes);
+
+        return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+    },
+
+    begin(question) {
+        this.token = this.newToken();
+        this.stopping = false;
+        this.sending = true;
+        this.pendingQuestion = question;
+        this.following = true;
+        // Les étapes et le texte de la réponse précédente ne doivent pas réapparaître.
+        this.$refs.progress.replaceChildren();
+        this.$refs.answer.replaceChildren();
+        // La question et la réponse en direct apparaissent sous le fil (x-show) : on les amène à l'écran.
+        this.$nextTick(() => this.scrollToBottom());
+    },
+
+    finish() {
+        this.sending = false;
+        this.stopping = false;
+        this.pendingQuestion = '';
+        this.syncFromInput();
+        this.$refs.input?.focus();
+    },
+
+    // « Réessayer » : le serveur relit la question dans la conversation ; seul l'identifiant du message part.
+    async retry(event) {
+        const messageId = Number(event.currentTarget.dataset.messageId);
+
+        if (this.sending || !Number.isInteger(messageId)) {
+            return;
+        }
+
+        this.begin('');
+
+        try {
+            await this.$wire.retry(messageId, this.token);
+        } finally {
+            this.finish();
+        }
+    },
+
+    // « Arrêter » : requête à part (la requête Livewire qui diffuse la réponse reste ouverte jusqu'à la fin).
+    // Le serveur arrête la réponse dès qu'il lit le drapeau ; le texte déjà reçu reste affiché.
+    async stop() {
+        if (!this.sending || this.stopping || this.token === '') {
+            return;
+        }
+
+        this.stopping = true;
+
+        try {
+            const response = await fetch(this.stopUrl, {
+                method: 'POST',
+                credentials: 'same-origin',
+                keepalive: true,
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    'X-CSRF-TOKEN': this.csrf,
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                body: JSON.stringify({ token: this.token }),
+            });
+
+            if (!response.ok) {
+                this.stopping = false;
+            }
+        } catch (error) {
+            this.stopping = false;
+        }
+    },
+
+    onEscape() {
+        if (this.sending) {
+            this.stop();
         }
     },
 

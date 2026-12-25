@@ -34,11 +34,24 @@ class EnsureSafeProductionConfig
             throw new RuntimeException("MAIL_MAILER={$mailer} est interdit en production : configurer un vrai serveur SMTP dans le .env.");
         }
 
+        $this->ensureSharedCache((string) config('cache.default'));
         $this->ensurePrivateDisk('DOCUMENT_DISK', (string) config('documents.disk'), 'documents');
         $this->ensurePrivateDisk('billing.invoices.disk', (string) config('billing.invoices.disk'), 'factures');
 
         // Configuration de l'IA seulement : la colonne VECTOR est comparée à EMBED_DIM au premier usage.
         app(AiConfiguration::class)->assertProductionReady();
+    }
+
+    /**
+     * Le cache doit être commun à tous les processus PHP-FPM : le drapeau d'arrêt du chat, la file de
+     * l'IA, le disjoncteur et les limites de débit en dépendent. `array` (propre à une requête) et
+     * `null` (n'enregistre rien) les rendraient muets sans aucune erreur.
+     */
+    private function ensureSharedCache(string $store): void
+    {
+        if (in_array($store, ['array', 'null'], true)) {
+            throw new RuntimeException("CACHE_STORE={$store} est interdit en production : le cache doit être partagé entre les processus PHP (database, file ou redis).");
+        }
     }
 
     /**

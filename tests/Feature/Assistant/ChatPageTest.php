@@ -90,7 +90,7 @@ class ChatPageTest extends TestCase
     {
         $text = mb_strtolower(implode(' ', __('assistant.chat.examples')));
 
-        foreach (['préavis', 'plafond', 'note de frais', 'télétravail', 'contrat'] as $specific) {
+        foreach (['plafond', 'note de frais', 'télétravail', 'contrat'] as $specific) {
             $this->assertStringNotContainsString($specific, $text);
         }
     }

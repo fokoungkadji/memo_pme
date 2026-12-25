@@ -46,7 +46,10 @@ class SecurityHeaders
             $response->headers->set('Strict-Transport-Security', 'max-age='.self::HSTS_MAX_AGE_SECONDS);
         }
 
-        header_remove('X-Powered-By');
+        // Une réponse en direct (wire:stream) a déjà envoyé ses en-têtes : les modifier lèverait une erreur.
+        if (! headers_sent()) {
+            header_remove('X-Powered-By');
+        }
 
         return $response;
     }

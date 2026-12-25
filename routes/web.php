@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\LogoutController;
 use App\Http\Controllers\Auth\VerifyEmailController;
 use App\Http\Controllers\DownloadDocumentController;
 use App\Http\Controllers\DownloadInvoiceController;
+use App\Http\Controllers\StopAnswerController;
 use App\Http\Controllers\ThemeController;
 use App\Livewire\Admin;
 use App\Livewire\Assistant;
@@ -82,6 +83,10 @@ Route::middleware(['throttle:60,1', 'auth', 'auth.session', 'active', 'no-store'
         Route::get('/assistant/{conversation}', Assistant\Chat::class)
             ->where('conversation', $documentId)
             ->name('assistant.conversation');
+        // Bouton « Arrêter » (tâche 21.2) : drapeau d'arrêt de la réponse en cours (limiteur nommé).
+        Route::post('/assistant/arret', StopAnswerController::class)
+            ->middleware('throttle:assistant-stop')
+            ->name('assistant.stop');
 
         // Espace d'administration (tâche 13) : administrateurs actifs seulement. Livewire
         // rejoue `can:` sur ses requêtes, et chaque composant redemande le Gate (AuthorizesAdmin).
