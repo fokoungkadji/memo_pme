@@ -7,6 +7,7 @@ use App\Http\Controllers\DownloadDocumentController;
 use App\Http\Controllers\DownloadInvoiceController;
 use App\Http\Controllers\ThemeController;
 use App\Livewire\Admin;
+use App\Livewire\Assistant;
 use App\Livewire\Auth\ForgotPassword;
 use App\Livewire\Auth\Login;
 use App\Livewire\Auth\Register;
@@ -75,8 +76,12 @@ Route::middleware(['throttle:60,1', 'auth', 'auth.session', 'active', 'no-store'
             ->where('purchase', $documentId)
             ->name('credits.invoice');
 
-        // Pages de la barre latérale pas encore construites : « Bientôt disponible ».
-        Route::view('/assistant', 'coming-soon', ['title' => 'Assistant'])->name('assistant');
+        // Assistant (tâche 21) : une conversation neuve, ou une conversation existante (404 si elle
+        // n'appartient pas au compte). Le chat ne rend que les conversations de l'utilisateur connecté.
+        Route::get('/assistant', Assistant\Chat::class)->name('assistant');
+        Route::get('/assistant/{conversation}', Assistant\Chat::class)
+            ->where('conversation', $documentId)
+            ->name('assistant.conversation');
 
         // Espace d'administration (tâche 13) : administrateurs actifs seulement. Livewire
         // rejoue `can:` sur ses requêtes, et chaque composant redemande le Gate (AuthorizesAdmin).

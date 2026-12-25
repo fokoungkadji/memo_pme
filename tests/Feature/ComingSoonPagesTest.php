@@ -7,24 +7,13 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
- * Pages de la barre latérale pas encore construites : Assistant, Crédits et achats.
- * Elles affichent « Bientôt disponible » avec les mêmes règles d'accès que les vraies
+ * Pages de la barre latérale pas encore construites (aujourd'hui : l'administration, qui a ses
+ * propres tests). Elles affichent « Bientôt disponible » avec les mêmes règles d'accès que les vraies
  * pages. L'administration a ses propres tests (tests/Feature/Admin).
  */
 class ComingSoonPagesTest extends TestCase
 {
     use RefreshDatabase;
-
-    public function test_the_assistant_page_is_coming_soon(): void
-    {
-        $this->actingAs(User::factory()->create())
-            ->get(route('assistant'))
-            ->assertOk()
-            ->assertSee('<title>Assistant — ', false)
-            ->assertSee('Bientôt disponible')
-            ->assertSee('href="'.route('documents.index').'"', false)
-            ->assertSee('href="'.route('assistant').'" aria-current="page"', false);
-    }
 
     public function test_the_administration_page_is_refused_to_a_regular_user(): void
     {
@@ -35,17 +24,13 @@ class ComingSoonPagesTest extends TestCase
 
     public function test_coming_soon_pages_require_a_verified_email(): void
     {
-        $user = User::factory()->unverified()->create();
-
-        foreach (['assistant'] as $routeName) {
-            $this->actingAs($user)->get(route($routeName))->assertRedirect(route('verification.notice'));
-        }
+        $this->actingAs(User::factory()->unverified()->create())
+            ->get(route('admin.index'))
+            ->assertRedirect(route('verification.notice'));
     }
 
     public function test_coming_soon_pages_require_a_logged_in_user(): void
     {
-        foreach (['assistant', 'admin.index'] as $routeName) {
-            $this->get(route($routeName))->assertRedirect(route('login'));
-        }
+        $this->get(route('admin.index'))->assertRedirect(route('login'));
     }
 }

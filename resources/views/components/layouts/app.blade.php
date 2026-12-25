@@ -94,7 +94,7 @@
                     <x-sidebar-link :href="route('documents.index')" icon="document-text" label="Documents"
                                     :active="request()->routeIs('documents.*')" />
                     <x-sidebar-link :href="route('assistant')" icon="chat-bubble-left-right" label="Assistant"
-                                    :active="request()->routeIs('assistant')" />
+                                    :active="request()->routeIs('assistant', 'assistant.*')" />
                     <x-sidebar-link :href="route('credits.index')" icon="credit-card" label="Crédits et achats"
                                     :active="request()->routeIs('credits.*')" />
                     <x-sidebar-link :href="route('profile')" icon="user-circle" label="Profil"
