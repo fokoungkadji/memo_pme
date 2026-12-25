@@ -6,6 +6,7 @@ use App\Ai\Contracts\EmbeddingGenerator;
 use App\Ai\Testing\FakeEmbeddingGenerator;
 use App\Enums\IndexingFailure;
 use App\Enums\IndexingStatus;
+use App\Enums\SourceAvailability;
 use App\Events\DocumentTextExtracted;
 use App\Jobs\EmbedDocumentChunks;
 use App\Jobs\StartDocumentIndexing;
@@ -13,6 +14,7 @@ use App\Livewire\Documents\UploadDocument;
 use App\Models\Document;
 use App\Models\DocumentChunk;
 use App\Models\Message;
+use App\Models\MessageSource;
 use App\Models\User;
 use App\Services\CreditService;
 use App\Services\Rag\DocumentIndexer;
@@ -188,11 +190,11 @@ class DocumentIndexingTest extends IndexingTestCase
         DocumentTextExtracted::dispatch($document);
         $chunk = $document->chunks()->orderBy('position')->skip(2)->firstOrFail();
         $answer = Message::factory()->assistant()->create();
-        $answer->sources()->attach($chunk, ['score' => 0.9]);
+        MessageSource::factory()->for($answer, 'message')->forChunk($chunk)->create(['score' => 0.9]);
 
         DocumentTextExtracted::dispatch($document);
 
-        $this->assertSame([$chunk->id], $answer->sources()->pluck('document_chunks.id')->all());
+        $this->assertSame([$chunk->id], $answer->sources()->pluck('document_chunk_id')->all());
     }
 
     public function test_a_changed_text_replaces_only_the_chunks_that_changed_and_drops_the_surplus(): void
@@ -206,7 +208,8 @@ class DocumentIndexingTest extends IndexingTestCase
         $changed = $chunks->first(fn (DocumentChunk $chunk): bool => $chunk->start_offset < 1500 && $chunk->end_offset > 1500);
         $this->assertNotNull($changed);
         $answer = Message::factory()->assistant()->create();
-        $answer->sources()->attach([$kept->id => ['score' => 0.9], $changed->id => ['score' => 0.8]]);
+        MessageSource::factory()->for($answer, 'message')->forChunk($kept)->create(['citation_number' => 1]);
+        MessageSource::factory()->for($answer, 'message')->forChunk($changed)->create(['citation_number' => 2, 'document_title' => 'Titre au moment de la réponse']);
 
         $document->forceFill(['extracted_text' => mb_substr((string) $document->extracted_text, 0, 1500)])->save();
         DocumentTextExtracted::dispatch($document);
@@ -218,8 +221,13 @@ class DocumentIndexingTest extends IndexingTestCase
         $this->assertSame($kept->id, $fresh->first()->id, 'Le premier morceau est identique : il garde son identifiant.');
         $text = (string) $document->extracted_text;
         $fresh->each(fn (DocumentChunk $chunk) => $this->assertSame($chunk->content, mb_substr($text, $chunk->start_offset, $chunk->end_offset - $chunk->start_offset)));
-        $this->assertTrue($answer->sources()->whereKey($kept->id)->exists());
-        $this->assertFalse($answer->sources()->whereKey($changed->id)->exists(), 'Le morceau modifié et ses sources sont remplacés.');
+        $this->assertTrue($answer->sources()->where('document_chunk_id', $kept->id)->exists());
+        $this->assertFalse($answer->sources()->where('document_chunk_id', $changed->id)->exists(), 'Le morceau modifié est remplacé.');
+        $replaced = $answer->sources()->where('citation_number', 2)->firstOrFail();
+        $this->assertNull($replaced->document_chunk_id);
+        $this->assertSame($document->id, $replaced->document_id, 'Le document existe encore : seul le passage a changé.');
+        $this->assertSame('Titre au moment de la réponse', $replaced->document_title);
+        $this->assertSame(SourceAvailability::PassageChanged, $replaced->availability());
     }
 
     public function test_a_failure_in_the_middle_leaves_the_old_chunks_untouched(): void

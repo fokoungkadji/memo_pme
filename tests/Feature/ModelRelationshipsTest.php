@@ -11,6 +11,7 @@ use App\Models\Document;
 use App\Models\DocumentChunk;
 use App\Models\Invoice;
 use App\Models\Message;
+use App\Models\MessageSource;
 use App\Models\Purchase;
 use App\Models\User;
 use Illuminate\Database\QueryException;
@@ -93,10 +94,12 @@ class ModelRelationshipsTest extends TestCase
         $chunk = DocumentChunk::factory()->create();
         $answer = Message::factory()->assistant()->create();
 
-        $answer->sources()->attach($chunk, ['score' => 0.87]);
+        $source = MessageSource::factory()->for($answer, 'message')->forChunk($chunk)->create(['score' => 0.87]);
 
-        $this->assertTrue($answer->sources->first()->is($chunk));
-        $this->assertEqualsWithDelta(0.87, $answer->sources->first()->pivot->score, 0.0001);
+        $this->assertTrue($answer->sources->first()->is($source));
+        $this->assertTrue($source->chunk->is($chunk));
+        $this->assertTrue($source->document->is($chunk->document));
+        $this->assertEqualsWithDelta(0.87, $source->score, 0.0001);
         $this->assertTrue($chunk->answers->contains($answer));
     }
 
