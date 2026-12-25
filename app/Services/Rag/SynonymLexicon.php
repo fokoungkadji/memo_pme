@@ -5,8 +5,9 @@ namespace App\Services\Rag;
 /**
  * Lexique d'équivalences générales du vocabulaire d'une PME (tâche 20.6), pour la recherche par
  * mots-clés : quand la question emploie un terme d'un groupe, les mots des autres termes du groupe
- * sont ajoutés à la requête FULLTEXT (KeywordQuery). La recherche par le sens n'est pas touchée et
- * aucun appel au modèle n'est fait (coût : quelques microsecondes).
+ * forment une requête FULLTEXT à part (KeywordSearch::searchSynonyms()), troisième liste de la fusion
+ * de HybridChunkRetriever. La recherche par le sens n'est pas touchée et aucun appel au modèle n'est
+ * fait (coût du lexique : quelques microsecondes).
  *
  * Les groupes sont des équivalences courantes (ressources humaines, frais, achats, informatique,
  * locaux), écrites sans partir des questions d'évaluation. Un terme est reconnu comme mot entier

@@ -764,7 +764,8 @@ sans réponse ne régressent pas (un essai de tolérance, aucun pour I01, une qu
 salaire / paie…). Les équivalents des termes de la question (mots seuls) forment une **troisième liste** de la fusion RRF (`KeywordSearch::searchSynonyms()`,
 même filtre par compte que la recherche par mots-clés), à côté du sens et des mots de la question : mêlés aux mots de la question dans une seule requête, des
 équivalents fréquents passaient devant les vrais mots-clés (rappel en baisse). Aucun appel de modèle ni dépendance ; aucune requête quand la question ne contient
-aucun terme du lexique. Variables facultatives `RAG_SYNONYMS` (actif) et `RAG_SYNONYMS_WEIGHT` (1) : rien à ajouter au `.env` de production.
+aucun terme du lexique. Coût : une requête FULLTEXT de plus, quelques millisecondes sur le corpus de démonstration, mais du même ordre que la recherche
+par mots-clés sur une grande table (≈ 1 s à 50 000 morceaux synthétiques, § 15) : le temps des mots-clés peut doubler pour une question qui contient un terme du lexique. Variables facultatives `RAG_SYNONYMS` (actif) et `RAG_SYNONYMS_WEIGHT` (1) : rien à ajouter au `.env` de production.
 
 | Mesure (llama3.2 local, 5 passes) | Avant | Avec synonymes |
 |---|---|---|
