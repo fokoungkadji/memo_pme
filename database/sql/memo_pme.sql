@@ -70,16 +70,23 @@ SET character_set_client = utf8mb4;
 CREATE TABLE `ai_requests` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `user_id` bigint(20) unsigned DEFAULT NULL,
+  `message_id` bigint(20) unsigned DEFAULT NULL,
   `model` varchar(255) NOT NULL,
-  `input_tokens` int(10) unsigned NOT NULL,
-  `output_tokens` int(10) unsigned NOT NULL,
-  `estimated_cost` decimal(12,6) NOT NULL,
+  `input_tokens` int(10) unsigned DEFAULT NULL,
+  `output_tokens` int(10) unsigned DEFAULT NULL,
+  `estimated_cost` decimal(12,6) DEFAULT NULL,
   `currency` char(3) NOT NULL DEFAULT 'EUR',
+  `status` varchar(32) DEFAULT NULL,
+  `duration_ms` int(10) unsigned DEFAULT NULL,
+  `first_token_ms` int(10) unsigned DEFAULT NULL,
+  `invalid_citations` smallint(5) unsigned NOT NULL DEFAULT 0,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `ai_requests_user_id_created_at_index` (`user_id`,`created_at`),
   KEY `ai_requests_created_at_index` (`created_at`),
+  KEY `ai_requests_message_id_foreign` (`message_id`),
+  CONSTRAINT `ai_requests_message_id_foreign` FOREIGN KEY (`message_id`) REFERENCES `messages` (`id`) ON DELETE SET NULL,
   CONSTRAINT `ai_requests_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 SET character_set_client = @saved_cs_client;
@@ -302,12 +309,22 @@ SET character_set_client = @saved_cs_client;
 SET @saved_cs_client     = @@character_set_client;
 SET character_set_client = utf8mb4;
 CREATE TABLE `message_sources` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `message_id` bigint(20) unsigned NOT NULL,
-  `document_chunk_id` bigint(20) unsigned NOT NULL,
+  `document_chunk_id` bigint(20) unsigned DEFAULT NULL,
+  `document_id` bigint(20) unsigned DEFAULT NULL,
+  `document_title` varchar(255) NOT NULL,
+  `citation_number` smallint(5) unsigned NOT NULL,
+  `cited` tinyint(1) NOT NULL DEFAULT 0,
+  `start_offset` int(10) unsigned NOT NULL,
+  `end_offset` int(10) unsigned NOT NULL,
   `score` double DEFAULT NULL,
-  PRIMARY KEY (`message_id`,`document_chunk_id`),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `message_sources_message_id_citation_number_unique` (`message_id`,`citation_number`),
   KEY `message_sources_document_chunk_id_foreign` (`document_chunk_id`),
-  CONSTRAINT `message_sources_document_chunk_id_foreign` FOREIGN KEY (`document_chunk_id`) REFERENCES `document_chunks` (`id`) ON DELETE CASCADE,
+  KEY `message_sources_document_id_foreign` (`document_id`),
+  CONSTRAINT `message_sources_document_chunk_id_foreign` FOREIGN KEY (`document_chunk_id`) REFERENCES `document_chunks` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `message_sources_document_id_foreign` FOREIGN KEY (`document_id`) REFERENCES `documents` (`id`) ON DELETE SET NULL,
   CONSTRAINT `message_sources_message_id_foreign` FOREIGN KEY (`message_id`) REFERENCES `messages` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 SET character_set_client = @saved_cs_client;
@@ -318,11 +335,16 @@ CREATE TABLE `messages` (
   `conversation_id` bigint(20) unsigned NOT NULL,
   `role` enum('user','assistant') NOT NULL,
   `content` text NOT NULL,
+  `status` enum('completed','interrupted','failed','stopped') DEFAULT NULL,
+  `error_message` text DEFAULT NULL,
+  `credit_reservation_id` uuid DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `messages_conversation_id_foreign` (`conversation_id`),
-  CONSTRAINT `messages_conversation_id_foreign` FOREIGN KEY (`conversation_id`) REFERENCES `conversations` (`id`) ON DELETE CASCADE
+  KEY `messages_credit_reservation_id_foreign` (`credit_reservation_id`),
+  CONSTRAINT `messages_conversation_id_foreign` FOREIGN KEY (`conversation_id`) REFERENCES `conversations` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `messages_credit_reservation_id_foreign` FOREIGN KEY (`credit_reservation_id`) REFERENCES `credit_reservations` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 SET character_set_client = @saved_cs_client;
 SET @saved_cs_client     = @@character_set_client;
@@ -332,7 +354,7 @@ CREATE TABLE `migrations` (
   `migration` varchar(255) NOT NULL,
   `batch` int(11) NOT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=32 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=35 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 SET character_set_client = @saved_cs_client;
 SET @saved_cs_client     = @@character_set_client;
 SET character_set_client = utf8mb4;
@@ -486,6 +508,9 @@ INSERT INTO `migrations` VALUES
 (28,'2026_12_24_184803_add_liveness_to_credit_reservations_table',1),
 (29,'2026_12_24_184804_add_streaming_at_to_ai_queue_tickets_table',1),
 (30,'2026_12_25_010651_add_content_fulltext_index_to_document_chunks_table',1),
-(31,'2026_12_25_061233_add_document_dates_to_documents_table',1);
+(31,'2026_12_25_061233_add_document_dates_to_documents_table',1),
+(32,'2026_12_25_073441_add_answer_fields_to_messages_table',1),
+(33,'2026_12_25_073442_rebuild_message_sources_table_for_citations',1),
+(34,'2026_12_25_073443_add_tracking_to_ai_requests_table',1);
 COMMIT;
 SET AUTOCOMMIT=@OLD_AUTOCOMMIT;
