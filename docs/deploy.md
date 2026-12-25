@@ -313,3 +313,20 @@ systemctl start memo-ollama-warmup && journalctl -u memo-ollama-warmup -n 5   # 
 curl -s 127.0.0.1:11434/api/ps                                                  # llama3.2 : "context_length":4096
 ```
 Changer la taille : `LLM_CONTEXT_TOKENS` dans `shared/.env` (1024 à 131072 ; plus grand = plus de mémoire), `php artisan config:cache` dans `current`, puis `systemctl start memo-ollama-warmup`.
+
+## 12. Réponse du chat en direct : `flushpackets` (tâche 21.2)
+
+Sans réglage, `mod_proxy_fcgi` garde les morceaux de la réponse du chat par blocs d'environ 8 Ko : le texte arrive en quelques blocs au lieu de mot à mot. Le vhost HTTPS (`/etc/apache2/sites-available/000-default-le-ssl.conf`) contient donc, après le `<FilesMatch "\.php$">` :
+
+```apache
+<Proxy "unix:/run/php/memo_pme.sock|fcgi://localhost">
+    ProxySet flushpackets=on
+</Proxy>
+```
+
+Le nom du bloc est celui du travailleur du `SetHandler` (forme `unix:…|fcgi://localhost`). Appliqué le 25/12/2026, copie `000-default-le-ssl.conf.bak-20261225`. Procédure suivie (root) : copie `.bak`, modification, `apache2ctl configtest`, `sudo -u www-data php artisan ai:drain --wait=120`, `systemctl reload apache2`, `php artisan ai:drain --release`, `/up`, puis mesure dans Chrome (onglet Réseau : un morceau toutes les 0,2 à 0,4 s).
+
+Retour arrière : remettre la copie `.bak-20261225`, `apache2ctl configtest`, même vidage de la file puis `reload`. Le fichier est hors du dépôt : après toute réinstallation du vhost, ce bloc est à remettre.
+
+Vérification après un changement d'Apache ou de PHP-FPM : poser une question dans le chat et noter l'heure d'arrivée des morceaux (MutationObserver sur `[wire:stream=answer]`, ou onglet Réseau) : des blocs de 30 à 50 morceaux arrivant d'un coup signalent un tampon.
+
