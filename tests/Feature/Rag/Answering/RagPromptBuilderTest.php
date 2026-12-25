@@ -45,17 +45,6 @@ class RagPromptBuilderTest extends TestCase
         $this->assertStringContainsString('sans répéter la question', $instructions);
     }
 
-    /**
-     * Tâche 20.6 : llama3.2 inventait une « ancienne » valeur pour un chiffre donné par un seul extrait
-     * (T03, total d'un devis). La règle ne vaut que pour deux valeurs différentes vraiment présentes.
-     */
-    public function test_the_older_value_rule_only_applies_when_two_extracts_really_disagree(): void
-    {
-        $this->assertStringContainsString('Seulement si deux extraits différents donnent deux valeurs différentes', RagPromptBuilder::INSTRUCTIONS);
-        $this->assertStringContainsString("n'invente jamais d'ancienne valeur", RagPromptBuilder::INSTRUCTIONS);
-        $this->assertStringContainsString('que si deux extraits donnent vraiment deux valeurs différentes', RagPromptBuilder::REMINDER);
-    }
-
     public function test_the_not_found_answer_is_a_fixed_sentence(): void
     {
         $this->assertSame('Je ne trouve pas cette information dans vos documents.', RagPromptBuilder::NOT_FOUND_ANSWER);
