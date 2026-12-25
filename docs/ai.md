@@ -156,6 +156,8 @@ une ligne `INFO Variable ignorée` qui donne le nom de la variable et la valeur 
 | `RAG_RRF_K` | 60 | 1 à 1000 | constante de la fusion RRF |
 | `RAG_HYBRID_VECTOR_WEIGHT` | 1 | 0 à 10 (décimal) | poids de la recherche par le sens |
 | `RAG_HYBRID_KEYWORD_WEIGHT` | 1 | 0 à 10 (décimal) | poids des mots-clés (0 : sens seul) |
+| `RAG_SYNONYMS` | actif | `true` ou `false` | troisième liste de la fusion : mots-clés des équivalences du lexique (§ 19) |
+| `RAG_SYNONYMS_WEIGHT` | 1 | 0 à 10 (décimal) | poids de cette liste |
 
 Les noms et les valeurs d'exemple sont aussi dans `.env.example`.
 
@@ -551,6 +553,8 @@ Les deux recherches filtrent **chacune** par utilisateur dans leur propre requê
 | `RAG_RRF_K` | 60 | 1 à 1000 | constante de la fusion (plus elle est grande, plus les rangs se valent) |
 | `RAG_HYBRID_VECTOR_WEIGHT` | 1 | 0 à 10 | poids de la recherche par le sens |
 | `RAG_HYBRID_KEYWORD_WEIGHT` | 1 | 0 à 10 | poids des mots-clés (0 : recherche par le sens seule) |
+| `RAG_SYNONYMS` | actif | `true` ou `false` | liste des équivalences du lexique (tâche 20.6, § 19) |
+| `RAG_SYNONYMS_WEIGHT` | 1 | 0 à 10 | poids de cette liste dans la fusion |
 
 **Réglages de MariaDB : aucun changement.** Vérifiés sur 11.8 (production 11.8.9) : `innodb_ft_min_token_size` = 3 (« TVA » est indexé, « RH » non), liste de mots vides anglaise (les français sont retirés en PHP), pas de racinisation (« indemnité » ne trouve pas « indemnités »), accents et majuscules ignorés par l'interclassement `utf8mb4_unicode_ci` (« teletravail » trouve « télétravail »). Le banc ne montre aucun gain qui justifierait de toucher à la configuration du serveur.
 
@@ -564,7 +568,7 @@ Les deux recherches filtrent **chacune** par utilisateur dans leur propre requê
 | Hybride, sans section ni en-tête dans le texte embeddé | 88,2 % | 0,696 |
 
 - Questions de soutenance : S01 (délai de dépôt d'une note de frais) passe de la 5ᵉ place à la **3ᵉ** ; M01 reste 1ʳᵉ.
-- Synonymes : Y02, Y06 et Y07 (que le sens seul ratait) sont maintenant dans les 4 premiers ; Y03 (« travailler depuis chez moi » pour « télétravail ») reste raté par les deux recherches (aucun mot commun, et le modèle d'embeddings ne fait pas le lien).
+- Synonymes : Y02, Y06 et Y07 (que le sens seul ratait) sont maintenant dans les 4 premiers ; Y03 (« travailler depuis chez moi » pour « télétravail ») reste raté par les deux recherches (aucun mot commun, et le modèle d'embeddings ne fait pas le lien). **Résolu à la tâche 20.6 par le lexique de synonymes (§ 19).**
 - Autre question ratée : S02 (préavis de résiliation du contrat de maintenance), 4ᵉ par les mots-clés mais absente des 10 premiers par le sens, finit 9ᵉ.
 - La section et l'en-tête de tableau restent dans le texte embeddé : sans eux, le sens seul gagne (79,4 % au lieu de 73,5 %) mais l'hybride perd 6 points.
 
@@ -744,3 +748,38 @@ cas mixte, début « Je ne trouve pas de date précise » diffusé en entier, ph
 `DocumentReadinessTest`, `AiHistoryTest`.
 
 **Limite connue.** Si `EMBED_MODEL` change sans réindexation, les documents restent « prêts » (`indexed_at`) mais `VectorSearch` n'y trouve rien (filtre sur `embedding_model`) : la réponse est « je ne trouve pas ». La procédure de changement de modèle (§ 3) impose `documents:reindex --all` ; `DocumentReadiness` ne le détecte pas.
+
+## 19. Évaluation de bout en bout et synonymes (tâche 20.6)
+
+**Évaluation rejouable** (`scripts/rag-eval/e2e-eval.php`, `e2e-report.php`) : chaque question de `demo/corpus/questions.json` passe par la vraie chaîne
+`AskQuestion` (recherche hybride, prompt, génération, citations, « je ne trouve pas »), 5 essais par question, sur une base de banc `test_*` (refus de toute
+autre base). Pour chaque essai : bonne réponse (éléments attendus `answer` de `questions.json`, testés par `AnswerMatcher`), bonne source (document attendu
+cité, ou un document `alternatives` qui énonce le même fait), « introuvable » à raison ou à tort, citation inventée, temps du premier mot et total. Chiffres
+par passe, puis moyenne, écart-type et extrêmes (`RunStatistics`). `RegressionGate` : une amélioration n'est gardée que si S01, M01, A01, I01 et les 7 questions
+sans réponse ne régressent pas (un essai de tolérance, aucun pour I01, une question de soutenance qui perd un essai est rejouée 10 fois). 4 questions
+« gardées à part » (H01 à H04) vérifient la généralisation et ne servent jamais à régler. Classes dans `scripts/rag-eval/src/`, testées sans modèle
+(`tests/Unit/RagEval/`, `tests/Feature/RagEval/EndToEndRunnerTest`). Relecture du juge à la main : 1 erreur sur 10 essais.
+
+**Synonymes** (`App\Services\Rag\SynonymLexicon`) : 34 groupes d'équivalences générales d'une PME (télétravail / chez moi, repas / déjeuner, congé / vacances,
+salaire / paie…). Les équivalents des termes de la question (mots seuls) forment une **troisième liste** de la fusion RRF (`KeywordSearch::searchSynonyms()`,
+même filtre par compte que la recherche par mots-clés), à côté du sens et des mots de la question : mêlés aux mots de la question dans une seule requête, des
+équivalents fréquents passaient devant les vrais mots-clés (rappel en baisse). Aucun appel de modèle ni dépendance ; aucune requête quand la question ne contient
+aucun terme du lexique. Variables facultatives `RAG_SYNONYMS` (actif) et `RAG_SYNONYMS_WEIGHT` (1) : rien à ajouter au `.env` de production.
+
+| Mesure (llama3.2 local, 5 passes) | Avant | Avec synonymes |
+|---|---|---|
+| Bonne réponse (35 questions) | 76,0 % ± 2,6 | 76,6 % ± 1,3 |
+| Source correcte | 73,7 % ± 3,1 | 76,6 % ± 4,7 |
+| Questions sans réponse reconnues (7) | 100 % | 100 % |
+| Questions gardées à part (4) | 75 % | 90 % |
+| Y03 (« travailler depuis chez moi ») | 0/5 | 5/5 |
+| S01, M01, A01, I01 | 5/5 | 5/5 |
+
+**Essayé et rejeté** : deux réécritures de la règle « ancienne valeur » de la consigne (T03) : chacune fait inventer une réponse sur le document illisible
+(U01), la première fait aussi donner l'ancien plafond à M01 ; la consigne de la tâche 20.3 reste. Morceaux de 800 caractères avec 3 extraits : S02 toujours
+raté, 4 questions perdues ; `RAG_TOP_K` et `RAG_CHUNK_CHARACTERS` ne changent pas, aucune réindexation. Plus de candidats avant la fusion, poids des mots-clés
+1,5 : rappel égal ou en baisse.
+
+**Limites connues** : S02 (le passage du préavis n'entre pas dans les extraits), Y01 (le modèle choisit parfois l'ancienne valeur), une ancienne valeur parfois
+inventée à côté de la bonne (S07, T07), questions à plusieurs documents avec calcul (M02 à M05), lecture de tableaux (T04 à T06). Détail, tableau par question et
+coûts des pistes : `scripts/rag-eval/RAPPORT.md` § 16.
