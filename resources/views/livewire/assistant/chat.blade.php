@@ -1,0 +1,187 @@
+@php
+    use App\Enums\MessageStatus;
+    use App\Enums\NoSourcesReason;
+
+    $isBlocked = $blockingReason !== null;
+    $blockedCopy = $isBlocked ? __('assistant.chat.blocked.'.$blockingReason->value) : null;
+    $isPreparing = $blockingReason === NoSourcesReason::DocumentsPreparing;
+@endphp
+
+{{--
+    Page du chat (tâche 21.1). Un seul contrôleur Alpine (`chatPage`, resources/js/app.js) pour le défilement,
+    la saisie (Entrée, Maj+Entrée, hauteur, compteur) et le verrou d'envoi. Le serveur reste l'autorité :
+    validation, limites et droits sont ceux de `AskQuestion`. Les textes passent par des attributs data-*.
+--}}
+<div x-data="chatPage"
+     data-max-characters="{{ $maxCharacters }}"
+     data-has-messages="{{ $messages->isNotEmpty() ? 'true' : 'false' }}"
+     data-near-limit-message="{{ __('assistant.chat.near_limit') }}"
+     data-over-limit-message="{{ __('assistant.chat.over_limit') }}"
+     x-on:conversation-opened.window="openConversation($event)"
+     x-on:scroll.window.passive="updateFollowing()"
+     @if ($isPreparing) wire:poll.5s @endif
+     class="flex min-h-[calc(100dvh-8rem)] flex-col lg:min-h-[calc(100dvh-9rem)]">
+    <x-page-header :title="__('assistant.chat.assistant')" :description="__('assistant.chat.description')">
+        @if ($conversationId !== null)
+            <x-slot:actions>
+                <x-button variant="secondary" size="sm" :href="route('assistant')">
+                    <x-icon name="plus-circle" size="size-4" />
+                    {{ __('assistant.chat.new_conversation') }}
+                </x-button>
+            </x-slot:actions>
+        @endif
+    </x-page-header>
+
+    <section class="mx-auto flex w-full max-w-3xl flex-1 flex-col" aria-labelledby="conversation-title">
+        <h2 id="conversation-title" class="sr-only">{{ __('assistant.chat.conversation') }}</h2>
+
+        {{-- États vides : aucun document, documents en préparation ou en échec, première question. --}}
+        @if ($messages->isEmpty())
+            @if ($isBlocked)
+                <div class="my-auto py-10">
+                    <x-empty-state :icon="$isPreparing ? 'clock' : 'document-text'" :title="$blockedCopy['title']">
+                        {{ $blockingReason->message() }}
+                        <x-slot:actions>
+                            <x-button :href="route('documents.index')" variant="{{ $isPreparing || $blockingReason === NoSourcesReason::DocumentsUnusable ? 'secondary' : 'primary' }}">
+                                {{ $blockedCopy['action'] }}
+                            </x-button>
+                        </x-slot:actions>
+                    </x-empty-state>
+                </div>
+            @else
+                <div class="my-auto py-10" x-show="!sending">
+                    <x-empty-state icon="chat-bubble-left-right" :title="__('assistant.chat.first_question.title')" :bordered="false">
+                        {{ __('assistant.chat.first_question.text') }}
+                    </x-empty-state>
+
+                    <ul class="mx-auto mt-2 grid max-w-xl grid-cols-1 gap-2" aria-label="{{ __('assistant.chat.first_question.examples_label') }}">
+                        @foreach ($examples as $example)
+                            <li wire:key="example-{{ $loop->index }}">
+                                <button type="button" data-question="{{ $example }}" x-on:click="useExample($event)"
+                                        class="min-h-11 w-full rounded-card border border-line-strong bg-surface px-4 py-2.5 text-left text-sm text-ink transition-colors hover:bg-hover lg:min-h-10">
+                                    {{ $example }}
+                                </button>
+                            </li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
+        @endif
+
+        {{-- Le fil : annoncé par les lecteurs d'écran quand un message s'ajoute. --}}
+        <ol x-ref="log" role="log" aria-live="polite" aria-relevant="additions" aria-label="{{ __('assistant.chat.conversation') }}"
+            class="flex flex-col gap-6 py-6">
+            @if ($hasOlderMessages)
+                <li wire:key="older-messages" class="text-center text-xs text-muted">{{ __('assistant.chat.older_hidden', ['count' => $messageLimit]) }}</li>
+            @endif
+
+            @foreach ($messages as $message)
+                @if ($message->role === \App\Enums\MessageRole::User)
+                    <li wire:key="message-{{ $message->id }}" data-role="user" class="flex flex-col items-end gap-1">
+                        <span class="text-xs font-medium text-muted">{{ __('assistant.chat.you') }}</span>
+                        <div class="max-w-[85%] rounded-card rounded-br-sm bg-accent px-4 py-3 text-base leading-relaxed whitespace-pre-line text-on-accent wrap-anywhere">{{ $message->content }}</div>
+                    </li>
+                @else
+                    <li wire:key="message-{{ $message->id }}" data-role="assistant" class="flex flex-col items-start gap-1">
+                        <span class="text-xs font-medium text-muted">{{ __('assistant.chat.assistant') }}</span>
+                        <div class="max-w-[85%] min-w-0 space-y-3 rounded-card rounded-bl-sm border border-line bg-surface-muted px-4 py-3 text-base leading-relaxed text-ink">
+                            @if (filled($message->content))
+                                <p class="whitespace-pre-line wrap-anywhere">{{ $message->content }}</p>
+                            @endif
+
+                            @if ($message->status === MessageStatus::Failed)
+                                <x-alert type="error" role="note">{{ $message->error_message ?? __('assistant.errors.unexpected') }}</x-alert>
+                            @elseif ($message->status === MessageStatus::Interrupted)
+                                <x-alert type="warning" role="note">{{ __('assistant.chat.interrupted') }} {{ $message->error_message }}</x-alert>
+                            @elseif ($message->status === MessageStatus::Stopped)
+                                <p class="text-sm text-muted">{{ __('assistant.chat.stopped') }}</p>
+                            @endif
+                        </div>
+                    </li>
+                @endif
+            @endforeach
+
+            {{-- Pendant l'envoi : la question tout de suite, puis l'attente de la réponse (remplacées par le vrai fil). --}}
+            <li wire:key="pending-question" x-show="sending" x-cloak class="flex flex-col items-end gap-1">
+                <span class="text-xs font-medium text-muted">{{ __('assistant.chat.you') }}</span>
+                <div class="max-w-[85%] rounded-card rounded-br-sm bg-accent px-4 py-3 text-base leading-relaxed whitespace-pre-line text-on-accent wrap-anywhere" x-text="pendingQuestion"></div>
+            </li>
+            <li wire:key="pending-answer" x-show="sending" x-cloak class="flex flex-col items-start gap-1">
+                <span class="text-xs font-medium text-muted">{{ __('assistant.chat.assistant') }}</span>
+                <div role="status" class="flex items-center gap-2 rounded-card rounded-bl-sm border border-line bg-surface-muted px-4 py-3 text-sm text-muted">
+                    <span data-loading class="inline-flex"><span class="button-spinner" aria-hidden="true"></span></span>
+                    {{ __('assistant.chat.thinking') }}
+                </div>
+            </li>
+        </ol>
+    </section>
+
+    {{-- Zone de saisie : collée au bas de la fenêtre pendant que le fil défile. --}}
+    <div class="sticky bottom-0 z-10 -mx-4 mt-auto bg-canvas px-4 pt-3 pb-4 sm:-mx-6 sm:px-6 lg:-mx-10 lg:bg-surface lg:px-10">
+        <div class="mx-auto w-full max-w-3xl">
+            @if ($isBlocked && $messages->isNotEmpty())
+                <x-alert type="info" class="mb-3">
+                    {{ $blockingReason->message() }}
+                    <a href="{{ route('documents.index') }}" class="link">{{ $blockedCopy['action'] }}</a>
+                </x-alert>
+            @endif
+
+            <div class="mb-2 flex justify-center">
+                <button type="button" x-show="!following" x-cloak x-on:click="jumpToLatest()"
+                        class="inline-flex min-h-11 items-center gap-2 rounded-full border border-line-strong bg-surface px-4 py-1.5 text-sm font-medium text-ink shadow-md transition-colors hover:bg-hover lg:min-h-9">
+                    <x-icon name="arrow-down" size="size-4" />
+                    {{ __('assistant.chat.jump_to_latest') }}
+                </button>
+            </div>
+
+            @if ($isBlocked)
+                <div class="flex items-end gap-2">
+                    <label for="question" class="sr-only">{{ __('assistant.chat.question_label') }}</label>
+                    <textarea id="question" rows="1" disabled placeholder="{{ __('assistant.chat.blocked.placeholder') }}"
+                              aria-describedby="question-hint" class="form-control min-w-0 flex-1 resize-none"></textarea>
+                    <x-button type="button" disabled>
+                        <x-icon name="paper-airplane" size="size-4" />
+                        <span class="sr-only sm:not-sr-only">{{ __('assistant.chat.send') }}</span>
+                    </x-button>
+                </div>
+                <p id="question-hint" class="mt-2 text-xs text-muted">{{ __('assistant.chat.blocked.composer') }}</p>
+            @else
+                <form x-on:submit.prevent="submit()" novalidate>
+                    <label for="question" class="sr-only">{{ __('assistant.chat.question_label') }}</label>
+
+                    <div class="flex items-end gap-2">
+                        <div class="chat-input min-w-0 flex-1" data-replicated-value="{{ $question }}" x-bind:data-replicated-value="mirror">
+                            <textarea id="question" name="question" rows="1" wire:model="question" x-ref="input" x-bind:readonly="sending"
+                                      x-on:input="onInput()" x-on:keydown.enter="onEnter($event)"
+                                      placeholder="{{ __('assistant.chat.placeholder') }}" autocomplete="off"
+                                      aria-describedby="question-hint @error('question') question-error @enderror"
+                                      @error('question') aria-invalid="true" @enderror
+                                      class="form-control resize-none"></textarea>
+                        </div>
+
+                        <x-button type="submit" x-bind:disabled="blocked" x-bind:data-loading="loadingState">
+                            <x-icon name="paper-airplane" size="size-4" />
+                            <span class="sr-only sm:not-sr-only">{{ __('assistant.chat.send') }}</span>
+                        </x-button>
+                    </div>
+
+                    <div class="mt-2 flex items-start justify-between gap-3 text-xs text-muted">
+                        <p id="question-hint" class="hidden sm:block">{{ __('assistant.chat.hint') }}</p>
+                        <p x-show="showCounter" x-cloak class="ml-auto tabular-nums">
+                            <span x-show="!overLimit" x-text="counterText"></span>
+                            <span x-show="overLimit" class="font-medium text-danger" x-text="counterText"></span>
+                        </p>
+                        <p class="sr-only" role="status" x-text="limitStatus"></p>
+                    </div>
+
+                    @error('question')
+                        <p id="question-error" role="alert" class="mt-2 flex items-start gap-1.5 text-sm text-danger">
+                            <x-icon name="exclamation-circle" size="size-4 mt-0.5" />
+                            <span>{{ $message }}@if ($needsCredits) <a href="{{ route('credits.index') }}" class="link">{{ __('assistant.chat.buy_requests') }}</a>@endif</span>
+                        </p>
+                    @enderror
+                </form>
+            @endif
+        </div>
+    </div>
+</div>
