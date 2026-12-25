@@ -12,7 +12,9 @@ namespace App\Enums;
  * - arrêt demandé par l'utilisateur : rendue s'il n'a reçu aucun mot, gardée sinon (le modèle
  *   a déjà travaillé).
  *
- * « Je ne trouve pas » sera ajouté par la tâche 20.5.
+ * - « je ne trouve pas » (tâche 20.5) : rendue, que le modèle ait dit la phrase (NotFound, ses tokens
+ *   restent dans ai_requests) ou qu'aucun extrait n'ait pu être cherché ou trouvé (NoSources, le modèle
+ *   n'est pas appelé). L'utilisateur n'a reçu aucune information.
  */
 enum AnswerOutcome: string
 {
@@ -22,6 +24,8 @@ enum AnswerOutcome: string
     case Interrupted = 'interrupted';
     case StoppedBeforeText = 'stopped_before_text';
     case StoppedAfterText = 'stopped_after_text';
+    case NotFound = 'not_found';
+    case NoSources = 'no_sources';
 
     public static function fromAnswer(string $text): self
     {
@@ -45,7 +49,23 @@ enum AnswerOutcome: string
     {
         return match ($this) {
             self::Answered, self::StoppedAfterText => true,
-            self::EmptyAnswer, self::Failed, self::Interrupted, self::StoppedBeforeText => false,
+            self::EmptyAnswer, self::Failed, self::Interrupted, self::StoppedBeforeText, self::NotFound, self::NoSources => false,
         };
+    }
+
+    /**
+     * Faux : le modèle n'a pas été appelé (aucun extrait à lui donner) : ni requête IA, ni ligne `ai.request`.
+     */
+    public function calledModel(): bool
+    {
+        return $this !== self::NoSources;
+    }
+
+    /**
+     * Faux : les extraits envoyés ne sont ni gardés ni montrés (réponse « je ne trouve pas »).
+     */
+    public function showsSources(): bool
+    {
+        return ! in_array($this, [self::NotFound, self::NoSources], true);
     }
 }

@@ -98,7 +98,9 @@ class AnswerRecorder
             ]);
         }
 
-        $this->activity->record(ActivityAction::AiRequest, $progress->user);
+        if ($outcome->calledModel()) {
+            $this->activity->record(ActivityAction::AiRequest, $progress->user);
+        }
 
         return $message;
     }
@@ -115,11 +117,14 @@ class AnswerRecorder
         ]);
         $conversation->messages()->save($message);
 
-        if (trim($progress->receivedText) !== '') {
+        if (trim($progress->receivedText) !== '' && $outcome->showsSources()) {
             $this->writeSources($message, $progress, $citations);
         }
 
-        $this->writeRequest($message, $progress, $outcome, $citations);
+        if ($outcome->calledModel()) {
+            $this->writeRequest($message, $progress, $outcome, $citations);
+        }
+
         $conversation->touch();
 
         return $message;
@@ -190,7 +195,7 @@ class AnswerRecorder
             AnswerOutcome::Failed, AnswerOutcome::Interrupted => $progress->failure === null
                 ? __('assistant.errors.unexpected')
                 : AskQuestionErrorMessage::for($progress->failure),
-            AnswerOutcome::Answered, AnswerOutcome::StoppedBeforeText, AnswerOutcome::StoppedAfterText => null,
+            AnswerOutcome::Answered, AnswerOutcome::StoppedBeforeText, AnswerOutcome::StoppedAfterText, AnswerOutcome::NotFound, AnswerOutcome::NoSources => null,
         };
     }
 
@@ -210,6 +215,7 @@ class AnswerRecorder
         $lastSpace = mb_strrpos($cut, ' ');
         $words = $lastSpace === false ? $cut : mb_substr($cut, 0, $lastSpace);
 
-        return rtrim($words, " ,;:.-\u{00A0}").'…';
+        // Par caractères, pas par octets : rtrim() avec « \u{00A0} » (C2 A0) coupait l'octet A0 de « à » (C3 A0).
+        return (preg_replace('/[\s,;:.\-]+$/u', '', $words) ?? $words).'…';
     }
 }

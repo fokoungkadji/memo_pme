@@ -23,6 +23,7 @@ class AnswerRecordingMigrationTest extends TestCase
     use DatabaseTruncation, TruncatesTablesAfterEach;
 
     private const MIGRATIONS = [
+        'database/migrations/2026_12_25_120000_add_not_found_status_to_messages_table.php',
         'database/migrations/2026_12_25_073443_add_tracking_to_ai_requests_table.php',
         'database/migrations/2026_12_25_073442_rebuild_message_sources_table_for_citations.php',
         'database/migrations/2026_12_25_073441_add_answer_fields_to_messages_table.php',
@@ -69,6 +70,31 @@ class AnswerRecordingMigrationTest extends TestCase
         $this->assertSame(0, DB::table('message_sources')->count());
         $this->assertDatabaseHas('messages', ['id' => $answer->id]);
         $this->assertDatabaseHas('ai_requests', ['id' => $aiRequest->id]);
+    }
+
+    public function test_the_not_found_status_migration_rolls_back_to_completed_and_replays(): void
+    {
+        $notFound = Message::factory()->assistant()->create();
+        DB::table('messages')->where('id', $notFound->id)->update(['status' => 'not_found']);
+        $stopped = Message::factory()->assistant()->create();
+        DB::table('messages')->where('id', $stopped->id)->update(['status' => 'stopped']);
+
+        $this->assertSame(0, Artisan::call('migrate:rollback', ['--path' => [self::MIGRATIONS[0]], '--force' => true]));
+
+        $this->assertSame('completed', DB::table('messages')->where('id', $notFound->id)->value('status'), 'Le texte reste lisible dans l’ancien format.');
+        $this->assertSame('stopped', DB::table('messages')->where('id', $stopped->id)->value('status'));
+        $this->assertSame(
+            "enum('completed','interrupted','failed','stopped')",
+            collect(DB::select("SHOW COLUMNS FROM messages LIKE 'status'"))->first()->Type,
+        );
+
+        $this->assertSame(0, Artisan::call('migrate', ['--force' => true]));
+
+        DB::table('messages')->where('id', $notFound->id)->update(['status' => 'not_found']);
+        $this->assertSame('not_found', DB::table('messages')->where('id', $notFound->id)->value('status'));
+        $column = collect(DB::select("SHOW COLUMNS FROM messages LIKE 'status'"))->first();
+        $this->assertSame('YES', $column->Null, 'La colonne reste facultative.');
+        $this->assertSame(['id', 'conversation_id', 'role', 'content', 'status'], array_slice(Schema::getColumnListing('messages'), 0, 5), 'La colonne reste après content.');
     }
 
     public function test_the_tokens_and_the_cost_of_a_request_can_be_empty(): void

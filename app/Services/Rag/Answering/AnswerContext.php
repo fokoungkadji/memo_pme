@@ -70,6 +70,14 @@ final readonly class AnswerContext
         return $this->copy(['answerText' => $answerText, 'generation' => $generation]);
     }
 
+    /**
+     * Texte d'une réponse donnée sans appeler le modèle (aucun extrait) : le message de la cause.
+     */
+    public function withAnswerText(string $answerText): self
+    {
+        return $this->copy(['answerText' => $answerText]);
+    }
+
     public function withOutcome(AnswerOutcome $outcome): self
     {
         return $this->copy(['outcome' => $outcome]);

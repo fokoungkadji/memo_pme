@@ -4,6 +4,8 @@ namespace App\Services\Rag\Answering;
 
 use App\Enums\AnswerOutcome;
 use App\Enums\AnswerStage;
+use App\Enums\NoSourcesReason;
+use App\Enums\NotFoundKind;
 use App\Enums\ReservationPhase;
 use App\Exceptions\InsufficientCreditsException;
 use App\Exceptions\QuestionAlreadyInProgressException;
@@ -16,6 +18,8 @@ use App\Services\Rag\Answering\Contracts\AnswerGenerator;
 use App\Services\Rag\Answering\Contracts\ChunkRetriever;
 use App\Services\Rag\Answering\Contracts\PromptBuilder;
 use App\Services\Rag\Answering\Events\AnswerEvent;
+use App\Services\Rag\Answering\Events\AnswerTextCorrected;
+use App\Services\Rag\Answering\Events\NotFoundAnswered;
 use App\Services\Rag\Answering\Events\QuestionSaved;
 use App\Services\Rag\Answering\Events\SourcesCited;
 use App\Services\Rag\Answering\Events\SourcesFound;
@@ -71,6 +75,8 @@ class AskQuestion
         private readonly AnswerGenerator $generator,
         private readonly CitationParser $citations,
         private readonly AnswerRecorder $recorder,
+        private readonly DocumentReadiness $readiness,
+        private readonly NotFoundAnswer $notFound,
     ) {}
 
     /**
@@ -151,9 +157,21 @@ class AskQuestion
             $context = $context->withConversationId($saved->conversation->id);
             yield new QuestionSaved($saved->conversation->id, $saved->message->id);
 
+            // Aucun document prêt : inutile d'appeler l'IA (ni embedding, ni modèle), la requête est rendue.
+            $blocking = $this->readiness->blockingReason($context->user);
+
+            if ($blocking !== null) {
+                return yield from $this->answerWithoutModel($context, $progress, $blocking);
+            }
+
             yield new StageReached(AnswerStage::Searching);
             $context = $context->withQueryVector($this->embedder->embed($context->question));
             $context = $context->withMatches($this->retriever->retrieve($context));
+
+            if ($context->matches === []) {
+                return yield from $this->answerWithoutModel($context, $progress, NoSourcesReason::NothingFound);
+            }
+
             $context = $context->withPrompt($this->promptBuilder->build($context));
             $progress->sources = $context->sources;
             // Seulement les morceaux transmis au modèle : jamais une source qu'il n'a pas lue.
@@ -163,19 +181,60 @@ class AskQuestion
             $this->signOfLife($reservation, $progress, ReservationPhase::Queued);
             $stream = $this->generator->generate($context, $waiting);
 
+            // Le début du flux est retenu tant qu'il pourrait devenir la phrase « je ne trouve pas » :
+            // elle n'est alors jamais diffusée. Un début qui s'en écarte est diffusé en entier. Seul le texte
+            // diffusé compte pour l'issue (arrêt, erreur) et pour le premier mot : l'utilisateur n'a rien vu du reste.
+            $held = '';
+            $holding = true;
+
             foreach ($stream as $chunk) {
                 $this->signOfLife($reservation, $progress, ReservationPhase::Streaming);
-                $progress->receivedText .= $chunk->text;
-                if ($chunk->text !== '') {
-                    $progress->markFirstText();
+
+                if (! $holding) {
+                    $progress->receivedText .= $chunk->text;
+                    if ($chunk->text !== '') {
+                        $progress->markFirstText();
+                    }
+                    yield new TextDelta($chunk->text);
+
+                    continue;
                 }
-                yield new TextDelta($chunk->text);
+
+                $held .= $chunk->text;
+
+                if (! $this->notFound->couldStillBecomePhrase($held)) {
+                    $holding = false;
+                    $progress->receivedText .= $held;
+                    $progress->markFirstText();
+                    yield new TextDelta($held);
+                }
             }
 
             $progress->generation = $stream->getReturn();
-            $progress->outcome = AnswerOutcome::fromAnswer($progress->receivedText);
-            // Enregistré AVANT le dernier événement : le contexte rendu porte l'identifiant de la réponse.
+            $fullText = $progress->receivedText.($holding ? $held : '');
+            $reading = $this->notFound->read($fullText);
+
+            if ($holding && $held !== '' && $reading->kind !== NotFoundKind::Exact) {
+                $progress->receivedText = $fullText;
+                if (trim($held) !== '') {
+                    $progress->markFirstText();
+                }
+                yield new TextDelta($held);
+            }
+
+            // Phrase canonique, ou réponse sans sa phrase finale : c'est ce texte qui est enregistré.
+            $progress->receivedText = $reading->text;
+            $progress->outcome = $reading->kind === NotFoundKind::Exact
+                ? AnswerOutcome::NotFound
+                : AnswerOutcome::fromAnswer($progress->receivedText);
+            // Enregistré AVANT le dernier événement : le contexte rendu porte l'identifiant de la réponse.
             $this->finishOnce($progress);
+
+            if ($reading->kind === NotFoundKind::Exact) {
+                yield new NotFoundAnswered($reading->text);
+            } elseif ($reading->kind === NotFoundKind::Trailing) {
+                yield new AnswerTextCorrected($reading->text);
+            }
 
             if ($progress->outcome === AnswerOutcome::Answered) {
                 yield new SourcesCited($this->citedSources($progress));
@@ -193,6 +252,27 @@ class AskQuestion
         } finally {
             $this->finishOnce($progress);
         }
+    }
+
+    /**
+     * « Je ne trouve pas » sans appeler le modèle (aucun document prêt, ou aucun passage trouvé) : la
+     * requête est rendue, la réponse enregistrée (statut `not_found`, sans extrait, sans requête IA).
+     *
+     * @return Generator<int, AnswerEvent, mixed, AnswerContext>
+     */
+    private function answerWithoutModel(AnswerContext $context, AnswerProgress $progress, NoSourcesReason $reason): Generator
+    {
+        $message = $reason->message();
+        $progress->receivedText = $message;
+        $progress->outcome = AnswerOutcome::NoSources;
+        $this->finishOnce($progress);
+
+        yield new NotFoundAnswered($message, $reason);
+
+        return $context
+            ->withAnswerText($message)
+            ->withOutcome(AnswerOutcome::NoSources)
+            ->withAnswerMessageId($progress->answerMessageId);
     }
 
     /**

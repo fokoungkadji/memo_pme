@@ -16,8 +16,11 @@ use App\Ai\Data\GenerationOptions;
 use App\Ai\Data\GenerationResult;
 use App\Ai\Data\TextChunk;
 use App\Models\User;
+use App\Services\Rag\Answering\AnswerContext;
 use App\Services\Rag\Answering\AskQuestion;
+use App\Services\Rag\Answering\Contracts\ChunkRetriever;
 use App\Services\Rag\Answering\Events\TextDelta;
+use App\Services\Rag\ChunkMatch;
 use Illuminate\Contracts\Console\Kernel;
 
 require __DIR__.'/../../vendor/autoload.php';
@@ -40,6 +43,15 @@ $app->instance(TextGenerator::class, new class implements TextGenerator
         sleep(120);
 
         return new GenerationResult('Premier mot', 'hang', 1, 1, 0);
+    }
+});
+
+// Un passage trouvé d'avance : sans passage, la question est refusée avant le modèle (tâche 20.5).
+$app->instance(ChunkRetriever::class, new class implements ChunkRetriever
+{
+    public function retrieve(AnswerContext $context): array
+    {
+        return [new ChunkMatch(1, 1, 'Note de frais', 0, 'Le plafond des repas est de 25 euros.', 0, 37, null, 0.2)];
     }
 });
 

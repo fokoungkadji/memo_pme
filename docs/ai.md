@@ -663,6 +663,7 @@ la source garde son titre, son numéro et ses positions et s'affiche « Document
 | `interrupted` (texte partiel gardé) | `Interrupted` | rendue |
 | `stopped` | `StoppedAfterText` | gardée |
 | `stopped` | `StoppedBeforeText` | rendue |
+| `not_found` | `NotFound` (le modèle dit la phrase), `NoSources` (modèle non appelé) | rendue (§ 18) |
 
 La réservation est réglée AVANT l'enregistrement de la réponse (la règle des crédits ne dépend jamais de l'écriture en base) ;
 `recordAnswer()` ne lève jamais d'exception (elle est rapportée par `report()`), donc une panne de la base ne coûte pas de requête.
@@ -680,5 +681,66 @@ Pour chacune : conversation, deux messages, réservation reliée, quatre sources
 mot de la question ni de la réponse. Un document cité supprimé ensuite : ses sources passent à NULL, titre, numéro et positions restent.
 Un autre compte : `ModelNotFoundException` (404), aucune réservation.
 
-**Limite pour la tâche 20.5** : A01 est enregistrée `completed` (la requête est confirmée) et ses extraits sont stockés non cités ;
-le traitement de « je ne trouve pas » (requête rendue, extraits masqués) est la tâche 20.5.
+**Réponse « je ne trouve pas »** : traitée par la tâche 20.5, voir § 18 (statut `not_found`, requête rendue, aucun extrait gardé).
+
+## 18. La réponse « je ne trouve pas » (tâche 20.5)
+
+Aucun seuil de distance ne sépare les questions sans réponse (§ 13) : c'est le modèle qui dit qu'il ne trouve pas, avec la phrase fixe
+`RagPromptBuilder::NOT_FOUND_ANSWER`. La tâche 20.5 fait de cette réponse un résultat à part entière. **Aucune variable d'environnement,
+aucune modification de la consigne.**
+
+**Trois cas sans appel au modèle** (`DocumentReadiness`, une requête de comptage AVANT l'embedding ; puis la recherche) : la requête est rendue,
+la réponse est enregistrée `not_found` avec le message de la cause, sans extrait, sans ligne `ai_requests` ni `ai.request` (aucune requête IA).
+
+| Cas | Test | Message (`lang/fr/assistant.php`, `not_found.*`) |
+|---|---|---|
+| aucun document | le compte n'en a pas | Vous n’avez encore aucun document. Déposez-en depuis la page Documents… |
+| en préparation | aucun document prêt, au moins un en extraction ou indexation | Vos documents sont en cours de préparation, réessayez dans quelques instants. |
+| inutilisables | aucun prêt, aucun en préparation (tous en échec) | Aucun de vos documents n’a pu être préparé. Ouvrez la page Documents… |
+| rien trouvé | documents prêts mais la recherche ne rend aucun morceau | Je ne trouve pas cette information dans vos documents. |
+
+Un document est « prêt » quand `indexed_at` est renseigné (comme `VectorSearch`). **Cas mixte : dès qu'un document est prêt, la recherche se fait
+normalement sur les documents prêts**, même si d'autres sont en préparation ou en échec. Le cas « rien trouvé » est rare : la recherche vectorielle
+rend toujours les plus proches voisins quand le compte a un morceau prêt.
+
+**Quand le modèle dit la phrase** (`NotFoundAnswer`) : la réponse est « introuvable » seulement si elle est ENTIÈREMENT la phrase, après normalisation
+(minuscules, ni ponctuation ni guillemets, espaces ramenés à un) ; une citation seule (`[1]`) ou un « Réponse : » devant la phrase ne changent rien. Une phrase au
+milieu d'un texte, ou continuée (« …documents sur les congés »), ne compte pas. Une **vraie réponse suivie de la phrase** garde sa réponse et perd la
+phrase finale (enregistrée sans elle ; événement `AnswerTextCorrected`). **Autres formulations : non reconnues** (voir la mesure).
+
+**Flux.** Le début du flux est retenu tant qu'il pourrait devenir la phrase (`couldStillBecomePhrase`) : une phrase « introuvable » qui commence la réponse n'est pas
+diffusée, l'événement final `NotFoundAnswered` porte le texte (si elle commence par un libellé, « Réponse : », elle l'a été et l'interface la remplace). Seul le texte
+diffusé compte pour l'issue d'un arrêt ou d'une erreur et pour le délai du premier mot : un arrêt pendant la retenue rend la requête. Un début qui s'en écarte (« Je ne trouve pas de date précise, mais… ») est diffusé en
+entier, sans perdre un caractère (testé). La phrase finale d'une vraie réponse, elle, est déjà diffusée : **le chat (tâche 21) doit remplacer le texte
+affiché par `AnswerTextCorrected::$text`, et masquer les extraits annoncés par `SourcesFound` à la réception de `NotFoundAnswered`.**
+
+**Enregistrement et crédit.** `AnswerOutcome::NotFound` (modèle) et `NoSources` (modèle non appelé) : `keepsRequest()` est faux, la requête est rendue
+(l'utilisateur n'a reçu aucune information, et un faux « introuvable » ne se paie pas). `messages.status = not_found` (migration de l'enum),
+`message_sources` vide, tokens gardés dans `ai_requests` pour le suivi des coûts (tâche 22) avec `status = not_found`. Contre-argument noté : le calcul a eu
+lieu (15 à 30 s de CPU), donc des questions hors sujet répétées sont gratuites ; elles restent bornées par 5 questions par minute et une seule réservation à la fois.
+API : `GET /ai/history` expose `status` (`completed`, `interrupted`, `failed`, `stopped`, `not_found`, null pour les anciennes lignes), `docs/api.md`.
+
+**Mesure réelle** (Ollama local, llama3.2, `RAG_TOP_K=4`, 3 essais par question ; `scripts/rag-eval/prompt-eval.php --questions=all --runs=3`).
+
+| | Essais | Phrase exacte | Phrase après une vraie réponse | Autre refus pur |
+|---|---|---|---|---|
+| 7 questions sans réponse | 21 | **21 (100 %)**, A01 3/3 | 0 | 0 |
+| scan sans texte lisible (U01) | 3 | 3 | 0 | 0 |
+| 35 questions avec réponse | 105 | **4 « introuvable » (1ʳᵉ mesure), 7 (2ᵉ mesure, avec la vraie chaîne)** | 3 puis 5 (retirée, réponse gardée) | 1 (Y03) |
+
+Les faux « introuvable » viennent de **S02 et Y03**, deux limites de recherche déjà connues (§ 15), pas d'un excès de prudence du modèle :
+- **S02** (préavis de résiliation du contrat de maintenance) : **le morceau qui contient le préavis n'est pas parmi les 4 extraits envoyés.** Diagnostic : il existe (« Article 7. Résiliation »,
+  441 caractères), mais il arrive au rang 12 de la recherche par le sens et au rang 4 des mots-clés, et n'entre pas dans les 4 retenus après fusion. Le modèle ne voit que
+  l'article 1, une fiche de poste et un compte rendu : son « je ne trouve pas » est juste. La piste (morceaux de 800 caractères, 3 extraits) est la tâche 20.6.
+- **Y03** (« travailler depuis chez moi » pour « télétravail ») : synonyme pur, non résolu (§ 13).
+- M05, essai 3 : un seul faux refus sur les 99 essais des autres questions (variation du modèle, pas reproduite aux autres essais).
+
+Les chiffres sont gardés tels quels : 4 sur 105 à la première mesure, 7 sur 105 à la seconde (la génération varie d'un passage à l'autre ; Y03 passe de 1 à 3 essais).
+Hors S02 et Y03, 1 faux refus sur 99. **Autres formulations** : aucune sur les 7 questions sans réponse ; un seul refus pur différent sur les questions avec réponse
+(Y03, « Non, il n'y a pas d'information… ») : **pas de variante reconnue** (faux positifs possibles, aucun gain mesuré).
+
+Tests : `NotFoundAnswerTest` (ponctuation, casse, guillemets, phrase au milieu ou à la fin, début retenu), `NotFoundAnswerFlowTest` (trois cas sans modèle,
+cas mixte, début « Je ne trouve pas de date précise » diffusé en entier, phrase finale retirée, statut, crédit rendu, aucun extrait, tokens gardés),
+`DocumentReadinessTest`, `AiHistoryTest`.
+
+**Limite connue.** Si `EMBED_MODEL` change sans réindexation, les documents restent « prêts » (`indexed_at`) mais `VectorSearch` n'y trouve rien (filtre sur `embedding_model`) : la réponse est « je ne trouve pas ». La procédure de changement de modèle (§ 3) impose `documents:reindex --all` ; `DocumentReadiness` ne le détecte pas.

@@ -213,9 +213,11 @@ class AnswerRecordingTest extends TestCase
         $this->assertEquals(new SourcesCited([]), $events[array_key_last($events)]);
     }
 
-    public function test_an_answer_without_any_excerpt_is_recorded_without_sources(): void
+    public function test_an_answer_whose_excerpts_were_all_dropped_by_the_budget_is_recorded_without_sources(): void
     {
-        $this->useSteps(retriever: new LoggingRetriever($this->log, []));
+        // Sans aucun passage trouvé, la question n'arrive plus au modèle (tâche 20.5) : seul un budget de
+        // tokens qui écarte tous les morceaux donne encore une réponse sans extrait.
+        $this->app->instance(PromptBuilder::class, new LoggingPromptBuilder($this->log, keep: 0));
 
         $context = app(AskQuestion::class)->ask($this->user, self::QUESTION);
 
@@ -474,6 +476,33 @@ class AnswerRecordingTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('/\s…$/u', $title);
     }
 
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function questionsCutNextToAnAccentedCharacter(): array
+    {
+        return [
+            'mot terminé par « à » avant la coupe' => [str_repeat('a', 50).'à bbbbbbbb cccccccccc', str_repeat('a', 50).'à…'],
+            'mot terminé par « é » avant la coupe' => [str_repeat('a', 50).'é bbbbbbbb cccccccccc', str_repeat('a', 50).'é…'],
+            'coupe juste après un « à », sans espace' => [str_repeat('a', 59).'à suite de la question', str_repeat('a', 59).'à…'],
+            'mot accentué plus long que le titre' => [str_repeat('é', 70), str_repeat('é', 60).'…'],
+            'caractère sur quatre octets à la coupe' => [str_repeat('a', 57).'😀😀😀 suite de la question', str_repeat('a', 57).'😀😀😀…'],
+        ];
+    }
+
+    #[DataProvider('questionsCutNextToAnAccentedCharacter')]
+    public function test_a_title_cut_next_to_an_accented_character_stays_valid_utf8_and_the_answer_is_recorded(string $question, string $expectedTitle): void
+    {
+        // « à » vaut les octets C3 A0 : un rtrim() sur les octets de l'espace insécable (C2 A0) en
+        // emportait un et laissait un C3 isolé, que MariaDB refuse (la réponse n'était pas enregistrée).
+        app(AskQuestion::class)->ask($this->user, $question);
+
+        $title = (string) Conversation::query()->sole()->title;
+        $this->assertTrue(mb_check_encoding($title, 'UTF-8'));
+        $this->assertSame($expectedTitle, $title);
+        $this->assertSame(1, Message::query()->where('role', MessageRole::Assistant)->count());
+    }
+
     public function test_neither_the_question_nor_the_answer_reach_the_logs(): void
     {
         $logged = $this->captureLogs();
@@ -566,7 +595,7 @@ class AnswerRecordingTest extends TestCase
         $chunks = [];
 
         foreach (range(1, $count) as $number) {
-            $document = Document::factory()->for($user)->create(['title' => "Note de frais {$number}"]);
+            $document = Document::factory()->for($user)->indexed()->create(['title' => "Note de frais {$number}"]);
             $chunks[] = DocumentChunk::factory()->for($document)->create([
                 'position' => 0,
                 'content' => "Contenu secret de l’extrait {$number} sur le plafond.",

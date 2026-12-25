@@ -6,9 +6,13 @@ use App\Enums\ReservationPhase;
 use App\Enums\ReservationStatus;
 use App\Exceptions\QuestionAlreadyInProgressException;
 use App\Models\CreditReservation;
+use App\Models\Document;
 use App\Models\User;
 use App\Services\CreditReservations;
+use App\Services\Rag\Answering\AnswerContext;
 use App\Services\Rag\Answering\AskQuestion;
+use App\Services\Rag\Answering\Contracts\ChunkRetriever;
+use App\Services\Rag\ChunkMatch;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Sleep;
@@ -41,6 +45,15 @@ class ProcessKilledMidAnswerTest extends TestCase
     {
         $user = User::factory()->create();
         $user->forceFill(['free_requests_left' => 2, 'credits_balance' => 0])->save();
+        // Un document prêt et un passage trouvé d'avance : sans eux, la question est refusée avant le modèle.
+        Document::factory()->for($user)->indexed()->create();
+        $this->app->instance(ChunkRetriever::class, new class implements ChunkRetriever
+        {
+            public function retrieve(AnswerContext $context): array
+            {
+                return [new ChunkMatch(1, 1, 'Note de frais', 0, 'Le plafond des repas est de 25 euros.', 0, 37, null, 0.2)];
+            }
+        });
 
         $this->killAfterFirstWords($user);
 

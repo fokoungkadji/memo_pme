@@ -2,11 +2,13 @@
 
 namespace Tests\Feature\Api;
 
+use App\Enums\AnswerOutcome;
 use App\Enums\ApiAbility;
 use App\Models\AiRequest;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class AiHistoryTest extends TestCase
@@ -58,7 +60,7 @@ class AiHistoryTest extends TestCase
             ->assertJsonPath('data.1.id', $older->id);
 
         $this->assertSame(
-            ['id', 'model', 'input_tokens', 'output_tokens', 'estimated_cost', 'currency', 'created_at'],
+            ['id', 'model', 'status', 'input_tokens', 'output_tokens', 'estimated_cost', 'currency', 'created_at'],
             array_keys($response->json('data.0')),
         );
     }
@@ -75,6 +77,45 @@ class AiHistoryTest extends TestCase
             ->assertJsonPath('data.0.input_tokens', null)
             ->assertJsonPath('data.0.output_tokens', null)
             ->assertJsonPath('data.0.estimated_cost', null);
+    }
+
+    /**
+     * @return array<string, array{AnswerOutcome, string}>
+     */
+    public static function outcomesAndTheirApiStatus(): array
+    {
+        return [
+            'réponse complète' => [AnswerOutcome::Answered, 'completed'],
+            'réponse interrompue' => [AnswerOutcome::Interrupted, 'interrupted'],
+            'réponse échouée' => [AnswerOutcome::Failed, 'failed'],
+            'réponse vide' => [AnswerOutcome::EmptyAnswer, 'failed'],
+            'arrêtée avant le texte' => [AnswerOutcome::StoppedBeforeText, 'stopped'],
+            'arrêtée après du texte' => [AnswerOutcome::StoppedAfterText, 'stopped'],
+            'je ne trouve pas' => [AnswerOutcome::NotFound, 'not_found'],
+        ];
+    }
+
+    #[DataProvider('outcomesAndTheirApiStatus')]
+    public function test_the_history_exposes_the_status_of_each_answer(AnswerOutcome $outcome, string $expected): void
+    {
+        $user = User::factory()->create();
+        AiRequest::factory()->for($user)->create(['status' => $outcome]);
+
+        $this->withToken($this->tokenFor($user, [ApiAbility::AiRead]))
+            ->getJson('/api/v1/ai/history')
+            ->assertOk()
+            ->assertJsonPath('data.0.status', $expected);
+    }
+
+    public function test_the_status_is_null_for_a_request_recorded_before_statuses_existed(): void
+    {
+        $user = User::factory()->create();
+        AiRequest::factory()->for($user)->create();
+
+        $this->withToken($this->tokenFor($user, [ApiAbility::AiRead]))
+            ->getJson('/api/v1/ai/history')
+            ->assertOk()
+            ->assertJsonPath('data.0.status', null);
     }
 
     public function test_per_page_is_capped(): void
