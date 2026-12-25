@@ -11,33 +11,18 @@ use App\Models\User;
 use App\Services\Rag\Answering\AnswerContext;
 use App\Services\Rag\Answering\BasicPromptBuilder;
 use App\Services\Rag\Answering\StreamingAnswerGenerator;
-use App\Services\Rag\Answering\VectorChunkRetriever;
 use App\Services\Rag\ChunkMatch;
-use App\Services\Rag\VectorSearch;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Mockery;
 use Tests\TestCase;
 
 /**
- * Les implémentations provisoires des étapes à venir (recherche 20.2, prompt 20.3,
+ * Les implémentations provisoires des étapes à venir (prompt 20.3,
  * génération 20.4) : simples, mais déjà branchées sur les vrais services.
  */
 class AnswerStepsTest extends TestCase
 {
     use RefreshDatabase;
-
-    public function test_the_retriever_asks_the_vector_search_for_top_k_chunks_of_the_user(): void
-    {
-        config(['ai.rag.top_k' => 3]);
-        $context = $this->context()->withQueryVector([0.1, 0.2]);
-        $match = $this->match('Note', 'Texte');
-        $search = Mockery::mock(VectorSearch::class);
-        $search->expects('search')->with($context->user, [0.1, 0.2], 3)->andReturn([$match]);
-        $this->app->instance(VectorSearch::class, $search);
-
-        $this->assertSame([$match], app(VectorChunkRetriever::class)->retrieve($context));
-    }
 
     public function test_the_prompt_has_instructions_then_numbered_extracts_and_the_question(): void
     {

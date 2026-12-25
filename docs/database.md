@@ -235,6 +235,12 @@ les jetons d'un compte sont supprimés par le code à la suppression du compte (
   composite (`document_id`, `user_id`) vers `documents` garantit que les deux restent identiques.
 - Écrire `VEC_FromText(?)` dans une distance fait relire le JSON pour chaque ligne : la recherche place le vecteur
   dans une variable de session (`SET @v = VEC_FromText(?)`) puis calcule `VEC_DISTANCE_COSINE(embedding, @v)`.
+- Index `FULLTEXT` sur `document_chunks.content` (`document_chunks_content_fulltext`, tâche 20.2) pour la recherche par
+  mots-clés (`App\Services\Rag\KeywordSearch`). Réglages du serveur laissés par défaut (mots de 3 caractères au moins,
+  mots vides anglais) ; les mots vides français sont retirés en PHP (`KeywordQuery`) ; l'interclassement de la colonne
+  (`utf8mb4_unicode_ci`) ignore accents et majuscules. Comme l'index vectoriel, il est commun à tous les comptes : la
+  requête filtre `user_id` sur le morceau et sur le document. InnoDB ne voit dans cet index que les lignes validées : les
+  tests qui s'en servent utilisent `DatabaseTruncation`.
 - La dimension vient de `EMBED_DIM` (`config('ai.embeddings.dim')`). Changer de modèle
   d'embeddings oblige à modifier la colonne et à recalculer tous les embeddings.
 

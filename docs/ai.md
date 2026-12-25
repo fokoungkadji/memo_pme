@@ -147,6 +147,10 @@ une ligne `INFO Variable ignorée` qui donne le nom de la variable et la valeur 
 | `RAG_INDEX_PAUSE` | actif | `true` ou `false` | pause de l'indexation pendant le chat |
 | `RAG_INDEX_PAUSE_DELAY_SECONDS` | 10 s | 1 à 120 | attente avant de revérifier le chat |
 | `RAG_INDEX_PAUSE_MAX_SECONDS` | 600 s | 1 à 1800 | pause maximale |
+| `RAG_HYBRID_CANDIDATES` | 10 | 1 à 50 | morceaux demandés à chaque recherche (sens, mots-clés) avant la fusion |
+| `RAG_RRF_K` | 60 | 1 à 1000 | constante de la fusion RRF |
+| `RAG_HYBRID_VECTOR_WEIGHT` | 1 | 0 à 10 (décimal) | poids de la recherche par le sens |
+| `RAG_HYBRID_KEYWORD_WEIGHT` | 1 | 0 à 10 (décimal) | poids des mots-clés (0 : sens seul) |
 
 Les noms et les valeurs d'exemple sont aussi dans `.env.example`.
 
@@ -477,7 +481,7 @@ porte la question nettoyée, la réservation, le vecteur, les extraits, le promp
 | Limite par minute | `QuestionRateLimiter` (`AI_QUESTIONS_PER_MINUTE`, par utilisateur) | fait |
 | Réservation | `App\Services\CreditReservations` (table `credit_reservations`) | fait |
 | Embedding de la question | `QuestionEmbedder` (préfixe `search_query:`) | fait |
-| Recherche | contrat `ChunkRetriever` → `VectorChunkRetriever` | hybride à la tâche 20.2 |
+| Recherche | contrat `ChunkRetriever` → `HybridChunkRetriever` (sens + mots-clés, RRF) | fait (§ 15) |
 | Prompt | contrat `PromptBuilder` → `BasicPromptBuilder` (provisoire) | tâche 20.3 |
 | Génération | contrat `AnswerGenerator` → `StreamingAnswerGenerator` (file + modèle, rien d'enregistré) | enregistrement à la tâche 20.4 |
 
@@ -525,3 +529,46 @@ Le ticket de la file d'un processus tué expire lui aussi : 60 s après son de
 processus PHP en pleine réponse : le compte est refusé juste après, peut reposer une question 31 s plus tard (elle attend
 dans la file que le ticket mort expire), et la première requête est rendue ensuite. Un flux jamais lu bloque le compte
 70 s et sa requête est rendue après 244 s.
+
+## 15. Recherche hybride : sens + mots-clés (tâche 20.2)
+
+La recherche par le sens seule ratait des questions simples dont un mot rare compte (« loyer », « 14 caractères ») ; la recherche par mots-clés rate les synonymes. `HybridChunkRetriever` (lié au contrat `ChunkRetriever`) fait les deux et fusionne les listes.
+
+1. **Par le sens** : `VectorSearch`, les `RAG_HYBRID_CANDIDATES` (10) morceaux les plus proches.
+2. **Par les mots-clés** : `KeywordSearch`, index `FULLTEXT` de `document_chunks.content`, en mode langage naturel, les 10 meilleurs. La question est d'abord réduite à ses mots-clés par `KeywordQuery` : lettres et chiffres seulement (aucun caractère du mode booléen ne peut arriver dans la requête), mots de 3 caractères au moins, mots vides français retirés, valeur liée. Sans mot-clé utilisable, aucune requête n'est faite.
+3. **Fusion RRF** (`ReciprocalRankFusion`) : score = Σ poids / (k + rang), sans doublon (un morceau trouvé par les deux recherches cumule les deux scores), puis les `RAG_TOP_K` (4) premiers.
+
+Les deux recherches filtrent **chacune** par utilisateur dans leur propre requête (`user_id` du morceau ET du document, document publié, modèle d'embeddings courant) : aucun des deux chemins ne peut rendre le morceau d'un autre compte (tests `KeywordSearchTest`, `HybridChunkRetrieverIsolationTest`, avec le même texte chez deux comptes). Une erreur SQL de la recherche par mots-clés est journalisée (classe et code, jamais la question ni le SQL) et la recherche par le sens est utilisée seule, sans erreur pour l'utilisateur.
+
+| Variable (facultative) | Défaut | Bornes | Rôle |
+|---|---|---|---|
+| `RAG_HYBRID_CANDIDATES` | 10 | 1 à 50 | morceaux demandés à chaque recherche avant la fusion |
+| `RAG_RRF_K` | 60 | 1 à 1000 | constante de la fusion (plus elle est grande, plus les rangs se valent) |
+| `RAG_HYBRID_VECTOR_WEIGHT` | 1 | 0 à 10 | poids de la recherche par le sens |
+| `RAG_HYBRID_KEYWORD_WEIGHT` | 1 | 0 à 10 | poids des mots-clés (0 : recherche par le sens seule) |
+
+**Réglages de MariaDB : aucun changement.** Vérifiés sur 11.8 (production 11.8.9) : `innodb_ft_min_token_size` = 3 (« TVA » est indexé, « RH » non), liste de mots vides anglaise (les français sont retirés en PHP), pas de racinisation (« indemnité » ne trouve pas « indemnités »), accents et majuscules ignorés par l'interclassement `utf8mb4_unicode_ci` (« teletravail » trouve « télétravail »). Le banc ne montre aucun gain qui justifierait de toucher à la configuration du serveur.
+
+**Qualité** (34 questions avec réponse du corpus de démonstration, vraies classes sur la base, une question = 2,9 points ; résultats identiques sur MariaDB 11.8 et 13.1) :
+
+| Recherche | Rappel@4 | MRR |
+|---|---|---|
+| Par le sens seule (avant la 20.2) | 73,5 % | 0,548 |
+| Mots-clés seuls | 85,3 % | 0,765 |
+| **Hybride (retenue)** | **94,1 %** | **0,739** |
+| Hybride, sans section ni en-tête dans le texte embeddé | 88,2 % | 0,696 |
+
+- Questions de soutenance : S01 (délai de dépôt d'une note de frais) passe de la 5ᵉ place à la **3ᵉ** ; M01 reste 1ʳᵉ.
+- Synonymes : Y02, Y06 et Y07 (que le sens seul ratait) sont maintenant dans les 4 premiers ; Y03 (« travailler depuis chez moi » pour « télétravail ») reste raté par les deux recherches (aucun mot commun, et le modèle d'embeddings ne fait pas le lien).
+- Autre question ratée : S02 (préavis de résiliation du contrat de maintenance), 4ᵉ par les mots-clés mais absente des 10 premiers par le sens, finit 9ᵉ.
+- La section et l'en-tête de tableau restent dans le texte embeddé : sans eux, le sens seul gagne (79,4 % au lieu de 73,5 %) mais l'hybride perd 6 points.
+
+**Coût.** Écritures : l'index ajoute environ 12 % au temps de publication d'un document de 80 morceaux (252 → 283 ms sur 11.8), négligeable devant les embeddings. Création de l'index sur une table déjà remplie : environ 0,6 ms par morceau (production : 8 morceaux au moment de la migration). Temps de la recherche hybride (vraies classes, morceaux synthétiques, médiane sur 42 questions, MariaDB 11.8) :
+
+| Morceaux dans la table | Compte qui en a 80 % | Petit compte (100 morceaux) |
+|---|---|---|
+| 1 000 | 21 ms | 10 ms |
+| 10 000 | 51 ms | 15 ms |
+| 50 000 | 1,7 s | 1,0 s |
+
+Comme l'index vectoriel, l'index `FULLTEXT` est commun à tous les comptes : MariaDB lit toutes les lignes qui contiennent les mots de la question, puis le filtre écarte celles des autres comptes. À 50 000 morceaux, un petit compte paie donc pour toute la table. Ce chiffre est pessimiste : le texte synthétique, tiré d'un petit vocabulaire, fait correspondre à une question un tiers des morceaux (médiane), contre 15 % dans le vrai corpus, et bien moins entre des entreprises de métiers différents. À l'échelle du projet, sans conséquence ; au-delà de quelques dizaines de milliers de morceaux, il faudra borner la recherche par mots-clés (mode booléen sur les mots rares, ou table de mots par compte). Détail et commandes : `scripts/rag-eval/RAPPORT.md` § 13, `scripts/rag-eval/hybrid-timing.php`.

@@ -180,6 +180,7 @@ CREATE TABLE `document_chunks` (
   KEY `document_chunks_user_id_foreign` (`user_id`),
   KEY `document_chunks_document_id_user_id_foreign` (`document_id`,`user_id`),
   KEY `document_chunks_embedding_model_index` (`embedding_model`),
+  FULLTEXT KEY `document_chunks_content_fulltext` (`content`),
   VECTOR KEY `document_chunks_embedding_vectorindex` (`embedding`) `M`='6' `DISTANCE`='cosine',
   CONSTRAINT `document_chunks_document_id_user_id_foreign` FOREIGN KEY (`document_id`, `user_id`) REFERENCES `documents` (`id`, `user_id`) ON DELETE CASCADE,
   CONSTRAINT `document_chunks_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
@@ -481,6 +482,7 @@ INSERT INTO `migrations` VALUES
 (26,'2026_12_24_020729_add_indexing_columns_to_rag_tables',1),
 (27,'2026_12_24_180255_create_credit_reservations_table',1),
 (28,'2026_12_24_184803_add_liveness_to_credit_reservations_table',1),
-(29,'2026_12_24_184804_add_streaming_at_to_ai_queue_tickets_table',1);
+(29,'2026_12_24_184804_add_streaming_at_to_ai_queue_tickets_table',1),
+(30,'2026_12_25_010651_add_content_fulltext_index_to_document_chunks_table',1);
 COMMIT;
 SET AUTOCOMMIT=@OLD_AUTOCOMMIT;

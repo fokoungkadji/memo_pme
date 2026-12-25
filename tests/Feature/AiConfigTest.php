@@ -38,7 +38,7 @@ class AiConfigTest extends TestCase
     public function test_the_rag_block_is_defined(): void
     {
         $this->assertSame(
-            ['top_k', 'chunk_characters', 'chunk_max_characters', 'chunk_overlap_characters', 'index_chunks_per_job', 'index_queue', 'index_job_timeout', 'index_pause'],
+            ['top_k', 'chunk_characters', 'chunk_max_characters', 'chunk_overlap_characters', 'index_chunks_per_job', 'index_queue', 'index_job_timeout', 'index_pause', 'hybrid'],
             array_keys(config('ai.rag')),
         );
     }
@@ -101,6 +101,10 @@ class AiConfigTest extends TestCase
             '4 morceaux par lot d’indexation' => ['RAG_INDEX_CHUNKS_PER_JOB', 'rag.index_chunks_per_job', 4],
             'pause revérifiée toutes les 10 s' => ['RAG_INDEX_PAUSE_DELAY_SECONDS', 'rag.index_pause.delay_seconds', 10],
             'pause de 600 s au plus' => ['RAG_INDEX_PAUSE_MAX_SECONDS', 'rag.index_pause.max_seconds', 600],
+            '10 candidats par recherche' => ['RAG_HYBRID_CANDIDATES', 'rag.hybrid.candidates', 10],
+            'constante RRF de 60' => ['RAG_RRF_K', 'rag.hybrid.rrf_k', 60],
+            'poids du sens' => ['RAG_HYBRID_VECTOR_WEIGHT', 'rag.hybrid.vector_weight', 1.0],
+            'poids des mots-clés' => ['RAG_HYBRID_KEYWORD_WEIGHT', 'rag.hybrid.keyword_weight', 1.0],
         ];
     }
 
@@ -140,6 +144,10 @@ class AiConfigTest extends TestCase
             'file d’indexation vide' => ['RAG_INDEX_QUEUE', 'rag.index_queue', '', 'default'],
             'pause revérifiée à la borne haute' => ['RAG_INDEX_PAUSE_DELAY_SECONDS', 'rag.index_pause.delay_seconds', '120', 120],
             'pause maximale à la borne haute' => ['RAG_INDEX_PAUSE_MAX_SECONDS', 'rag.index_pause.max_seconds', '1800', 1800],
+            'candidats à la borne haute' => ['RAG_HYBRID_CANDIDATES', 'rag.hybrid.candidates', '50', 50],
+            'constante RRF' => ['RAG_RRF_K', 'rag.hybrid.rrf_k', '20', 20],
+            'mots-clés coupés' => ['RAG_HYBRID_KEYWORD_WEIGHT', 'rag.hybrid.keyword_weight', '0', 0.0],
+            'poids décimal du sens' => ['RAG_HYBRID_VECTOR_WEIGHT', 'rag.hybrid.vector_weight', '1.5', 1.5],
             'préfixe des morceaux' => ['EMBED_DOCUMENT_PREFIX', 'embeddings.document_prefix', 'passage: ', 'passage:'],
             'préfixe des morceaux vide' => ['EMBED_DOCUMENT_PREFIX', 'embeddings.document_prefix', '', ''],
             'préfixe des morceaux fait d’espaces' => ['EMBED_DOCUMENT_PREFIX', 'embeddings.document_prefix', '   ', ''],
@@ -190,6 +198,10 @@ class AiConfigTest extends TestCase
             'attente dans la file trop longue' => ['AI_QUEUE_MAX_WAIT_SECONDS', 'queue.max_wait_seconds', '600', 90],
             'question démesurée' => ['AI_QUESTION_MAX_CHARACTERS', 'questions.max_characters', '50000', 2000],
             'questions par minute illisibles' => ['AI_QUESTIONS_PER_MINUTE', 'questions.per_minute', 'cinq', 5],
+            'trop de candidats' => ['RAG_HYBRID_CANDIDATES', 'rag.hybrid.candidates', '51', 10],
+            'constante RRF nulle' => ['RAG_RRF_K', 'rag.hybrid.rrf_k', '0', 60],
+            'poids négatif' => ['RAG_HYBRID_KEYWORD_WEIGHT', 'rag.hybrid.keyword_weight', '-1', 1.0],
+            'poids illisible' => ['RAG_HYBRID_VECTOR_WEIGHT', 'rag.hybrid.vector_weight', 'fort', 1.0],
             'trop d’extraits' => ['RAG_TOP_K', 'rag.top_k', '1000', 4],
             'morceaux démesurés' => ['RAG_CHUNK_CHARACTERS', 'rag.chunk_characters', '100000', 500],
             'maximum démesuré' => ['RAG_CHUNK_MAX_CHARACTERS', 'rag.chunk_max_characters', '100000', 1000],

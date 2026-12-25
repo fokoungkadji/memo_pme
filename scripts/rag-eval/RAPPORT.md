@@ -246,7 +246,7 @@ DB_DATABASE=test_rag_eval EMBED_DIM=768 php artisan migrate --force
 
 # Mesures (Ollama local avec nomic-embed-text ; les vecteurs sont mis en cache)
 export EMBED_PROVIDER=ollama EMBED_API_URL=http://localhost:11434 EMBED_MODEL=nomic-embed-text EMBED_DIM=768
-php scripts/rag-eval/bench.php --grid=axes --label=axes --verify   # un réglage à la fois + contrôle SQL + FULLTEXT
+php scripts/rag-eval/bench.php --grid=axes --label=axes --verify   # un réglage à la fois + contrôle SQL + vraies classes de la recherche hybride
 php scripts/rag-eval/bench.php --grid=full --label=full            # 36 réglages
 php scripts/rag-eval/report.php axes --config=base --thresholds --failures
 php scripts/rag-eval/report.php full --marginals
@@ -282,3 +282,73 @@ séparé de son titre ; en-têtes de tableau des documents 08 et 10 retrouvés. 
 - `VectorSearch` (SQL) donne toujours les mêmes 4 documents dans le même ordre que le calcul du banc (42 / 42).
 - Limite restante : 11 documents sans aucune section, leurs titres ne sont pas numérotés (« Missions principales »).
 
+## 13. Recherche hybride réelle (tâche 20.2, 25/12/2026)
+
+`--verify` ne crée plus d'index à la main et n'appelle plus `Lexical::reciprocalRankFusion` : il mesure les classes de
+l'application sur la base de banc (index `FULLTEXT` de la migration, `KeywordSearch`, `HybridChunkRetriever` avec ses
+réglages par défaut : 10 candidats par recherche, k = 60, poids 1 et 1 ; `top_k` porté à 10 pour le MRR, l'ordre ne
+dépend pas de la coupe). Mesuré sur MariaDB 13.1.2 (poste) et 11.8.10 (conteneur, comme la production en 11.8.9) :
+**résultats identiques** aux deux versions, question par question.
+
+| Réglage (34 questions avec réponse) | Sens seul | Mots-clés seuls | Hybride |
+|---|---|---|---|
+| Référence (section et en-tête embeddés) | 73,5 % / 0,548 | 85,3 % / 0,765 | **94,1 % / 0,739** |
+| Sans section ni en-tête | 79,4 % / 0,591 | 85,3 % / 0,765 | 88,2 % / 0,696 |
+
+Rappel@4 / MRR. Les mots-clés réels font mieux que le `FULLTEXT` du § 12 (82,4 %) : les mots vides français et les
+mots de moins de 3 caractères sont retirés de la question (`KeywordQuery`).
+
+Rang du premier bon passage (sens / mots-clés / hybride), réglage de référence :
+
+| Question | Sens | Mots-clés | Hybride |
+|---|---|---|---|
+| S01 délai de dépôt d'une note de frais (soutenance) | 5 | 4 | **3** |
+| M01 plafond d'un repas d'affaires (soutenance) | 1 | 1 | 1 |
+| Y01 déjeuner avec un client | 1 | 1 | 1 |
+| Y02 certificat du médecin | 8 | 1 | 1 |
+| Y03 travailler depuis chez moi | – | – | – |
+| Y04 somme fixe en plus des pénalités | 1 | 2 | 1 |
+| Y05 logiciel qui organise la fabrication | 3 | 5 | 3 |
+| Y06 renvoyer un meuble acheté sur internet | – | 1 | 2 |
+| Y07 qui remplace le patron | – | 1 | 3 |
+| Y08 ordinateur infecté | 3 | – | 4 |
+| Y09 trajet avec ma voiture personnelle | 2 | 5 | 3 |
+
+Ratées par l'hybride : **Y03** (synonyme pur, aucun mot commun avec « télétravail », hors des 10 premiers des deux
+recherches) et **S02** (préavis de résiliation du contrat de maintenance : 4ᵉ par les mots-clés, absente des 10
+premiers par le sens, 9ᵉ après fusion ; ses mots « contrat » et « maintenance » sont communs à plusieurs documents).
+
+- **S01 est dans les 4 premiers** : aucun changement de poids ni du nombre de candidats.
+- **Section et en-tête gardés** dans le texte embeddé : leur retrait aide le sens seul (+5,9 points) mais coûte
+  5,9 points à l'hybride (Y08 et T03 sortent des 4 premiers).
+- **`innodb_ft_min_token_size` inchangé** (3) : aucune question ratée ne dépend d'un mot de 2 lettres.
+
+**Temps** (`scripts/rag-eval/hybrid-timing.php`, morceaux synthétiques de 70 mots tirés du corpus, vecteurs
+aléatoires ; un compte a 80 % des morceaux, un petit compte en a 100, 20 autres comptes le reste ; médiane sur les 42
+questions, en ms) :
+
+| Morceaux | 11.8 gros compte | 11.8 petit compte | 13.1 gros compte | 13.1 petit compte |
+|---|---|---|---|---|
+| 1 000 | 21 | 10 | 6 | 4 |
+| 10 000 | 51 | 15 | 43 | 34 |
+| 50 000 | 1 699 | 995 | 2 683 | 1 502 |
+
+Le temps des mots-clés dépend de toute la table, pas seulement du compte : l'index `FULLTEXT` est commun, MariaDB lit
+toutes les lignes qui contiennent un mot de la question puis le filtre `user_id` les écarte (à 50 000 morceaux, le
+petit compte passe 0,97 s dans les mots-clés contre 9 ms dans le sens). Le texte synthétique est pessimiste : une
+question y touche 33 % des morceaux (médiane, 78 % au plus) contre 15 % (46 % au plus) dans le vrai corpus, et ce
+serait moins encore entre des entreprises de métiers différents. Sans conséquence à l'échelle du projet (8 morceaux
+en production au 25/12/2026) ; au-delà de quelques dizaines de milliers de morceaux, borner la recherche par
+mots-clés (mode booléen limité aux mots rares, ou table de mots par compte).
+
+**Écritures** (11.8, table de 10 000 morceaux, document de 80 morceaux publié en une transaction) : 252 ms sans
+index `FULLTEXT`, 283 ms avec (+12 %) ; suppression de 800 morceaux : 21 ms et 17 ms. Création de l'index sur une
+table remplie : 0,6 s pour 1 000 morceaux, 5,8 s pour 10 000 (le premier index `FULLTEXT` reconstruit la table).
+
+```bash
+# Qualité, aux deux versions (conteneur 11.8 : voir CLAUDE.md, tâche 19.3)
+php scripts/rag-eval/bench.php --grid=base,no-context --verify --db=test_rag_eval --label=hybrid-13-1
+DB_PORT=3311 DB_USERNAME=root DB_PASSWORD=bench php scripts/rag-eval/bench.php --grid=base,no-context --verify --db=test_rag_eval --label=hybrid-11-8
+# Temps
+EMBED_DIM=768 php scripts/rag-eval/hybrid-timing.php --db=test_rag_eval --volumes=1000,10000,50000 --label=mariadb-13.1
+```

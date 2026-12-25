@@ -15,8 +15,8 @@ use App\Services\Rag\Answering\BasicPromptBuilder;
 use App\Services\Rag\Answering\Contracts\AnswerGenerator;
 use App\Services\Rag\Answering\Contracts\ChunkRetriever;
 use App\Services\Rag\Answering\Contracts\PromptBuilder;
+use App\Services\Rag\Answering\HybridChunkRetriever;
 use App\Services\Rag\Answering\StreamingAnswerGenerator;
-use App\Services\Rag\Answering\VectorChunkRetriever;
 use App\Support\EnsureSafeProductionConfig;
 use App\Support\NumberFormat;
 use App\Support\ThemePreference;
@@ -57,9 +57,9 @@ class AppServiceProvider extends ServiceProvider
         $this->app->scoped(EmbeddingGenerator::class, fn (Application $app): EmbeddingGenerator => $app->make(AiProviderFactory::class)->embeddingGenerator());
 
         // Chaîne de réponse (App\Services\Rag\Answering\AskQuestion) : les étapes à venir
-        // remplacent ces implémentations (recherche hybride 20.2, prompt 20.3, enregistrement 20.4).
+        // remplacent ces implémentations (prompt 20.3, enregistrement 20.4).
         $this->app->bind(GenerationQueue::class, fn (): GenerationQueue => GenerationQueue::fromConfig());
-        $this->app->bind(ChunkRetriever::class, VectorChunkRetriever::class);
+        $this->app->bind(ChunkRetriever::class, HybridChunkRetriever::class);
         $this->app->bind(PromptBuilder::class, BasicPromptBuilder::class);
         $this->app->bind(AnswerGenerator::class, StreamingAnswerGenerator::class);
     }
