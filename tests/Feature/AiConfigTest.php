@@ -38,9 +38,14 @@ class AiConfigTest extends TestCase
     public function test_the_rag_block_is_defined(): void
     {
         $this->assertSame(
-            ['top_k', 'chunk_characters', 'chunk_max_characters', 'chunk_overlap_characters', 'index_chunks_per_job', 'index_queue', 'index_job_timeout', 'index_pause', 'hybrid'],
+            ['top_k', 'chunk_characters', 'chunk_max_characters', 'chunk_overlap_characters', 'index_chunks_per_job', 'index_queue', 'index_job_timeout', 'index_pause', 'hybrid', 'synonyms'],
             array_keys(config('ai.rag')),
         );
+    }
+
+    public function test_synonyms_are_on_by_default(): void
+    {
+        $this->assertSame(['enabled' => true, 'weight' => 1.0], config('ai.rag.synonyms'));
     }
 
     public function test_the_indexing_settings_have_their_defaults(): void

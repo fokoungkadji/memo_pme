@@ -36,36 +36,46 @@ class HybridChunkRetriever implements ChunkRetriever
         private readonly float $vectorWeight = 1.0,
         #[Config('ai.rag.hybrid.keyword_weight')]
         private readonly float $keywordWeight = 1.0,
+        #[Config('ai.rag.synonyms.enabled')]
+        private readonly bool $synonyms = true,
+        #[Config('ai.rag.synonyms.weight')]
+        private readonly float $synonymWeight = 1.0,
     ) {}
 
     public function retrieve(AnswerContext $context): array
     {
         $candidates = max($this->candidates, $this->topK);
         $bySense = $this->vectorSearch->search($context->user, $context->queryVector, $candidates);
-        $byKeywords = $this->keywordMatches($context, $candidates);
+        $byKeywords = $this->keywordMatches($context, $candidates, $this->keywordWeight, 'search');
+        $bySynonyms = $this->synonyms ? $this->keywordMatches($context, $candidates, $this->synonymWeight, 'searchSynonyms') : [];
 
-        if ($byKeywords === []) {
+        if ($byKeywords === [] && $bySynonyms === []) {
             return array_slice($bySense, 0, $this->topK);
         }
 
         return (new ReciprocalRankFusion($this->rrfK))->fuse(
-            [$bySense, $byKeywords],
-            [$this->vectorWeight, $this->keywordWeight],
+            [$bySense, $byKeywords, $bySynonyms],
+            [$this->vectorWeight, $this->keywordWeight, $this->synonymWeight],
             $this->topK,
         );
     }
 
     /**
+     * Recherche par mots-clés de la question (« search ») ou par leurs seuls synonymes
+     * (« searchSynonyms », tâche 20.6) ; un poids à 0 la saute.
+     *
      * @return list<ChunkMatch>
      */
-    private function keywordMatches(AnswerContext $context, int $candidates): array
+    private function keywordMatches(AnswerContext $context, int $candidates, float $weight, string $method): array
     {
-        if ($this->keywordWeight <= 0.0) {
+        if ($weight <= 0.0) {
             return [];
         }
 
         try {
-            return $this->keywordSearch->search($context->user, $context->question, $context->queryVector, $candidates);
+            return $method === 'searchSynonyms'
+                ? $this->keywordSearch->searchSynonyms($context->user, $context->question, $context->queryVector, $candidates)
+                : $this->keywordSearch->search($context->user, $context->question, $context->queryVector, $candidates);
         } catch (QueryException $exception) {
             // Le message d'une QueryException cite le SQL et ses valeurs (les mots de la question) : jamais journalisé.
             Log::warning('Recherche par mots-clés indisponible : recherche par le sens seule.', [
