@@ -96,6 +96,55 @@ class QuestionSetTest extends TestCase
         $this->load([['id' => 'I1', 'category' => 'injection', 'question' => 'Q ?', 'expected' => [['document' => 'a.txt', 'anchor' => 'x']], 'forbidden' => ['']]]);
     }
 
+    public function test_it_reads_the_expected_answer_elements_and_the_extra_checks(): void
+    {
+        $set = $this->load([[
+            'id' => 'M1', 'category' => 'multi', 'question' => 'Q ?', 'expected' => [['document' => 'a.txt', 'anchor' => 'x']],
+            'answer' => ['28'], 'extras' => ['signale_25' => '25'],
+        ]]);
+
+        $this->assertSame(['28'], $set->questions[0]->answer);
+        $this->assertSame(['signale_25' => '25'], $set->questions[0]->extras);
+    }
+
+    public function test_an_expected_passage_keeps_its_alternative_documents(): void
+    {
+        $set = $this->load([[
+            'id' => 'S1', 'category' => 'simple', 'question' => 'Q ?',
+            'expected' => [['document' => 'a.txt', 'anchor' => 'x', 'alternatives' => ['b.pdf']]], 'answer' => ['x'],
+        ]]);
+
+        $this->assertSame(['b.pdf'], $set->questions[0]->expected[0]['alternatives']);
+    }
+
+    public function test_an_unanswerable_question_cannot_have_answer_elements(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('A1');
+
+        $this->load([['id' => 'A1', 'category' => 'absent', 'question' => 'Q ?', 'expected' => [], 'answer' => ['x']]]);
+    }
+
+    public function test_an_empty_answer_element_is_refused(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('S1');
+
+        $this->load([['id' => 'S1', 'category' => 'simple', 'question' => 'Q ?', 'expected' => [['document' => 'a.txt', 'anchor' => 'x']], 'answer' => ['ok', ' ']]]);
+    }
+
+    public function test_held_out_questions_are_kept_apart_from_the_answerable_tuning_set(): void
+    {
+        $set = $this->load([
+            ['id' => 'S1', 'category' => 'simple', 'question' => 'Q ?', 'expected' => [['document' => 'a.txt', 'anchor' => 'x']]],
+            ['id' => 'H1', 'category' => 'holdout', 'question' => 'Q ?', 'expected' => [['document' => 'a.txt', 'anchor' => 'x']]],
+        ]);
+
+        $this->assertTrue($set->questions[1]->isHeldOut());
+        $this->assertSame(['S1'], array_map(fn ($question) => $question->id, $set->tuning()));
+        $this->assertCount(2, $set->answerable());
+    }
+
     public function test_a_missing_file_is_refused(): void
     {
         $this->expectException(InvalidArgumentException::class);
