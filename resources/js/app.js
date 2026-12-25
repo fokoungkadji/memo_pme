@@ -753,6 +753,179 @@ document.addEventListener('livewire:init', () => {
     });
 });
 
+/**
+ * Page du chat (tâche 21.1) : défilement, saisie et verrou d'envoi.
+ *
+ * - Défilement : la page suit le bas du fil tant que l'utilisateur est près du bas ; s'il remonte lire
+ *   un ancien message, elle ne bouge plus et un bouton propose de revenir aux derniers messages.
+ * - Saisie : Entrée envoie, Maj+Entrée fait un retour à la ligne (la saisie en cours de composition,
+ *   IME, n'envoie rien) ; la hauteur suit le texte en CSS (`.chat-input` recopie le texte, aucun style en
+ *   ligne) ; le compteur n'apparaît que près de la longueur maximale (lue dans `data-max-characters`).
+ * - Verrou : le bouton est désactivé tant que la question est vide ou qu'un envoi est en cours, et un
+ *   second envoi est ignoré (le serveur refuse aussi une question lancée pendant une autre).
+ */
+const chatPage = () => ({
+    value: '',
+    sending: false,
+    pendingQuestion: '',
+    following: true,
+    maxCharacters: 2000,
+    nearLimitMessage: '',
+    overLimitMessage: '',
+    observer: null,
+
+    init() {
+        const data = this.$el.dataset;
+
+        this.maxCharacters = Number(data.maxCharacters) || this.maxCharacters;
+        this.nearLimitMessage = data.nearLimitMessage || '';
+        this.overLimitMessage = data.overLimitMessage || '';
+        this.value = this.$refs.input ? this.$refs.input.value : '';
+
+        // Une conversation existante s'ouvre sur son dernier message.
+        if (data.hasMessages === 'true') {
+            this.scrollToBottom();
+        }
+
+        // Tout ajout au fil (message, et plus tard texte reçu en direct) suit le bas si l'on y est.
+        this.observer = new MutationObserver(() => this.followLatest());
+        this.observer.observe(this.$refs.log, { childList: true, subtree: true, characterData: true });
+    },
+
+    destroy() {
+        this.observer?.disconnect();
+    },
+
+    // --- Défilement -------------------------------------------------------------------------
+
+    distanceFromBottom() {
+        const root = document.documentElement;
+
+        return root.scrollHeight - (window.scrollY + window.innerHeight);
+    },
+
+    updateFollowing() {
+        this.following = this.distanceFromBottom() < 80;
+    },
+
+    followLatest() {
+        if (this.following) {
+            this.scrollToBottom();
+        }
+    },
+
+    scrollToBottom() {
+        // Sans animation : un défilement animé déclenche des événements `scroll` en route, qui feraient
+        // croire que l'utilisateur est remonté (le suivi du bas s'arrêterait en plein mouvement).
+        window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'auto' });
+    },
+
+    jumpToLatest() {
+        this.following = true;
+        this.scrollToBottom();
+    },
+
+    // --- Saisie -----------------------------------------------------------------------------
+
+    onInput() {
+        this.value = this.$refs.input.value;
+    },
+
+    onEnter(event) {
+        if (event.shiftKey || event.isComposing || event.keyCode === 229) {
+            return;
+        }
+
+        event.preventDefault();
+        this.submit();
+    },
+
+    useExample(event) {
+        this.$refs.input.value = event.currentTarget.dataset.question || '';
+        // `input` informe wire:model ; l'exemple n'est jamais envoyé sans que l'utilisateur le décide.
+        this.$refs.input.dispatchEvent(new Event('input', { bubbles: true }));
+        this.$refs.input.focus();
+    },
+
+    get length() {
+        return Array.from(this.value).length;
+    },
+
+    get mirror() {
+        // Texte recopié par `.chat-input` pour que la zone grandisse avec lui (un saut de ligne final compte).
+        return this.value + ' ';
+    },
+
+    get isEmpty() {
+        return this.value.trim() === '';
+    },
+
+    get blocked() {
+        return this.sending || this.isEmpty;
+    },
+
+    get loadingState() {
+        return this.sending ? 'true' : false;
+    },
+
+    get overLimit() {
+        return this.length > this.maxCharacters;
+    },
+
+    get showCounter() {
+        return this.length >= this.maxCharacters * 0.85;
+    },
+
+    get counterText() {
+        const format = (number) => number.toLocaleString('fr-FR');
+
+        return format(this.length) + ' / ' + format(this.maxCharacters);
+    },
+
+    get limitStatus() {
+        if (this.overLimit) {
+            return this.overLimitMessage;
+        }
+
+        return this.showCounter ? this.nearLimitMessage : '';
+    },
+
+    async submit() {
+        if (this.blocked) {
+            return;
+        }
+
+        this.sending = true;
+        this.pendingQuestion = this.value;
+        this.following = true;
+        // La question et l'attente apparaissent sous le fil (x-show) : on les amène à l'écran.
+        this.$nextTick(() => this.scrollToBottom());
+
+        try {
+            await this.$wire.send();
+        } finally {
+            this.sending = false;
+            this.pendingQuestion = '';
+            this.syncFromInput();
+            this.$refs.input?.focus();
+        }
+    },
+
+    syncFromInput() {
+        // Le serveur vide la zone après une réponse ; en cas d'erreur, le texte reste.
+        this.value = this.$refs.input ? this.$refs.input.value : '';
+    },
+
+    // La première question crée la conversation : son adresse remplace celle de l'accueil, sans recharger.
+    openConversation(event) {
+        const url = new URL(event.detail.url, window.location.href);
+
+        if (url.origin === window.location.origin) {
+            window.history.replaceState(window.history.state, '', url.pathname);
+        }
+    },
+});
+
 document.addEventListener('alpine:init', () => {
     Alpine.data('sidebar', sidebar);
     Alpine.data('themePicker', themePicker);
@@ -769,4 +942,5 @@ document.addEventListener('alpine:init', () => {
     Alpine.data('confirmDialog', confirmDialog);
     Alpine.data('copyToken', copyToken);
     Alpine.data('connectionAlert', connectionAlert);
+    Alpine.data('chatPage', chatPage);
 });
