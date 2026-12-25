@@ -396,6 +396,23 @@ class GenerationQueueTest extends TestCase
         $this->assertQueueRefusalLogged($logged, 'full');
     }
 
+    public function test_a_question_refused_during_a_deployment_is_logged_as_a_warning(): void
+    {
+        $logged = $this->listenToLogs();
+        $queue = $this->queue();
+        $queue->startDraining(30);
+
+        try {
+            $queue->enter();
+            $this->fail('La file est fermée pendant le vidage.');
+        } catch (AiQueueTimeoutException $exception) {
+            $this->assertSame('draining', $exception->reason);
+        }
+
+        $this->assertSame(0, DB::table('ai_queue_tickets')->count());
+        $this->assertQueueRefusalLogged($logged, 'draining');
+    }
+
     public function test_a_wait_that_is_too_long_is_logged_as_a_warning(): void
     {
         $logged = $this->listenToLogs();

@@ -11,7 +11,7 @@ final class AiQueueTimeoutException extends AiProviderException
     public const string PROVIDER = 'file d’attente';
 
     /**
-     * Cause du refus, écrite dans le journal : full, waited_too_long, lost_place, lock_contended.
+     * Cause du refus, écrite dans le journal : full, waited_too_long, lost_place, lock_contended, draining.
      */
     private function __construct(string $message, public readonly string $reason)
     {
@@ -42,6 +42,15 @@ final class AiQueueTimeoutException extends AiProviderException
     public static function lockContended(): self
     {
         return new self('Le verrou de la file d’attente est resté occupé : impossible de prendre une place.', 'lock_contended');
+    }
+
+    /**
+     * Déploiement en cours (ai:drain) : la file ne prend plus de nouvelles questions le temps
+     * que celles en cours finissent, avant le rechargement de PHP-FPM.
+     */
+    public static function draining(): self
+    {
+        return new self('La file d’attente est fermée le temps d’une mise à jour du site.', 'draining');
     }
 
     public function kind(): string

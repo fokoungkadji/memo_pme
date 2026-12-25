@@ -108,7 +108,8 @@ sur un push de `main` (jamais pour une pull request, jamais si la CI échoue).
 5. Sur le serveur, `memo-deploy` : décompresse dans `releases/<date>-<sha7>`, crée les liens `.env` et
    `storage`, lance `composer install --no-dev --optimize-autoloader`, `php artisan migrate --force`,
    `config:cache`, `route:cache`, `view:cache`, `event:cache`, bascule `current` de façon atomique,
-   recharge PHP-FPM, lance `queue:restart`, puis appelle `/up` (jusqu'à 10 essais). Si `/up` ne répond pas,
+   **vide la file des questions** (`php artisan ai:drain --wait=180`, voir § 10), recharge PHP-FPM, rouvre la file
+   (`ai:drain --release`), lance `queue:restart`, puis appelle `/up` (jusqu'à 10 essais). Si `/up` ne répond pas,
    **retour automatique** à la version précédente et le job échoue.
 6. Il garde les 5 dernières versions.
 7. Le job appelle ensuite `https://HÔTE/up` depuis GitHub : `{"status":"ok"}` est exigé, sinon le job
@@ -125,7 +126,8 @@ ssh root@VM sudo -u deploy /usr/local/bin/memo-deploy releases    # liste, * = a
 ssh root@VM sudo -u deploy /usr/local/bin/memo-deploy rollback    # revient à la version précédente
 ```
 
-Le retour est un simple changement du lien `current` suivi du rechargement de PHP-FPM. **Les migrations
+Le retour est un simple changement du lien `current` suivi du rechargement de PHP-FPM, sans vidage de la file
+(un retour arrière doit rester immédiat : une réponse du chat en cours est alors coupée). **Les migrations
 déjà appliquées ne sont pas annulées** : une migration doit donc rester compatible avec la version
 précédente du code (ajouter une colonne, jamais en supprimer dans le même déploiement).
 Pour corriger la cause, faire un `git revert` sur `main` : le pipeline redéploie l'état corrigé.
@@ -265,3 +267,36 @@ sudo -u www-data env HOME=/tmp php artisan documents:index-pending             #
 `documents:reindex` (`--document=`, `--user=`, `--all`, `--stale`) et `documents:reextract` s'utilisent de la même façon (voir `docs/ai.md` § 12).
 La commande planifiée `documents:recover-indexing` (cron `schedule:run`, toutes les 10 minutes) passe en échec les indexations bloquées.
 Aucune variable obligatoire : `RAG_INDEX_PAUSE*` sont facultatives (pause de l'indexation pendant le chat, actives par défaut).
+
+## 10. Rechargement de PHP-FPM et réponses du chat en cours
+
+**Constat (24/12/2026, vérifié sur la VM avec une instance PHP-FPM à part).** `systemctl reload php8.4-fpm` envoie
+`SIGUSR2` au processus maître. Avec `process_control_timeout = 0` (défaut de Debian), les requêtes en cours sont
+coupées net : une réponse du chat (45 à 90 s) s'arrêtait au milieu. Avec un délai, PHP-FPM attend la fin des
+requêtes en cours, mais **ne sert aucune nouvelle requête pendant ce temps** (une requête lancée pendant le
+rechargement a attendu 14 s) : un délai de 150 à 180 s bloquerait tout le site, et le contrôle `/up` du déploiement
+(environ 130 s) déclencherait un retour arrière.
+
+**Réglage retenu.**
+1. `memo-deploy` ferme la file des questions avant le rechargement : `php artisan ai:drain --wait=180` refuse les
+   nouvelles questions (« De nombreuses questions sont en cours. Réessayez dans une minute. », requête rendue) et attend
+   que les questions en cours et en attente finissent (180 s au plus, il réussit toujours) ; puis rechargement, puis
+   `ai:drain --release`. Le drapeau (cache `ai-queue:draining`, base de données) s'efface seul après 300 s si le
+   déploiement s'arrête avant.
+2. `process_control_timeout = 20s` dans `/etc/php/8.4/fpm/php-fpm.conf` : les requêtes courtes (formulaires, envois de
+   fichiers) finissent ; le site n'est jamais bloqué plus de 20 s.
+
+Procédure (root, une fois) :
+```bash
+cp /etc/php/8.4/fpm/php-fpm.conf /etc/php/8.4/fpm/php-fpm.conf.bak-20261224
+sed -i 's/^;process_control_timeout = 0$/process_control_timeout = 20s/' /etc/php/8.4/fpm/php-fpm.conf
+php-fpm8.4 -t && systemctl reload php8.4-fpm
+curl -s https://bezout.fokoung-kadji.13h37.io/up        # {"status":"ok"}
+# Après toute modification de .github/deploy/memo-deploy.sh, le réinstaller (voir § 2) :
+install -o root -g root -m 755 /tmp/memo-deploy.sh /usr/local/bin/memo-deploy
+```
+Retour arrière : `cp /etc/php/8.4/fpm/php-fpm.conf.bak-20261224 /etc/php/8.4/fpm/php-fpm.conf && systemctl reload php8.4-fpm`.
+
+Ce qui reste coupé : une réponse qui dure plus de 180 s au moment d'un déploiement, et toute réponse lors d'un retour
+arrière ou d'un redémarrage du serveur. Le signe de vie de la réservation (docs/ai.md) débloque alors le compte après 30 s
+et rend la requête.

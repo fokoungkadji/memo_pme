@@ -140,6 +140,25 @@ class DeploymentFilesTest extends TestCase
         $this->assertStringContainsString('switch_to "$previous"', $script, 'retour automatique si /up échoue');
     }
 
+    public function test_a_deployment_drains_the_question_queue_before_reloading_php_fpm(): void
+    {
+        $script = (string) file_get_contents(self::SCRIPT);
+
+        $drain = strpos($script, 'ai:drain --wait=');
+        $reload = strpos($script, 'systemctl reload php8.4-fpm');
+        $release = strpos($script, 'ai:drain --release');
+
+        $this->assertNotFalse($drain);
+        $this->assertNotFalse($reload);
+        $this->assertNotFalse($release);
+        $this->assertTrue($drain < $reload && $reload < $release, 'vidage, rechargement, puis réouverture de la file');
+        $this->assertStringContainsString("switch_to \"\$release\"\n    PENDING_RELEASE=\"\"\n    refresh_runtime drain", $script, 'seul un déploiement normal attend les réponses en cours');
+        $this->assertSame(1, substr_count($script, 'refresh_runtime drain'), 'un retour arrière recharge tout de suite');
+        $this->assertStringContainsString('trap on_exit EXIT', $script);
+        $this->assertMatchesRegularExpression('/on_exit\(\) \{[^}]*reopen_queue/s', $script, 'la file rouvre même si le script s’arrête pendant le vidage');
+        $this->assertMatchesRegularExpression('/reload php8\.4-fpm \|\| reload_status=\$\?\n.*\n\s*reopen_queue\n\s*\[ "\$reload_status" -eq 0 \] \|\| fail/', $script, 'la file rouvre même si le rechargement échoue');
+    }
+
     public function test_the_workflow_deploys_only_after_a_successful_ci_run_on_main(): void
     {
         $workflow = (string) file_get_contents(self::WORKFLOW);
