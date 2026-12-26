@@ -3,6 +3,8 @@
 namespace Tests\Feature\Rag\Answering;
 
 use App\Ai\Contracts\EmbeddingGenerator;
+use App\Ai\Exceptions\AiStreamInterruptedException;
+use App\Ai\Exceptions\AiTimeoutException;
 use App\Ai\Testing\FakeEmbeddingGenerator;
 use App\Enums\AnswerOutcome;
 use App\Enums\MessageRole;
@@ -135,10 +137,52 @@ class AnswerCleanupFlowTest extends TestCase
         $this->assertSame(5, $this->user->refresh()->free_requests_left);
     }
 
+    public function test_a_stopped_answer_is_recorded_without_the_leaked_structure(): void
+    {
+        $this->useGenerator(['Le plafond est de 28 € [1]. ', 'extrait n="1" ', 'document="Note de frais 1"']);
+
+        $stream = app(AskQuestion::class)->stream($this->user, 'Quel est le plafond des repas ?');
+        $shown = '';
+
+        foreach ($stream as $event) {
+            if ($event instanceof TextDelta) {
+                $shown .= $event->text;
+
+                if (str_contains($shown, 'extrait n=')) {
+                    break;
+                }
+            }
+        }
+
+        $this->assertStringContainsString('extrait n=', $shown, 'Le texte brut a bien été montré avant l’arrêt.');
+        unset($stream);
+        gc_collect_cycles();
+
+        $answer = $this->assistantMessage();
+        $this->assertSame('Le plafond est de 28 € [1].', $answer->content);
+        $this->assertTrue(MessageSource::query()->where('citation_number', 1)->sole()->cited);
+        $this->assertSame(ReservationStatus::Confirmed, CreditReservation::query()->sole()->status);
+    }
+
+    public function test_an_interrupted_answer_is_recorded_without_the_leaked_structure(): void
+    {
+        $failure = AiStreamInterruptedException::after('x', AiTimeoutException::waitingForResponse('ollama'));
+        $this->useGenerator(['Le plafond est de 28 € [1]. ', 'date="1er mars 2026" ', 'suite'], failAfterChunk: 2, failure: $failure);
+
+        try {
+            $this->ask();
+            $this->fail('L’erreur aurait dû remonter.');
+        } catch (AiStreamInterruptedException) {
+            // attendu
+        }
+
+        $this->assertSame('Le plafond est de 28 € [1].', $this->assistantMessage()->content);
+    }
+
     /**
      * @param  list<string>  $parts
      */
-    private function useGenerator(array $parts): void
+    private function useGenerator(array $parts, ?int $failAfterChunk = null, ?\Throwable $failure = null): void
     {
         $chunks = $this->readyChunks(3);
         $matches = array_map(fn (DocumentChunk $chunk): ChunkMatch => new ChunkMatch(
@@ -156,7 +200,7 @@ class AnswerCleanupFlowTest extends TestCase
         $this->app->instance(EmbeddingGenerator::class, new LoggingEmbeddings($this->log, new FakeEmbeddingGenerator((int) config('ai.embeddings.dim'))));
         $this->app->instance(ChunkRetriever::class, new LoggingRetriever($this->log, $matches));
         $this->app->instance(PromptBuilder::class, new LoggingPromptBuilder($this->log));
-        $this->app->instance(AnswerGenerator::class, new ScriptedAnswerGenerator($this->log, $parts));
+        $this->app->instance(AnswerGenerator::class, new ScriptedAnswerGenerator($this->log, $parts, failAfterChunk: $failAfterChunk, failure: $failure));
     }
 
     /**

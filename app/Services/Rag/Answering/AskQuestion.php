@@ -257,6 +257,7 @@ class AskQuestion
             // comme pendant le texte, la requête est rendue si aucun mot n'a été diffusé, gardée sinon ; la place
             // de la file est rendue à la fermeture du flux. L'enregistrement a lieu AVANT le retour du contexte.
             // Un arrêt reçu après le règlement (réponse déjà terminée) garde l'issue déjà enregistrée.
+            $this->cleanReceivedText($progress);
             $progress->outcome ??= AnswerOutcome::fromStop($progress->receivedText);
             $this->finishOnce($progress);
 
@@ -266,6 +267,7 @@ class AskQuestion
                 ->withAnswerMessageId($progress->answerMessageId);
         } catch (Throwable $exception) {
             $progress->failure = $exception;
+            $this->cleanReceivedText($progress);
             $progress->outcome = AnswerOutcome::fromError($progress->receivedText);
 
             throw $exception;
@@ -361,11 +363,21 @@ class AskQuestion
         }
 
         $progress->finished = true;
+        $this->cleanReceivedText($progress);
         $outcome = $progress->outcome ?? AnswerOutcome::fromStop($progress->receivedText);
         $this->settle($progress->reservation, $outcome);
 
         $citations = $this->citations->parse($progress->receivedText, count($progress->sources));
         $progress->answerMessageId = $this->recorder->recordAnswer($progress, $outcome, $citations)?->id;
+    }
+
+    /**
+     * Le texte enregistré est toujours le texte nettoyé, quelle que soit la fin de la réponse (fin normale, arrêt,
+     * erreur après quelques mots, fin brutale de PHP). Sans effet sur un texte déjà nettoyé.
+     */
+    private function cleanReceivedText(AnswerProgress $progress): void
+    {
+        $progress->receivedText = $this->cleaner->clean($progress->receivedText);
     }
 
     /**

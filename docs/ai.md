@@ -834,6 +834,8 @@ Tab, ou Échap.
 ni au code (blocs et code en ligne), ni à une réponse sans structure recopiée (rendue telle quelle, octet pour octet).
 Dans `AskQuestion`, le texte entier est nettoyé AVANT la lecture de la phrase « je ne trouve pas » (celle-ci rogne les guillemets en fin de texte et mutilerait un `date="…"` resté devant elle) ;
 le texte nettoyé est celui qui est enregistré et dont les citations sont lues ; `AnswerTextCorrected` n'est émis que si le texte final diffère du texte déjà diffusé : une réponse sans défaut ne clignote jamais.
+Le texte est aussi nettoyé quand la réponse finit autrement (bouton « Arrêter », erreur après quelques mots, fin brutale de PHP) : le message enregistré ne garde jamais la structure recopiée.
+Une balise n'est reconnue que si elle a au moins un attribut `nom="valeur"` ou son chevron fermant : un simple « <question » dans une phrase reste intact.
 
 **Mesure avant** (`e2e-eval.php --label=avant-207`, 47 questions × 5 essais, llama3.2 local, aucune erreur) : 191 réponses `answered`, 44 `not_found`, bonne réponse 80,0 % ± 2,9, questions sans réponse 100 %.
 Relevé : `php scripts/rag-eval/defects.php avant-207`.

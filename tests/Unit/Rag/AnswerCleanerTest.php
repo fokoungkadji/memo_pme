@@ -75,6 +75,8 @@ class AnswerCleanerTest extends TestCase
             'refus final qui précise ce qui manque' => ['Le plafond des repas est de 28 € [1]. Je ne trouve pas d\'information sur les nuitées.'],
             'réponse qui n\'est qu\'un refus' => ['Je ne trouve pas cette information dans vos documents.'],
             'espaces et sauts de ligne gardés' => ["Premier point  [1].\n\n\n- deuxième point [2]\n"],
+            'question dans une phrase' => ['Une comparaison s\'écrit si a <question mark ou si b <extrait seul, sans balise.'],
+            'attribut entre apostrophes' => ["Le champ date='1er mars' reste tel quel."],
             'texte vide' => [''],
         ];
     }

@@ -21,15 +21,15 @@ namespace App\Services\Rag\Answering;
 class AnswerCleaner
 {
     /**
-     * Valeur entre guillemets droits, anglais, français ou apostrophes, sur une seule ligne.
+     * Valeur entre guillemets droits, anglais ou français, sur une seule ligne (jamais d'apostrophe).
      */
-    private const string QUOTED = '(?:"[^"\n]*"|“[^”\n]*”|«[^»\n]*»|\'[^\'\n]*\')';
+    private const string QUOTED = '(?:"[^"\n]*"|“[^”\n]*”|«[^»\n]*»)';
 
     /**
-     * Balise `<extrait …>`, `</extrait>`, `<question>` ou `‹extrait …›` : ses attributs `nom=valeur` et son
-     * chevron fermant éventuel.
+     * Balise `<extrait …>`, `</extrait>`, `<question>` ou `‹extrait …›` : avec au moins un attribut `nom=valeur`
+     * (chevron fermant facultatif) ou avec son chevron fermant. Un simple `<question` dans un texte n'en est pas une.
      */
-    private const string TAG = '[<‹]\s*\/?\s*(?:extrait|question)\b(?:\s+\w+\s*=\s*'.self::QUOTED.')*\s*\/?\s*[>›]?';
+    private const string TAG = '[<‹]\s*\/?\s*(?:extrait|question)\b(?:(?:\s+\w+\s*=\s*'.self::QUOTED.')+\s*\/?\s*[>›]?|\s*\/?\s*[>›])';
 
     /**
      * Attributs recopiés sans chevron : `n="2"` (chiffres seulement), `document="…"`, `date="…"`, collés au `=` comme
