@@ -78,6 +78,7 @@ class AskQuestion
         private readonly AnswerRecorder $recorder,
         private readonly DocumentReadiness $readiness,
         private readonly NotFoundAnswer $notFound,
+        private readonly AnswerCleaner $cleaner,
     ) {}
 
     /**
@@ -213,7 +214,9 @@ class AskQuestion
 
             $progress->generation = $stream->getReturn();
             $fullText = $progress->receivedText.($holding ? $held : '');
-            $reading = $this->notFound->read($fullText);
+            // La structure du prompt recopiée est retirée AVANT la lecture de la phrase finale : celle-ci rogne les
+            // guillemets en fin de texte, et mutilerait un `date="…"` resté devant elle.
+            $reading = $this->notFound->read($this->cleaner->clean($fullText));
 
             if ($holding && $held !== '' && $reading->kind !== NotFoundKind::Exact) {
                 $progress->receivedText = $fullText;
@@ -223,8 +226,11 @@ class AskQuestion
                 yield new TextDelta($held);
             }
 
-            // Phrase canonique, ou réponse sans sa phrase finale : c'est ce texte qui est enregistré.
-            $progress->receivedText = $reading->text;
+            // Texte déjà diffusé, puis texte final : phrase canonique, ou réponse sans sa phrase finale et sans
+            // la structure du prompt recopiée. C'est le texte final qui est enregistré et dont les citations sont lues.
+            $shownText = $progress->receivedText;
+            $finalText = $reading->text;
+            $progress->receivedText = $finalText;
             $progress->outcome = $reading->kind === NotFoundKind::Exact
                 ? AnswerOutcome::NotFound
                 : AnswerOutcome::fromAnswer($progress->receivedText);
@@ -232,9 +238,10 @@ class AskQuestion
             $this->finishOnce($progress);
 
             if ($reading->kind === NotFoundKind::Exact) {
-                yield new NotFoundAnswered($reading->text);
-            } elseif ($reading->kind === NotFoundKind::Trailing) {
-                yield new AnswerTextCorrected($reading->text);
+                yield new NotFoundAnswered($finalText);
+            } elseif ($finalText !== $shownText) {
+                // Une réponse sans défaut n'émet rien : le texte affiché en direct n'est jamais remplacé pour rien.
+                yield new AnswerTextCorrected($finalText);
             }
 
             if ($progress->outcome === AnswerOutcome::Answered) {
@@ -250,6 +257,7 @@ class AskQuestion
             // comme pendant le texte, la requête est rendue si aucun mot n'a été diffusé, gardée sinon ; la place
             // de la file est rendue à la fermeture du flux. L'enregistrement a lieu AVANT le retour du contexte.
             // Un arrêt reçu après le règlement (réponse déjà terminée) garde l'issue déjà enregistrée.
+            $this->cleanReceivedText($progress);
             $progress->outcome ??= AnswerOutcome::fromStop($progress->receivedText);
             $this->finishOnce($progress);
 
@@ -259,6 +267,7 @@ class AskQuestion
                 ->withAnswerMessageId($progress->answerMessageId);
         } catch (Throwable $exception) {
             $progress->failure = $exception;
+            $this->cleanReceivedText($progress);
             $progress->outcome = AnswerOutcome::fromError($progress->receivedText);
 
             throw $exception;
@@ -354,11 +363,21 @@ class AskQuestion
         }
 
         $progress->finished = true;
+        $this->cleanReceivedText($progress);
         $outcome = $progress->outcome ?? AnswerOutcome::fromStop($progress->receivedText);
         $this->settle($progress->reservation, $outcome);
 
         $citations = $this->citations->parse($progress->receivedText, count($progress->sources));
         $progress->answerMessageId = $this->recorder->recordAnswer($progress, $outcome, $citations)?->id;
+    }
+
+    /**
+     * Le texte enregistré est toujours le texte nettoyé, quelle que soit la fin de la réponse (fin normale, arrêt,
+     * erreur après quelques mots, fin brutale de PHP). Sans effet sur un texte déjà nettoyé.
+     */
+    private function cleanReceivedText(AnswerProgress $progress): void
+    {
+        $progress->receivedText = $this->cleaner->clean($progress->receivedText);
     }
 
     /**

@@ -815,10 +815,9 @@ Tab, ou Échap.
 **Limites connues.**
 - **Arrêt avant le premier mot** : PHP est bloqué dans la lecture de la réponse d'Ollama ; l'arrêt n'est pris en compte qu'au premier morceau reçu (2 s modèle chargé, 20 à 40 s sur la VM chargée).
   Limite acceptée ; la requête est rendue et la place libérée dès que l'arrêt est vu.
-- **Phrase de refus parasite** : le modèle ajoute parfois à la fin d'une bonne réponse une phrase « je ne trouve pas / aucune information » qui n'est pas la phrase exacte (la phrase exacte, elle, est retirée,
-  § 18). Mesure : « Quels sont les horaires de travail ? » 2 essais sur 3 ; « Comment sont remboursés les frais de déplacement ? » et « Quelles sont les conditions de paiement ? » aussi.
-  Tâche séparée.
-- **Balises recopiées** : sur une question large (« Quels montants ou chiffres clés … »), le modèle recopie `extrait n="3" document="…"` dans sa réponse. Tâche séparée.
+- **Refus en fin de réponse (limite assumée, § 21)** : le modèle ajoute parfois, après une réponse, « Je ne trouve pas d'information sur… ». Mesuré : 14 réponses sur 191 (7,3 %). Ces phrases
+  ne sont PAS retirées : c'est souvent le doute du modèle sur une valeur fausse, ou un vrai manque (§ 21). Seule la phrase exacte est retirée (§ 18).
+- **Balises recopiées (traitées, § 21)** : un `extrait n="3" document="…"` recopié a été vu une fois à la recette de la tâche 21.2, mais 0 fois sur 235 essais mesurés en 20.7. Le texte est maintenant nettoyé.
 - **Questions vagues** : « Résume mes documents les plus récents » et « Quels sont les points principaux de mes documents ? » donnent « je ne trouve pas » (la recherche travaille sur des extraits, pas sur l'ensemble).
   Les exemples du chat sont donc des questions concrètes mais génériques, vérifiées 3 essais sur 3 sans refus parasite : préavis, règles de sécurité, demande de congés, personne à contacter.
 - **En-têtes de la réponse en direct** : Livewire envoie lui-même les en-têtes dès le premier morceau ; ceux de `SecurityHeaders` et de `PreventPrivatePageCaching`, posés après l'action,
@@ -827,3 +826,40 @@ Tab, ou Échap.
   ne touche plus à `X-Powered-By` si les en-têtes sont partis. Vérifié dans l'onglet Réseau de Chrome.
 - **Tampon d'Apache (corrigé en production le 25/12/2026)** : sans réglage, `mod_proxy_fcgi` gardait les morceaux par blocs d'environ 8 Ko : le texte arrivait en 3 blocs (premier mot vu à 54 s au lieu de 45 s, écarts de 10 à 18 s). Avec `ProxySet flushpackets=on` (`docs/deploy.md` § 12) : un morceau toutes les 0,2 à 0,4 s (écart médian 196 ms, maximum 4 s).
 - **Temps de réponse en production (llama3.2, VM sans GPU)** : prompt de 1 126 à 1 172 tokens ; premier mot 35 à 45 s côté serveur, réponse entière 56 à 116 s selon la longueur. Mesure directe d'Ollama : lecture du prompt environ 20 à 28 tok/s, génération 4 à 5,6 tok/s. Les 29 s de la tâche 18.1 venaient d'un prompt plus court (environ 700 tokens) : le prompt de la tâche 20.3 (consigne, balises, dates) l'a allongé d'environ 400 tokens, soit 15 à 20 s de lecture de plus.
+
+## 21. Nettoyage des réponses (tâche 20.7)
+
+**Ce qui est fait.** `App\Services\Rag\Answering\AnswerCleaner::clean()` retire d'une réponse la structure du prompt que le modèle a recopiée : balises `<extrait …>`, `</extrait>`, `<question>`
+(et leur forme neutralisée `‹extrait …›`), attributs `n="2"`, `document="…"`, `date="…"` (avec ou sans le mot « extrait » devant). Il ne touche ni aux citations (`[1]`, `[1][2]`, `[1, 2]`, `[1-3]`),
+ni au code (blocs et code en ligne), ni à une réponse sans structure recopiée (rendue telle quelle, octet pour octet).
+Dans `AskQuestion`, le texte entier est nettoyé AVANT la lecture de la phrase « je ne trouve pas » (celle-ci rogne les guillemets en fin de texte et mutilerait un `date="…"` resté devant elle) ;
+le texte nettoyé est celui qui est enregistré et dont les citations sont lues ; `AnswerTextCorrected` n'est émis que si le texte final diffère du texte déjà diffusé : une réponse sans défaut ne clignote jamais.
+Le texte est aussi nettoyé quand la réponse finit autrement (bouton « Arrêter », erreur après quelques mots, fin brutale de PHP) : le message enregistré ne garde jamais la structure recopiée.
+Une balise n'est reconnue que si elle a au moins un attribut `nom="valeur"` ou son chevron fermant : un simple « <question » dans une phrase reste intact.
+
+**Mesure avant** (`e2e-eval.php --label=avant-207`, 47 questions × 5 essais, llama3.2 local, aucune erreur) : 191 réponses `answered`, 44 `not_found`, bonne réponse 80,0 % ± 2,9, questions sans réponse 100 %.
+Relevé : `php scripts/rag-eval/defects.php avant-207`.
+- **Balises recopiées : 0** sur 191 réponses (les séquences d'arrêt de `RagPromptBuilder` suffisent presque toujours).
+- **Refus en fin de réponse : 14** sur 191 (7,3 %), toujours une phrase différente (elle cite le sujet de la question) : 11 « Je ne trouve pas d'information sur… », 1 « Il n'y a pas d'information sur… » (M05#3), 2 formes plus floues (M01#1, M01#2).
+
+**Pourquoi on ne retire AUCUN refus.** Rejeu hors ligne d'une règle « Je ne trouve pas / Je n'ai pas trouvé d'information sur… en dernière phrase, après du vrai contenu » : 11 phrases retirées, classées à la main.
+
+| Essai | Question | Classement | Pourquoi |
+|---|---|---|---|
+| T04#1 à #5 (5 essais) | jours de congé après 12 ans | parasite en apparence | la réponse a déjà dit « 3 jours » : **mais la valeur est fausse** (attendu : 2 jours), le refus final est le doute du modèle |
+| S07#2 | durée maximale d'une mise à pied | parasite | 5 jours déjà donnés |
+| H03#3 | jour d'envoi des salaires | parasite | « avant le 25 » déjà donné |
+| Y09#4, Y09#5 | remboursement voiture personnelle | parasite | 0,60 €/km déjà donné |
+| T08#5 | montant TTC de la facture | parasite | 768 € déjà donné |
+| **M05#5** | écart entre le transport prévu au devis et le facturé | **légitime** | la réponse ne donne que le facturé (215 €) : retirer le refus ferait croire que la question est traitée |
+
+Règle de couverture essayée : retirer la phrase seulement si au moins 60 % de ses mots utiles sont déjà dans la réponse au-dessus (hors mots vides et renvois `[n]`, comparaison sur 5 lettres).
+Couverture mesurée : 100 % (T04 ×5, Y09#5), 67 % (S07#2, H03#3, T08#5), 50 % (Y09#4), **33 % (M05#5)**. À 60 %, 9 phrases sur 11 seraient retirées et M05#5 gardé : la règle sépare bien les 11 cas.
+**Elle est abandonnée** pour deux raisons : (1) les 5 phrases de T04 accompagnent une réponse FAUSSE, les retirer ferait paraître sûre une réponse fausse ; (2) le seuil vient de 11 essais et d'un seul cas légitime,
+et un manque légitime caché (M05#5) est plus grave que 5 phrases de trop sur des réponses justes. Le gain réel (au plus 5 phrases sur 191 sur des réponses justes) ne vaut pas ce risque.
+
+**Limite connue, assumée.** Les refus en fin de réponse restent affichés et enregistrés. Aucune phrase de refus n'est jamais retirée, sauf la phrase exacte (§ 18). Les tests le figent
+(`AnswerCleanerTest` : refus générique, refus qui précise ce qui manque, « il n'y a pas de pénalité » : gardés).
+
+**Vérification hors ligne.** Le nettoyeur appliqué aux 235 réponses de la mesure avant : **0 réponse modifiée** (aucune n'avait de structure recopiée), donc aucune régression possible sur ces réponses et pas de nouvelle mesure complète.
+Les tests couvrent chaque balise et chaque attribut retirés, le code intact, les citations relues après nettoyage, le texte enregistré nettoyé, et l'événement émis seulement si le texte change (`tests/Unit/Rag/AnswerCleanerTest.php`, `tests/Feature/Rag/Answering/AnswerCleanupFlowTest.php`).
