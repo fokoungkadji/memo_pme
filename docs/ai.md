@@ -907,3 +907,7 @@ réponses gagnerait au mieux quelques secondes ; le levier reste la taille du p
 **Pistes restantes** (hors de cette tâche) : un modèle qui lit plus vite (`qwen2.5:1.5b`, voir `docs/deploy.md` § 7, au prix de
 la qualité des citations), un matériel avec GPU, ou des extraits plus courts avec un nouveau protocole complet. Aucun réglage d'Ollama
 n'est à changer pour cette tâche.
+
+**Recette en production** (3 questions à la suite, compte de test supprimé ensuite) : prompts de 1 114 à 1 250 tokens, Ollama n'en relit que 707 à 843 :
+les 407 tokens de la consigne fixe sont réutilisés à chaque fois (lu dans le journal d'Ollama). Premier mot 35 à 47 s, total 29 à 52 s, génération
+5,8 à 7,4 tokens/s. Le temps qui reste est la lecture de la partie variable (27 à 43 s, 20 à 26 tokens/s).
