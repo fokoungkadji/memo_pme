@@ -89,6 +89,17 @@ class RagPromptBuilder implements PromptBuilder
     ) {}
 
     /**
+     * Début du message système, identique octet pour octet à chaque question, pour tous les comptes :
+     * la consigne fixe, rien de variable (ni extrait, ni date, ni nom). Ollama garde en mémoire le
+     * dernier prompt lu et ne relit pas un début identique token pour token (tâche 20.8) : tout ce
+     * qui varie (extraits, rappel, question) doit venir APRÈS ce début, jamais avant.
+     */
+    public static function cacheablePrefix(): string
+    {
+        return self::INSTRUCTIONS."\n\n";
+    }
+
+    /**
      * Tokens disponibles pour le prompt entier (consigne comprise).
      */
     public function promptBudget(): int
@@ -263,7 +274,7 @@ class RagPromptBuilder implements PromptBuilder
         $extracts = $header ? self::EXTRACTS_HEADER.($blocks === [] ? '' : "\n\n".implode("\n\n", $blocks)) : self::NO_EXTRACT;
 
         return [
-            ChatMessage::system(self::INSTRUCTIONS."\n\n".$extracts),
+            ChatMessage::system(self::cacheablePrefix().$extracts),
             ChatMessage::user(self::REMINDER."\n\n".$question),
         ];
     }

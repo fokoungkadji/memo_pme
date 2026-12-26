@@ -476,3 +476,27 @@ contiennent que l'hôte, l'utilisateur, la clé de déploiement et l'empreinte d
   (la passerelle se branche dans `AppServiceProvider`, interface `PaymentGateway`).
 - **Alpine** : pas de JavaScript complexe dans les attributs (la CSP le bloque) ; la
   logique va dans `resources/js/app.js`.
+
+## 14. Mémoire du prompt d'Ollama : pas de fuite entre comptes (tâche 20.8)
+
+Ollama (llama.cpp) garde en mémoire le dernier prompt lu et ne relit pas son début quand le prompt
+suivant commence par exactement les mêmes tokens. C'est ce qui évite de relire la consigne à chaque
+question. Cette mémoire ne peut pas faire passer les extraits d'un compte à un autre :
+
+- **Seul un début identique, token pour token, est réutilisé.** Ce qui est réutilisé est l'état du modèle
+  après la lecture de ce début, rien d'autre : le texte de la réponse précédente n'en fait pas partie, et
+  la réponse d'une question ne dépend que du prompt de CETTE question.
+- **Le début commun à deux comptes ne contient que la consigne fixe** (`RagPromptBuilder::cacheablePrefix()`),
+  la même pour tout le monde. Les extraits, les titres, les dates et la question viennent après : dès le
+  premier token différent, tout le reste est relu pour de bon. Un test (`PromptCacheStabilityTest`) vérifie que
+  le message système commence par ce début fixe quels que soient le compte, les extraits et la question,
+  et que les extraits restent dans le message système (c'est ce qui protège contre un ordre caché dans un document).
+- **Aucun identifiant de compte n'est envoyé à Ollama** ; les options (modèle, contexte, température,
+  arrêts) sont les mêmes pour tout le monde (même test).
+- **Canal par le temps de réponse (accepté)** : une question dont le début du prompt a déjà été lu reçoit son
+  premier mot plus vite. Pour en tirer quelque chose sur le contenu d'un AUTRE compte, il faudrait reproduire
+  mot pour mot son extrait, avec le titre et la date de son document, au même rang et avec la même question,
+  puis mesurer un écart de quelques secondes noyé dans la variation d'une machine partagée (file d'attente,
+  indexation, modèle). Le gain pour un attaquant est nul en pratique ; le risque est jugé acceptable.
+- Le serveur Ollama n'est joignable que depuis la machine (pas de port ouvert) ; la mémoire du prompt est
+  perdue à chaque redémarrage d'Ollama.

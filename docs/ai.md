@@ -863,3 +863,47 @@ et un manque légitime caché (M05#5) est plus grave que 5 phrases de trop sur d
 
 **Vérification hors ligne.** Le nettoyeur appliqué aux 235 réponses de la mesure avant : **0 réponse modifiée** (aucune n'avait de structure recopiée), donc aucune régression possible sur ces réponses et pas de nouvelle mesure complète.
 Les tests couvrent chaque balise et chaque attribut retirés, le code intact, les citations relues après nettoyage, le texte enregistré nettoyé, et l'événement émis seulement si le texte change (`tests/Unit/Rag/AnswerCleanerTest.php`, `tests/Feature/Rag/Answering/AnswerCleanupFlowTest.php`).
+
+## 22. Temps de réponse et mémoire du prompt (tâche 20.8)
+
+**Constat de départ** (recette de la tâche 21.2, VM sans GPU) : premier mot à 35 à 45 s, réponses de 56 à 114 s.
+
+**Le début du prompt est déjà réutilisé.** Ollama (llama.cpp) garde en mémoire l'état du modèle pour le début d'un prompt
+identique, token pour token, à celui de la question précédente. `RagPromptBuilder` place la consigne fixe
+(`cacheablePrefix()`, environ 450 tokens) AVANT tout ce qui varie (extraits, rappel, question) : il n'y a ni date, ni nom,
+ni identifiant devant. Mesuré en local avec le vrai constructeur de prompt (≈ 1 100 tokens, 4 extraits de 500 caractères) :
+
+| Début du message système | Lecture du prompt | Premier mot |
+|---|---|---|
+| fixe (le code actuel) | 18 à 21 s | 18 à 21 s |
+| cassé exprès par une ligne variable devant | 28 à 33 s | 28 à 33 s |
+
+Le gain (≈ 11 s en local, ≈ 25 s sur la VM) est donc DÉJÀ dans les mesures de production. `PromptCacheStabilityTest` le
+verrouille : début identique octet pour octet quels que soient le compte, les extraits et la question ; extraits toujours
+dans le message système ; mêmes options (modèle, `num_ctx`, `keep_alive`, température, arrêts) à chaque question ; empreintes des
+textes fixes. Piège : `prompt_eval_count` d'Ollama 0.40 compte aussi les tokens réutilisés ; seule `prompt_eval_duration` montre le cache.
+Ce que l'on ne peut plus gagner : les ≈ 700 tokens variables (4 extraits, rappel, question) sont relus à chaque question
+(16 à 19 tokens/s sur la VM, soit 35 à 45 s). Sécurité de cette mémoire : `docs/security.md` § 14.
+
+**Pistes mesurées et abandonnées** (protocole de la tâche 20.6, Ollama local) :
+
+| Piste | Filtre | Résultat | Décision |
+|---|---|---|---|
+| 2a. 3 extraits au lieu de 4 | `e2e-eval.php --mode=retrieval` (recherche seule) | rappel 97,4 % → 89,5 % ; M05, T05 et T08 sortent des extraits | abandonnée (seuil : 2 points) |
+| 2b. rappel raccourci (443 → 312 octets, ≈ 35 tokens) | S01, M01, I01, A01, U01 × 5 essais | S01, M01, A01, I01 5/5 ; **U01 4/5 → 0/5** (réponse inventée sur un document illisible) | abandonnée (la 20.6 avait prévenu : toute retouche de la consigne se mesure sur U01 et M01) |
+
+**Génération plus lente que la mesure isolée** (VM, Ollama seul, lecture seule, aucun réglage touché) : processeur à
+99,5 % en utilisateur, 0 % de temps volé, 0 % d'attente disque : la machine est saturée par Ollama lui-même et rien ne lui fait
+concurrence pendant la mesure. La vitesse varie de 4,0 à 7,2 tokens/s avec le MÊME prompt (bruit de la machine). Moyennes :
+≈ 5,6 tokens/s avec un prompt de 80 tokens, ≈ 4,7 avec ≈ 1 000 tokens, 2,9 sur un seul essai à 1 600 : le contexte long
+ralentit un peu (chaque token relit le cache), mais le bruit domine. La concurrence de PHP-FPM ou du worker d'indexation n'a pas
+été mesurée sur la VM (elle exigerait de lancer une indexation en production) ; le worker d'indexation se met déjà en pause pendant le chat (§ 12).
+
+**Part de la génération** (mesures locales de la passe 1, sans cache de prompt) : premier mot médiane 20 à 25 s pour un total de
+25 à 29 s, soit **23 à 25 % du temps pour la génération et ≈ 75 % pour la lecture du prompt**. Les réponses sont courtes :
+127 à 149 caractères en moyenne (≈ 40 à 45 tokens), 455 au maximum (consigne : trois phrases au plus). Raccourcir encore les
+réponses gagnerait au mieux quelques secondes ; le levier reste la taille du prompt lu.
+
+**Pistes restantes** (hors de cette tâche) : un modèle qui lit plus vite (`qwen2.5:1.5b`, voir `docs/deploy.md` § 7, au prix de
+la qualité des citations), un matériel avec GPU, ou des extraits plus courts avec un nouveau protocole complet. Aucun réglage d'Ollama
+n'est à changer pour cette tâche.
