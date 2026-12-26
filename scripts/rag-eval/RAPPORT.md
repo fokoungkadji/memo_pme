@@ -641,3 +641,35 @@ Temps de la passe 1 seulement (sans cache de prompt, Ollama local) : premier mot
 | H03 | holdout | 5/5 | 2/5 | 0/5 | 0/5 | 13,9 s | 16,1 s | – |
 | H04 | holdout | 3/5 | 4/5 | 0/5 | 0/5 | 0,3 s | 6,6 s | un mois (2) |
 
+## 17. Nettoyage des réponses (tâche 20.7, 26/12/2026)
+
+Mesure : `e2e-eval.php --label=avant-207 --questions=all --runs=5` (llama3.2 et nomic-embed-text locaux, `RAG_TOP_K=4`), 47 questions × 5 essais = 235 essais, aucune erreur.
+Bonne réponse 80,0 % ± 2,9, source correcte 78,9 %, questions sans réponse 100 %, 191 réponses `answered`, 44 `not_found`. Relevé : `php scripts/rag-eval/defects.php avant-207` (classe `DefectScanner`, test `DefectScannerTest`).
+
+**Balises recopiées : 0.** **Refus en fin de réponse : 14 sur 191 (7,3 %)** : 11 « Je ne trouve pas d'information sur… » (T04 ×5, S07, H03, Y09 ×2, M05, T08), 1 « Il n'y a pas d'information sur… » (M05#3, aveu légitime : l'écart n'est pas calculé),
+2 formes floues (M01#1 : « Aucune information n'est donnée pour le document le plus récent… » contient une vraie valeur, M01#2 : « il n'est pas précisé »).
+
+Classement à la main des 11 retraits d'une règle ancrée (dernière phrase, deux débuts précis) :
+
+| Essai | Question | Classement | Couverture des mots par la réponse au-dessus |
+|---|---|---|---|
+| T04#1 | jours de congé après 12 ans | parasite (réponse fausse : 3 jours au lieu de 2) | 6/6 |
+| T04#2 | idem | parasite (réponse fausse) | 6/6 |
+| T04#3 | idem | parasite (réponse fausse) | 5/5 |
+| T04#4 | idem | parasite (réponse fausse) | 6/6 |
+| T04#5 | idem | parasite (réponse fausse) | 5/5 |
+| S07#2 | durée maximale d'une mise à pied | parasite | 2/3 |
+| H03#3 | jour d'envoi des salaires | parasite | 4/6 |
+| Y09#4 | remboursement voiture personnelle | parasite | 2/4 |
+| Y09#5 | idem | parasite | 4/4 |
+| T08#5 | montant TTC de la facture | parasite | 2/3 |
+| **M05#5** | écart prévu/facturé (question à deux éléments) | **légitime** | **2/6** |
+
+**Décision : aucune phrase de refus n'est retirée.** Une règle de couverture à 60 % sépare ces 11 cas (9 retirés, M05#5 gardé), mais (1) les 5 phrases de T04 sont le doute du modèle sur une valeur fausse : les retirer ferait paraître sûre
+une réponse fausse ; (2) un seul cas légitime sur 11 ne suffit pas à fixer un seuil, et cacher un manque légitime est plus grave que 5 phrases de trop sur des réponses justes. La tâche garde seulement le retrait de la structure du prompt recopiée (`AnswerCleaner`).
+
+**Rejeu hors ligne du nettoyeur sur les 235 réponses de `avant-207` : 0 réponse modifiée.**
+```
+php -r 'require "vendor/autoload.php"; $c = new App\Services\Rag\Answering\AnswerCleaner; $d = json_decode(file_get_contents("scripts/rag-eval/results/e2e-avant-207.json"), true); $n = 0; foreach ($d["trials"] as $t) { if ($c->clean($t["answer"]) !== $t["answer"]) { $n++; } } echo $n;'
+```
+Pas de mesure « après » complète : le nettoyage des balises ne change aucune réponse mesurée. Les questions S01, M01, A01, I01, les 7 sans réponse et U01 ne sont pas touchées.
