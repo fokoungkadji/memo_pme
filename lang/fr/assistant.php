@@ -24,8 +24,13 @@ return [
         'nothing_found' => 'Je ne trouve pas cette information dans vos documents.',
     ],
     'sources' => [
+        'title' => '{1} Source|[2,*] Sources',
+        'number' => 'Source :number : ',
+        'consulted' => 'Extraits consultés (non cités par l’assistant)',
         'document_deleted' => 'Document supprimé',
-        'passage_changed' => 'Passage modifié depuis cette réponse',
+        'passage_changed' => 'Ce passage a changé depuis la réponse',
+        'show_passage' => 'Lire le passage entier',
+        'hide_passage' => 'Réduire le passage',
     ],
     'chat' => [
         'description' => 'Posez vos questions en langage naturel : les réponses viennent uniquement de vos documents.',
@@ -56,6 +61,7 @@ return [
                 'writing' => 'Rédaction de la réponse',
             ],
             'queue' => '{1} :count question avant la vôtre|[2,*] :count questions avant la vôtre',
+            'sources_cited' => '{1} :count source citée.|[2,*] :count sources citées.',
         ],
         'buy_requests' => 'Voir les crédits et achats',
         'first_question' => [

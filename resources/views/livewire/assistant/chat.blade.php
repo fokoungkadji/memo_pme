@@ -71,8 +71,12 @@
             @endif
         @endif
 
-        {{-- Le fil : annoncé par les lecteurs d'écran quand un message s'ajoute. --}}
-        <ol x-ref="log" role="log" aria-live="polite" aria-relevant="additions" aria-label="{{ __('assistant.chat.conversation') }}"
+        {{--
+            Le fil. Ce n'est PAS une région `aria-live` : les sources (extraits entiers) sont dans les messages et
+            ne doivent jamais être lues d'office. La réponse et « N sources citées » sont annoncées par la région
+            `announce` (plus bas) ; un message d'un fil rechargé se lit en le parcourant.
+        --}}
+        <ol x-ref="log" aria-label="{{ __('assistant.chat.conversation') }}"
             class="flex flex-col gap-6 py-6">
             @if ($hasOlderMessages)
                 <li wire:key="older-messages" class="text-center text-xs text-muted">{{ __('assistant.chat.older_hidden', ['count' => $messageLimit]) }}</li>
@@ -89,7 +93,7 @@
                         <span class="text-xs font-medium text-muted">{{ __('assistant.chat.assistant') }}</span>
                         <div class="max-w-[85%] min-w-0 space-y-3 rounded-card rounded-bl-sm border border-line bg-surface-muted px-4 py-3 text-base leading-relaxed text-ink">
                             @if (filled($message->content))
-                                <p class="whitespace-pre-line wrap-anywhere">{{ $message->content }}</p>
+                                <x-answer-text :segments="$answerSegments[$message->id]" :message-id="$message->id" />
                             @endif
 
                             @if ($message->status === MessageStatus::Failed)
@@ -99,6 +103,10 @@
                             @elseif ($message->status === MessageStatus::Stopped)
                                 <p class="text-sm text-muted">{{ __('assistant.chat.stopped') }}</p>
                             @endif
+
+                            @isset($sources[$message->id])
+                                <x-message-sources :set="$sources[$message->id]" :message-id="$message->id" />
+                            @endisset
 
                             @if ($message->id === $retryableMessageId)
                                 <x-button variant="secondary" size="sm" x-on:click="retry($event)" x-bind:disabled="sending" data-message-id="{{ $message->id }}">
@@ -115,7 +123,7 @@
         </ol>
 
         {{--
-            Réponse en direct (tâche 21.2), HORS du fil `role="log"` : le texte arrive mot par mot
+            Réponse en direct (tâche 21.2), HORS du fil : le texte arrive mot par mot
             (`wire:stream`) et ne doit pas être lu un mot à la fois par les lecteurs d'écran. Ils reçoivent
             « Réponse en cours » puis chaque changement d'étape par la région `announce` ; la réponse
             entière est annoncée une fois, quand le fil la reçoit à la fin.

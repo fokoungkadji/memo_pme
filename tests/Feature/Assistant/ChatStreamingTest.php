@@ -58,7 +58,8 @@ class ChatStreamingTest extends TestCase
         $this->assertSame('Le plafond est de 25 euros.', $this->output->appended('answer'));
         $this->assertSame('announce', $this->output->sent[0]['target']);
         $this->assertSame('Réponse en cours.', $this->output->sent[0]['html']);
-        $this->assertSame('Rédaction de la réponse', $this->output->lastReplacement('announce'));
+        // La réponse terminée est annoncée en dernier (une fois, pas mot à mot) : le fil n'est plus une région aria-live.
+        $this->assertSame('Le plafond est de 25 euros.', $this->output->lastReplacement('announce'));
     }
 
     public function test_each_step_is_announced_once_for_screen_readers_without_reading_the_text_word_by_word(): void
@@ -74,8 +75,22 @@ class ChatStreamingTest extends TestCase
 
         $announcements = array_column(array_filter($this->output->sent, fn (array $item): bool => $item['target'] === 'announce'), 'html');
 
-        $this->assertSame(['Réponse en cours.', 'Lecture des extraits', 'Rédaction de la réponse'], $announcements);
+        $this->assertSame(['Réponse en cours.', 'Lecture des extraits', 'Rédaction de la réponse', 'Un deux trois.'], $announcements);
         $this->assertSame([], array_filter($this->output->sent, fn (array $item): bool => $item['mode'] === 'append' && $item['target'] === 'announce'));
+    }
+
+    public function test_the_number_of_cited_sources_is_announced_after_the_answer_and_never_the_excerpts(): void
+    {
+        $this->actingAs($this->chatUser());
+        $this->useGenerator(new CallbackAnswerGenerator(['Le plafond est de ', '25 euros [1].']));
+
+        Livewire::test(Chat::class)->set('question', 'Quel est le plafond ?')->call('send', self::TOKEN);
+
+        $this->assertSame('Le plafond est de 25 euros [1]. 1 source citée.', $this->output->lastReplacement('announce'));
+
+        foreach ($this->output->sent as $item) {
+            $this->assertStringNotContainsString('Le plafond des repas est de 25 euros.', (string) $item['html'], 'Le texte de l’extrait n’est jamais envoyé aux lecteurs d’écran.');
+        }
     }
 
     public function test_the_text_from_the_model_is_escaped_before_it_is_sent_to_the_browser(): void

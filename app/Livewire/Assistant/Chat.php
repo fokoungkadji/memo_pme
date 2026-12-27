@@ -15,6 +15,8 @@ use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\User;
 use App\Services\Rag\Answering\AnswerContext;
+use App\Services\Rag\Answering\AnswerSegment;
+use App\Services\Rag\Answering\AnswerTextSegmenter;
 use App\Services\Rag\Answering\AskQuestion;
 use App\Services\Rag\Answering\AskQuestionErrorMessage;
 use App\Services\Rag\Answering\DocumentReadiness;
@@ -26,6 +28,8 @@ use App\Services\Rag\Answering\Events\SourcesCited;
 use App\Services\Rag\Answering\Events\SourcesFound;
 use App\Services\Rag\Answering\Events\StageReached;
 use App\Services\Rag\Answering\Events\TextDelta;
+use App\Services\Rag\Answering\MessageSourceReader;
+use App\Services\Rag\Answering\MessageSourceSet;
 use App\Support\ChatStopSignal;
 use App\Support\ClientConnection;
 use Generator;
@@ -216,6 +220,8 @@ class Chat extends Component
     private function consume(Generator $events): AnswerContext
     {
         $writing = false;
+        $finalText = '';
+        $citedCount = 0;
 
         $this->announce(__('assistant.chat.live.started'));
         $this->showProgress(self::STEP_SEARCHING);
@@ -234,9 +240,13 @@ class Chat extends Component
                     $this->showProgress(self::STEP_WRITING);
                 }
 
+                $finalText .= $event->text;
                 $this->output->append($this, 'answer', e($event->text));
             } elseif ($event instanceof AnswerTextCorrected || $event instanceof NotFoundAnswered) {
+                $finalText = $event->text;
                 $this->output->replace($this, 'answer', e($event->text));
+            } elseif ($event instanceof SourcesCited) {
+                $citedCount = count($event->sources);
             }
 
             // Ces trois événements viennent APRÈS le règlement et l'enregistrement : rien à arrêter.
@@ -249,7 +259,28 @@ class Chat extends Component
             }
         }
 
+        $this->announceResult($finalText, $citedCount);
+
         return $events->getReturn();
+    }
+
+    /**
+     * Annonce la réponse terminée aux lecteurs d'écran, puis le nombre de sources citées : le fil n'est plus une
+     * région `aria-live`, donc le texte des extraits n'est jamais lu d'office.
+     */
+    private function announceResult(string $text, int $citedCount): void
+    {
+        $message = trim($text);
+
+        if ($message === '') {
+            return;
+        }
+
+        if ($citedCount > 0) {
+            $message .= ' '.trans_choice('assistant.chat.live.sources_cited', $citedCount, ['count' => $citedCount]);
+        }
+
+        $this->announce($message);
     }
 
     /**
@@ -381,7 +412,7 @@ class Chat extends Component
         }
     }
 
-    public function render(DocumentReadiness $readiness): View
+    public function render(DocumentReadiness $readiness, MessageSourceReader $sourceReader, AnswerTextSegmenter $segmenter): View
     {
         $conversation = $this->conversationId !== null ? $this->conversation($this->conversationId) : null;
 
@@ -389,8 +420,12 @@ class Chat extends Component
         $hasOlderMessages = $messages->count() > self::MESSAGES_LIMIT;
         $visible = $hasOlderMessages ? $messages->slice(-self::MESSAGES_LIMIT)->values() : $messages;
 
+        $sources = $sourceReader->forMessages($this->user(), $visible);
+
         return view('livewire.assistant.chat', [
             'messages' => $visible,
+            'sources' => $sources,
+            'answerSegments' => $this->answerSegments($visible, $sources, $segmenter),
             'hasOlderMessages' => $hasOlderMessages,
             'messageLimit' => self::MESSAGES_LIMIT,
             'blockingReason' => $readiness->blockingReason($this->user()),
@@ -414,6 +449,27 @@ class Chat extends Component
         }
 
         return in_array($last->status, [MessageStatus::Failed, MessageStatus::Interrupted], true) ? $last->id : null;
+    }
+
+    /**
+     * Le texte de chaque réponse découpé en texte simple et en citations à lier (seules les sources
+     * affichées sous la réponse sont liées).
+     *
+     * @param  Collection<int, Message>  $messages
+     * @param  array<int, MessageSourceSet>  $sources
+     * @return array<int, list<AnswerSegment>>
+     */
+    private function answerSegments(Collection $messages, array $sources, AnswerTextSegmenter $segmenter): array
+    {
+        $segments = [];
+
+        foreach ($messages as $message) {
+            if ($message->role === MessageRole::Assistant) {
+                $segments[$message->id] = $segmenter->segments($message->content, ($sources[$message->id] ?? null)?->citedNumbers() ?? []);
+            }
+        }
+
+        return $segments;
     }
 
     /**

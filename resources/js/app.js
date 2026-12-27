@@ -835,6 +835,28 @@ const chatPage = () => ({
         this.scrollToBottom();
     },
 
+    /**
+     * Clic sur une citation `[n]` d'une réponse : la source visée défile au centre, prend le focus et est
+     * mise en évidence quelques secondes. Sans JavaScript, l'ancre du lien fait déjà défiler la page.
+     */
+    goToSource(event) {
+        const target = document.getElementById(event.currentTarget.dataset.target || '');
+
+        if (!target) {
+            return;
+        }
+
+        event.preventDefault();
+        // On quitte le bas du fil : le suivi automatique ne doit pas ramener la page en bas.
+        this.following = false;
+        target.scrollIntoView({ block: 'center', behavior: 'auto' });
+        target.focus({ preventScroll: true });
+        target.dataset.highlighted = 'true';
+        window.setTimeout(() => {
+            delete target.dataset.highlighted;
+        }, 2500);
+    },
+
     // --- Saisie -----------------------------------------------------------------------------
 
     onInput() {
@@ -1031,4 +1053,26 @@ document.addEventListener('alpine:init', () => {
     Alpine.data('copyToken', copyToken);
     Alpine.data('connectionAlert', connectionAlert);
     Alpine.data('chatPage', chatPage);
+    Alpine.data('sourceExcerpt', () => ({
+        open: false,
+        moreLabel: '',
+        lessLabel: '',
+
+        init() {
+            this.moreLabel = this.$el.dataset.more || '';
+            this.lessLabel = this.$el.dataset.less || '';
+        },
+
+        toggle() {
+            this.open = !this.open;
+        },
+
+        get expanded() {
+            return this.open ? 'true' : 'false';
+        },
+
+        get label() {
+            return this.open ? this.lessLabel : this.moreLabel;
+        },
+    }));
 });

@@ -16,9 +16,9 @@ final class CitationParser
     /**
      * Au-delà de six chiffres, le nombre est invalide d'office (aucun dépassement d'entier).
      */
-    private const int MAX_DIGITS = 6;
+    public const int MAX_DIGITS = 6;
 
-    private const string GROUP_PATTERN = '/\[\s*(\d+(?:\s*[-–—]\s*\d+)?(?:\s*[,;]\s*\d+(?:\s*[-–—]\s*\d+)?)*)\s*\]/u';
+    public const string GROUP_PATTERN = '/\[\s*(\d+(?:\s*[-–—]\s*\d+)?(?:\s*[,;]\s*\d+(?:\s*[-–—]\s*\d+)?)*)\s*\]/u';
 
     /**
      * @param  int  $availableSources  Nombre d'extraits réellement envoyés au modèle (numérotés de 1 à ce nombre).
@@ -86,6 +86,19 @@ final class CitationParser
         }
 
         return (int) $significant;
+    }
+
+    /**
+     * Le texte dont les blocs de code et le code en ligne sont remplacés par des espaces, octet pour
+     * octet : les positions des citations restantes sont celles du texte d'origine (affichage du chat).
+     */
+    public function maskCode(string $text): string
+    {
+        $blank = static fn (array $found): string => str_repeat(' ', strlen($found[0]));
+        $withoutBlocks = preg_replace_callback('/(```|~~~).*?(?:\1|\z)/s', $blank, $text);
+        $withoutInline = preg_replace_callback('/`[^`\n]*`/', $blank, $withoutBlocks ?? $text);
+
+        return $withoutInline ?? $text;
     }
 
     /**

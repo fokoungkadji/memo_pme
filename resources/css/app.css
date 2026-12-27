@@ -352,3 +352,25 @@ form[data-loading] button[type='submit'] > .button-spinner {
     line-height: 1.25rem;
     color: var(--color-muted);
 }
+
+/*
+ * Sources d'une réponse du chat (resources/views/components/message-sources.blade.php, tâche 21.3).
+ * La source visée par un lien de citation est mise en évidence quelques secondes (`data-highlighted`,
+ * posé par `chatPage.goToSource()`) ; le bloc apparaît en fondu, sauf si l'utilisateur demande moins
+ * d'animations.
+ */
+.source-item[data-highlighted='true'] {
+    background-color: var(--color-hover);
+}
+
+.source-block {
+    @media (prefers-reduced-motion: no-preference) {
+        animation: source-block-in 0.2s ease-out;
+    }
+}
+
+@keyframes source-block-in {
+    from {
+        opacity: 0;
+    }
+}
