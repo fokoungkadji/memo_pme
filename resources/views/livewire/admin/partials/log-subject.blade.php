@@ -1,5 +1,5 @@
 {{--
-    Cible d'une action du journal (compte, document ou facture) : lien si elle existe
+    Cible d'une action du journal (compte, document, facture ou conversation) : lien si elle existe
     encore, sinon son numéro et « supprimé ». Un document est nommé par son titre au
     moment de l'action (`subject_label`), ou par son titre actuel pour une ligne plus ancienne.
     Compte supprimé : le titre a été remplacé par un texte neutre, affiché tel quel.
@@ -26,6 +26,9 @@
     @else
         <span class="text-muted">Facture n° {{ $log->subject_id }} (supprimée)</span>
     @endif
+@elseif ($log->subject_type === \App\Enums\ActivitySubject::Conversation)
+    {{-- Jamais de titre : l'identifiant seulement (la conversation n'existe plus). --}}
+    <span class="text-muted">Conversation n° {{ $log->subject_id }} (supprimée)</span>
 @else
     <span class="text-muted">—</span>
 @endif

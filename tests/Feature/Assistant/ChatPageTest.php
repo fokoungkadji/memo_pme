@@ -224,7 +224,7 @@ class ChatPageTest extends TestCase
         Livewire::test(Chat::class, ['conversation' => $mine->id])->set('conversationId', $other->id);
     }
 
-    public function test_a_page_for_a_conversation_offers_to_start_a_new_one(): void
+    public function test_the_new_conversation_link_is_offered_on_every_page_of_the_chat(): void
     {
         $user = $this->chatUser();
         $conversation = Conversation::factory()->for($user)->create();
@@ -232,25 +232,26 @@ class ChatPageTest extends TestCase
         $this->actingAs($user)->get(route('assistant.conversation', $conversation))
             ->assertSee('Nouvelle conversation');
         $this->actingAs($user)->get(route('assistant'))
-            ->assertDontSee('Nouvelle conversation');
+            ->assertSee('Nouvelle conversation');
     }
 
-    public function test_a_long_conversation_says_that_older_messages_are_not_shown(): void
+    public function test_a_long_conversation_offers_its_previous_messages_instead_of_hiding_them(): void
     {
         $user = $this->chatUser();
         $conversation = Conversation::factory()->for($user)->create();
-        Message::factory()->for($conversation)->count(Chat::MESSAGES_LIMIT + 1)->create();
+        Message::factory()->for($conversation)->count(Chat::MESSAGES_PAGE + 1)->create();
 
         $this->actingAs($user)->get(route('assistant.conversation', $conversation))
             ->assertOk()
-            ->assertSee('Seuls les '.Chat::MESSAGES_LIMIT.' derniers messages');
+            ->assertSee('Afficher les messages précédents')
+            ->assertDontSee('derniers messages de cette conversation');
 
         $short = Conversation::factory()->for($user)->create();
-        Message::factory()->for($short)->count(Chat::MESSAGES_LIMIT)->create();
+        Message::factory()->for($short)->count(Chat::MESSAGES_PAGE)->create();
 
         $this->actingAs($user)->get(route('assistant.conversation', $short))
             ->assertOk()
-            ->assertDontSee('derniers messages de cette conversation');
+            ->assertDontSee('Afficher les messages précédents');
     }
 
     public function test_an_existing_conversation_refreshes_itself_while_documents_are_being_prepared(): void

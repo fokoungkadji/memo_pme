@@ -22,7 +22,7 @@ CREATE TABLE `activity_logs` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `user_id` bigint(20) unsigned DEFAULT NULL,
   `action` varchar(255) NOT NULL,
-  `subject_type` enum('user','document','invoice') DEFAULT NULL,
+  `subject_type` enum('user','document','invoice','conversation') DEFAULT NULL,
   `subject_id` bigint(20) unsigned DEFAULT NULL,
   `subject_label` varchar(255) DEFAULT NULL,
   `channel` enum('web','api') DEFAULT NULL,

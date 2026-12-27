@@ -39,6 +39,7 @@ return [
         'DocumentExtractionRetried' => 'Nouvelle lecture d’un document',
         'DocumentIndexingRetried' => 'Nouvelle indexation d’un document',
         'AiRequest' => 'Requête IA',
+        'ConversationDeleted' => 'Conversation supprimée',
         'PurchaseCompleted' => 'Achat payé',
         'PurchaseFailed' => 'Paiement échoué',
         'SubscriptionStarted' => 'Abonnement souscrit',
