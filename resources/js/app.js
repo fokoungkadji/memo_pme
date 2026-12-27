@@ -988,7 +988,9 @@ const chatPage = () => ({
     },
 
     begin(question) {
-        this.errorDismissed = false;
+        // L'erreur d'avant reste masquée pendant toute la réponse (le bloc du serveur n'est remplacé qu'à la fin) ;
+        // `finish()` la rend visible si le serveur en a écrit une nouvelle.
+        this.errorDismissed = true;
         this.token = this.newToken();
         this.stopping = false;
         this.sending = true;
@@ -1003,6 +1005,7 @@ const chatPage = () => ({
 
     // `input` est la zone de saisie lue avant l'attente : après un `await`, `$refs` n'est plus fiable.
     finish(input) {
+        this.errorDismissed = false;
         this.sending = false;
         this.stopping = false;
         this.pendingQuestion = '';
@@ -1343,7 +1346,8 @@ const conversationRow = () => ({
                 this.editing = false;
                 this.error = '';
                 this.announce(this.renamedMessage);
-                this.$nextTick(() => link.focus());
+                // La ligne remonte en tête de la liste (dernière activité) : on la retrouve par son identifiant.
+                this.$nextTick(() => (document.querySelector(`[data-conversation-row][data-id="${id}"] a`) ?? link).focus());
             } else {
                 this.error = message;
                 this.$nextTick(() => input.focus());

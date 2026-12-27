@@ -231,7 +231,12 @@ class Chat extends Component
             }
 
             // Le solde de la barre latérale a changé (requête consommée ou rendue) : le navigateur le met à jour.
-            $this->dispatch('balance-updated', lines: BalanceSummary::lines($user->fresh()));
+            // Une panne de lecture ne doit jamais faire échouer une réponse déjà enregistrée.
+            try {
+                $this->dispatch('balance-updated', lines: BalanceSummary::lines($user->fresh()));
+            } catch (Throwable $exception) {
+                report($exception);
+            }
 
             // La conversation vient d'être créée ou remonte en tête de la liste (tâche 21.4).
             if ($this->conversationId !== null) {

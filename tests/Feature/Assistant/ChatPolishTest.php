@@ -94,6 +94,7 @@ class ChatPolishTest extends TestCase
         $view = $this->source('resources/views/livewire/assistant/chat.blade.php');
 
         $this->assertStringContainsString('this.errorDismissed = true;', $js);
+        $this->assertStringContainsString('this.errorDismissed = false;', $js);
         $this->assertStringContainsString('x-show="errorVisible"', $view);
         $this->assertStringContainsString('x-bind:aria-invalid="invalidState"', $view);
     }
