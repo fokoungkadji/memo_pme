@@ -32,7 +32,7 @@
         {{-- Mobile : la liste est un tiroir, ouvert par ce bouton ; sur grand écran elle est à gauche du fil. --}}
         <x-slot:actions>
             <div class="flex flex-wrap gap-3 lg:hidden">
-                <x-button variant="secondary" size="sm" aria-controls="conversation-list" aria-haspopup="dialog"
+                <x-button variant="secondary" size="sm" aria-controls="conversation-list"
                           aria-expanded="false" x-bind:aria-expanded="conversationsOpen" data-conversations-button
                           x-on:click="openConversations()">
                     <x-icon name="bars-3" size="size-4" />
@@ -50,7 +50,9 @@
         <livewire:assistant.conversation-list :current-id="$conversationId" />
 
         <div class="flex min-w-0 flex-1 flex-col">
-            <section class="mx-auto flex w-full max-w-3xl flex-1 flex-col" aria-labelledby="conversation-title">
+            <a href="#question"
+               class="link fixed top-3 left-3 z-[60] inline-flex min-h-11 -translate-y-[200%] items-center rounded-md border border-line bg-surface px-4 py-2 text-sm font-medium text-accent shadow-md focus:translate-y-0 motion-safe:transition-[translate]" x-on:click="focusInput($event)">{{ __('assistant.chat.skip_to_input') }}</a>
+            <section class="flex w-full max-w-3xl flex-1 flex-col" aria-labelledby="conversation-title">
                 <h2 id="conversation-title" class="sr-only">{{ __('assistant.chat.conversation') }}</h2>
 
                 {{-- États vides : aucun document, documents en préparation ou en échec, première question. --}}
@@ -96,7 +98,7 @@
                     @if ($hasOlderMessages)
                         <li wire:key="older-messages" class="text-center">
                         @if ($canLoadOlder)
-                            <x-button variant="secondary" size="sm" data-load-older x-on:click="loadOlder()" x-bind:disabled="olderLoading || sending">
+                            <x-button variant="secondary" size="sm" data-load-older x-on:click="loadOlder()" x-bind:aria-disabled="olderLoading || sending">
                                 <x-icon name="arrow-up" size="size-4" />
                                 {{ __('assistant.history.older') }}
                             </x-button>
@@ -115,7 +117,7 @@
                         @else
                             <li wire:key="message-{{ $message->id }}" data-message-item="{{ $message->id }}" tabindex="-1" data-role="assistant" class="flex flex-col items-start gap-1 focus:outline-none">
                                 <span class="text-xs font-medium text-muted">{{ __('assistant.chat.assistant') }}</span>
-                                <div class="max-w-[85%] min-w-0 space-y-3 rounded-card rounded-bl-sm border border-line bg-surface-muted px-4 py-3 text-base leading-relaxed text-ink">
+                                <div class="w-full min-w-0 space-y-3 rounded-card rounded-bl-sm border border-line bg-surface-muted px-4 py-3 text-base leading-relaxed text-ink sm:w-auto sm:max-w-[85%]">
                                     @if (filled($message->content))
                                         <x-answer-text :segments="$answerSegments[$message->id]" :message-id="$message->id" />
                                     @endif
@@ -173,7 +175,7 @@
 
             {{-- Zone de saisie : collée au bas de la fenêtre pendant que le fil défile. --}}
             <div class="sticky bottom-0 z-10 -mx-4 mt-auto bg-canvas px-4 pt-3 pb-4 sm:-mx-6 sm:px-6 lg:mx-0 lg:bg-surface lg:px-0">
-                <div class="mx-auto w-full max-w-3xl">
+                <div class="w-full max-w-3xl">
                     @if ($isBlocked && $messages->isNotEmpty())
                         <x-alert type="info" class="mb-3">
                             {{ $blockingReason->message() }}
@@ -210,7 +212,7 @@
                                               x-on:input="onInput()" x-on:keydown.enter="onEnter($event)"
                                               placeholder="{{ __('assistant.chat.placeholder') }}" autocomplete="off"
                                               aria-describedby="question-hint @error('question') question-error @enderror"
-                                              @error('question') aria-invalid="true" @enderror
+                                              @error('question') aria-invalid="true" x-bind:aria-invalid="invalidState" @enderror
                                               class="form-control resize-none"></textarea>
                                 </div>
 
@@ -229,9 +231,9 @@
                             </div>
 
                             <div class="mt-2 flex items-start justify-between gap-3 text-xs text-muted">
-                                <p id="question-hint" class="hidden sm:block">
-                                    <span x-show="!sending">{{ __('assistant.chat.hint') }}</span>
-                                    <span x-show="sending" x-cloak>{{ __('assistant.chat.stop_hint') }}</span>
+                                <p id="question-hint" class="chat-hint hidden sm:block pointer-coarse:block">
+                                    <span x-show="!sending"><span class="pointer-coarse:hidden">{{ __('assistant.chat.hint') }}</span><span class="hidden pointer-coarse:inline">{{ __('assistant.chat.hint_touch') }}</span></span>
+                                    <span x-show="sending" x-cloak class="pointer-coarse:hidden">{{ __('assistant.chat.stop_hint') }}</span>
                                 </p>
                                 <p x-show="showCounter" x-cloak class="ml-auto tabular-nums">
                                     <span x-show="!overLimit" x-text="counterText"></span>
@@ -241,7 +243,7 @@
                             </div>
 
                             @error('question')
-                                <p id="question-error" role="alert" class="mt-2 flex items-start gap-1.5 text-sm text-danger">
+                                <p id="question-error" role="alert" x-show="errorVisible" class="mt-2 flex items-start gap-1.5 text-sm text-danger">
                                     <x-icon name="exclamation-circle" size="size-4 mt-0.5" />
                                     <span>{{ $message }}@if ($needsCredits) <a href="{{ route('credits.index') }}" class="link">{{ __('assistant.chat.buy_requests') }}</a>@endif</span>
                                 </p>

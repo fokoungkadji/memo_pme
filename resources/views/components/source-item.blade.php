@@ -23,7 +23,7 @@
         <div class="min-w-0 flex-1 space-y-1">
             <p class="text-sm font-medium wrap-anywhere">
                 @if ($source->documentUrl !== null)
-                    <a href="{{ $source->documentUrl }}" class="link">{{ $source->title }}</a>
+                    <a href="{{ $source->documentUrl }}" class="link -my-3 inline-block py-3 lg:my-0 lg:py-0">{{ $source->title }}</a>
                 @else
                     <span>{{ $source->title }}</span>
                 @endif

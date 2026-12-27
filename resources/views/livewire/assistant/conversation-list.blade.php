@@ -59,7 +59,7 @@
                                     @if ($isCurrent)<span class="sr-only">{{ __('assistant.history.current') }}</span>@endif
                                     <span class="sr-only">{{ __('assistant.history.last_activity') }}</span>
                                     <time datetime="{{ $conversation->updated_at->toIso8601String() }}"
-                                          title="{{ $conversation->updated_at->timezone(config('app.display_timezone'))->format('d/m/Y H:i') }}">{{ $conversation->updated_at->diffForHumans() }}</time>
+                                          title="{{ $conversation->updated_at->timezone(config('app.display_timezone'))->format('d/m/Y H:i') }}">{{ \App\Support\RelativeTime::label($conversation->updated_at) }}</time>
                                 </span>
                             </a>
 

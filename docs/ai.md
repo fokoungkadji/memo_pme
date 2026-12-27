@@ -443,9 +443,9 @@ Les places (`--concurrency`) comptent tous les documents en cours de traitement,
 - `documents:reindex --document=ID | --user=ID | --all` (+ `--stale` : seulement les documents ayant un morceau d'un autre `embedding_model` que `EMBED_MODEL`). Les anciens morceaux restent cherchables jusqu'à la publication.
 - `documents:reextract --document=ID | --user=ID | --all` (+ `--type=pdf`) : réextrait puis réindexe (la fin de l'extraction déclenche l'indexation).
 
-**Récupération.** `documents:recover-indexing` (toutes les 10 min) passe en échec (cause « délai dépassé », bouton « Réessayer ») un passage sans signe de vie depuis plus de 300 + 55 + 90 + 120 s, et efface les brouillons dont le passage n'est plus celui de leur document. Signes de vie : `documents.updated_at`, écrit à chaque lot et à chaque pause.
+**Récupération.** `documents:recover-indexing` (toutes les 10 min) passe en échec (cause « délai dépassé », bouton « Réessayer ») un passage sans signe de vie depuis plus de 300 + 55 + 90 + 120 s, et efface les brouillons dont le passage n'est plus celui de leur document. Signes de vie : `documents.updated_at`, écrit à chaque lot et à chaque pause.
 
-**Suivi.** `ai:check` affiche une ligne d'information (en attente / en cours / en échec, morceaux d'un ancien modèle). L'espace admin montre le statut et le nombre de morceaux de chaque document, un filtre d'indexation et, pour un document en échec ou jamais indexé, un bouton « Relancer l'indexation » (journal `admin.document_reindexed`).
+**Suivi.** `ai:check` affiche une ligne d'information (en attente / en cours / en échec, morceaux d'un ancien modèle). L'espace admin montre le statut et le nombre de morceaux de chaque document, un filtre d'indexation et, pour un document en échec ou jamais indexé, un bouton « Relancer l'indexation » (journal `admin.document_reindexed`).
 
 ## 13. Qualité du découpage et de la recherche (tâche 19.6)
 
@@ -471,7 +471,7 @@ le gain ; la reconnaissance des titres est neutre sur ces questions (détail : `
 - **Pas de seuil de distance** : les distances des questions sans réponse (0,255 à 0,358) recouvrent celles des bonnes (0,175 à 0,344) ; aucun seuil ne sépare les deux sur les 36 réglages. « Je ne trouve pas » viendra de la consigne au modèle, sources affichées.
 - **Dates** : la tâche 20 doit transmettre la date de chaque document avec les extraits, pour que le modèle privilégie l'information la plus récente (25 € contre 28 €).
 
-**Limites connues.** Corpus petit, écrit par l'auteur des questions : les valeurs absolues sont optimistes. Titres en minuscules non reconnus. Trois défauts d'extraction PDF repérés (« | » parasite après du gras, ligne vide au milieu d'une phrase, cellules de tableau sur plusieurs lignes) : voir le rapport, § 7. Synonymes purs (« travailler depuis chez moi » pour « télétravail ») non résolus. FULLTEXT mesuré sur MariaDB 13.1 seulement (production : 11.8).
+**Limites connues.** Corpus petit, écrit par l'auteur des questions : les valeurs absolues sont optimistes. Titres en minuscules non reconnus. Trois défauts d'extraction PDF repérés (« | » parasite après du gras, ligne vide au milieu d'une phrase, cellules de tableau sur plusieurs lignes) : voir le rapport, § 7. Synonymes purs (« travailler depuis chez moi » pour « télétravail ») non résolus. FULLTEXT mesuré sur MariaDB 13.1 seulement (production : 11.8).
 
 **Temps d'indexation du corpus entier sur la VM** (112 morceaux, worker au repos) : 38,9 s, extraction comprise (2,8 s).
 
@@ -685,7 +685,7 @@ Pour chacune : conversation, deux messages, réservation reliée, quatre sources
 mot de la question ni de la réponse. Un document cité supprimé ensuite : ses sources passent à NULL, titre, numéro et positions restent.
 Un autre compte : `ModelNotFoundException` (404), aucune réservation.
 
-**Réponse « je ne trouve pas »** : traitée par la tâche 20.5, voir § 18 (statut `not_found`, requête rendue, aucun extrait gardé).
+**Réponse « je ne trouve pas »** : traitée par la tâche 20.5, voir § 18 (statut `not_found`, requête rendue, aucun extrait gardé).
 
 ## 18. La réponse « je ne trouve pas » (tâche 20.5)
 
@@ -707,12 +707,12 @@ Un document est « prêt » quand `indexed_at` est renseigné (comme `VectorSear
 normalement sur les documents prêts**, même si d'autres sont en préparation ou en échec. Le cas « rien trouvé » est rare : la recherche vectorielle
 rend toujours les plus proches voisins quand le compte a un morceau prêt.
 
-**Quand le modèle dit la phrase** (`NotFoundAnswer`) : la réponse est « introuvable » seulement si elle est ENTIÈREMENT la phrase, après normalisation
+**Quand le modèle dit la phrase** (`NotFoundAnswer`) : la réponse est « introuvable » seulement si elle est ENTIÈREMENT la phrase, après normalisation
 (minuscules, ni ponctuation ni guillemets, espaces ramenés à un) ; une citation seule (`[1]`) ou un « Réponse : » devant la phrase ne changent rien. Une phrase au
 milieu d'un texte, ou continuée (« …documents sur les congés »), ne compte pas. Une **vraie réponse suivie de la phrase** garde sa réponse et perd la
 phrase finale (enregistrée sans elle ; événement `AnswerTextCorrected`). **Autres formulations : non reconnues** (voir la mesure).
 
-**Flux.** Le début du flux est retenu tant qu'il pourrait devenir la phrase (`couldStillBecomePhrase`) : une phrase « introuvable » qui commence la réponse n'est pas
+**Flux.** Le début du flux est retenu tant qu'il pourrait devenir la phrase (`couldStillBecomePhrase`) : une phrase « introuvable » qui commence la réponse n'est pas
 diffusée, l'événement final `NotFoundAnswered` porte le texte (si elle commence par un libellé, « Réponse : », elle l'a été et l'interface la remplace). Seul le texte
 diffusé compte pour l'issue d'un arrêt ou d'une erreur et pour le délai du premier mot : un arrêt pendant la retenue rend la requête. Un début qui s'en écarte (« Je ne trouve pas de date précise, mais… ») est diffusé en
 entier, sans perdre un caractère (testé). La phrase finale d'une vraie réponse, elle, est déjà diffusée : **le chat (tâche 21) doit remplacer le texte
@@ -747,7 +747,7 @@ Tests : `NotFoundAnswerTest` (ponctuation, casse, guillemets, phrase au milieu o
 cas mixte, début « Je ne trouve pas de date précise » diffusé en entier, phrase finale retirée, statut, crédit rendu, aucun extrait, tokens gardés),
 `DocumentReadinessTest`, `AiHistoryTest`.
 
-**Limite connue.** Si `EMBED_MODEL` change sans réindexation, les documents restent « prêts » (`indexed_at`) mais `VectorSearch` n'y trouve rien (filtre sur `embedding_model`) : la réponse est « je ne trouve pas ». La procédure de changement de modèle (§ 3) impose `documents:reindex --all` ; `DocumentReadiness` ne le détecte pas.
+**Limite connue.** Si `EMBED_MODEL` change sans réindexation, les documents restent « prêts » (`indexed_at`) mais `VectorSearch` n'y trouve rien (filtre sur `embedding_model`) : la réponse est « je ne trouve pas ». La procédure de changement de modèle (§ 3) impose `documents:reindex --all` ; `DocumentReadiness` ne le détecte pas.
 
 ## 19. Évaluation de bout en bout et synonymes (tâche 20.6)
 
@@ -793,7 +793,7 @@ d'envoi (`$this->stream()`, centralisé dans `App\Livewire\Assistant\LiveOutput`
 échappé par `e()` côté serveur (le navigateur l'insère en `innerHTML`). Une route SSE à part aurait demandé sa propre authentification, sa propre
 Policy et sa propre CSP pour le même résultat. Un processus PHP-FPM reste occupé pendant toute la réponse (6 processus : voir § 7 et `docs/deploy.md`).
 
-**Affichage.** Trois étapes (recherche, lecture des extraits, rédaction) dans `<x-chat-progress>`, avec « N question(s) avant la vôtre » tant que
+**Affichage.** Trois étapes (recherche, lecture des extraits, rédaction) dans `<x-chat-progress>`, avec « N question(s) avant la vôtre » tant que
 la file n'est pas libre. La bulle en direct est HORS du `role="log"` (`aria-live="off"`) : les lecteurs d'écran ne lisent pas mot à mot. Une région
 `role="status"` annonce « Réponse en cours. » puis chaque étape une seule fois ; la réponse complète est annoncée une fois, quand elle rejoint l'historique.
 `AnswerTextCorrected` et `NotFoundAnswered` remplacent le texte affiché.
@@ -809,7 +809,7 @@ Tab, ou Échap.
 **Le drapeau doit être partagé entre processus** : `EnsureSafeProductionConfig` refuse `CACHE_STORE=array|null` en production, et `ChatStopSignalTest` lance un vrai second processus
 (`CACHE_STORE=database` voit le drapeau, `array` non).
 
-**Erreurs.** Message français (`AiErrorMessage`), texte partiel gardé, bouton « Réessayer » : le navigateur n'envoie que l'identifiant du message, la question est relue en base
+**Erreurs.** Message français (`AiErrorMessage`), texte partiel gardé, bouton « Réessayer » : le navigateur n'envoie que l'identifiant du message, la question est relue en base
 (404 pour un autre compte ou un message qui n'est ni en échec ni interrompu).
 
 **Limites connues.**
@@ -931,7 +931,7 @@ Sous chaque réponse enregistrée, le chat montre les sources que le texte cite.
 
 **Clic sur une citation** : `chatPage.goToSource()` fait défiler la source au centre, lui donne le focus et la met en évidence 2,5 s (`data-highlighted`). Sans JavaScript, l'ancre `#source-<message>-<n>` fait déjà défiler la page.
 
-**Lecteurs d'écran** : le fil n'est plus une région `aria-live` (plus de `role="log"`) : les extraits ne sont jamais lus d'office. La région `announce` annonce la réponse terminée, puis « N sources citées. ». `ChatSourcesTest::test_the_sources_are_never_inside_an_active_live_region` vérifie qu'aucune région vivante n'entoure ni ne contient les sources.
+**Lecteurs d'écran** : le fil n'est plus une région `aria-live` (plus de `role="log"`) : les extraits ne sont jamais lus d'office. La région `announce` annonce la réponse terminée, puis « N sources citées. ». `ChatSourcesTest::test_the_sources_are_never_inside_an_active_live_region` vérifie qu'aucune région vivante n'entoure ni ne contient les sources.
 
 **Limites connues** : la citation dans le texte est un lien de quelques pixels (comme tout lien dans une phrase), la liste des sources en dessous a des cibles de 44 px ; le lien du titre mène à la fiche du document, pas au passage (aucune page n'affiche un passage précis) ; le texte entier de chaque extrait est dans la page (jusqu'à 100 messages × 4 extraits), à alléger par un chargement au clic si la pagination de la 21.4 ne suffit pas.
 
@@ -948,3 +948,15 @@ Sous chaque réponse enregistrée, le chat montre les sources que le texte cite.
 - **Renommer / supprimer** : voir `docs/security.md` § 15. Le service `ConversationDeletionService` journalise `conversation.deleted`.
 - **Piège Alpine** : dans un gestionnaire `x-on:click` ou `x-on:submit`, `$el` est l'élément qui porte le gestionnaire, pas la racine du
   composant : utiliser `$root` pour lire `data-id` ou chercher des lignes (deux défauts trouvés en recette).
+
+## 25. Finition du chat (tâche 21.5)
+
+- **Arrêt avant le premier mot** : le drapeau d'arrêt (`ChatStopSignal`) garde l'heure de la demande. Si elle précède l'arrivée du premier morceau,
+  `Chat::consume()` lève `AnswerStopped(beforeFirstText: true)` : le morceau est écarté, rien n'est affiché ni enregistré, la requête est rendue
+  (`StoppedBeforeText`). L'attente de 7 s environ avant que l'arrêt prenne effet (le modèle local ne rend la main qu'à son premier morceau) reste une limite connue.
+- **Solde** : `BalanceSummary` écrit les lignes de la barre latérale ; le chat émet `balance-updated` à la fin de chaque réponse, `app.js` réécrit les zones `data-balance-*`.
+- **Écran tactile** : sur un pointeur principal « grossier », Entrée fait un retour à la ligne et l'envoi passe par le bouton ; sur ordinateur, Entrée envoie.
+- **Piège Alpine (suite du § 24)** : `$root`, `$el` et `$refs` ne sont plus fiables APRÈS un `await` (Livewire redessine la zone et détache l'élément) :
+  les garder dans une constante AVANT l'attente (`showMore`, `submit`, `retry`, renommage, copie du jeton).
+- **Limites connues, non corrigées** : (f) une réponse arrêtée est enregistrée une vingtaine de secondes après que la personne a quitté la page, et son texte
+  partiel peut être minuscule ; (g) le modèle ajoute parfois un « [1] » parasite en fin de réponse, ou la phrase de refus à une bonne réponse (§ 21).

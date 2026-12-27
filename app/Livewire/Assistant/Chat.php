@@ -30,6 +30,7 @@ use App\Services\Rag\Answering\Events\StageReached;
 use App\Services\Rag\Answering\Events\TextDelta;
 use App\Services\Rag\Answering\MessageSourceReader;
 use App\Services\Rag\Answering\MessageSourceSet;
+use App\Support\BalanceSummary;
 use App\Support\ChatStopSignal;
 use App\Support\ClientConnection;
 use Generator;
@@ -229,6 +230,9 @@ class Chat extends Component
                 $this->stopSignal->clear($user, $this->stopToken);
             }
 
+            // Le solde de la barre latérale a changé (requête consommée ou rendue) : le navigateur le met à jour.
+            $this->dispatch('balance-updated', lines: BalanceSummary::lines($user->fresh()));
+
             // La conversation vient d'être créée ou remonte en tête de la liste (tâche 21.4).
             if ($this->conversationId !== null) {
                 $this->dispatch('conversation-updated');
@@ -260,6 +264,13 @@ class Chat extends Component
                 $this->showProgress(self::STEP_READING);
             } elseif ($event instanceof TextDelta) {
                 if (! $writing) {
+                    // Arrêt demandé avant l'arrivée de ce premier morceau : l'utilisateur n'a rien vu, rien n'est montré.
+                    if ($this->stopRequestedBefore(ChatStopSignal::nowMilliseconds())) {
+                        $events->throw(new AnswerStopped(beforeFirstText: true));
+
+                        break;
+                    }
+
                     $writing = true;
                     $this->queueAhead = null;
                     $this->showProgress(self::STEP_WRITING);
@@ -362,6 +373,24 @@ class Chat extends Component
         if ($this->stopRequested()) {
             throw new AnswerStopped;
         }
+    }
+
+    /**
+     * Vrai si la page est fermée, ou si « Arrêter » a été demandé à cette heure (millisecondes) ou avant.
+     */
+    private function stopRequestedBefore(int $arrivedAtMilliseconds): bool
+    {
+        if ($this->connection->isAborted()) {
+            return true;
+        }
+
+        if ($this->stopToken === '') {
+            return false;
+        }
+
+        $requestedAt = $this->stopSignal->requestedAtMilliseconds($this->user(), $this->stopToken);
+
+        return $requestedAt !== null && $requestedAt <= $arrivedAtMilliseconds;
     }
 
     private function stopRequested(): bool

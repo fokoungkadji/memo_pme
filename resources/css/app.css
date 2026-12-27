@@ -319,10 +319,21 @@ form[data-loading] button[type='submit'] > .button-spinner {
     display: grid;
 }
 
+/*
+ * Écran bas (320×256, ou clavier ouvert) : l'aide de saisie disparaît de l'écran pour laisser la place au fil ;
+ * elle reste lue par les lecteurs d'écran (aria-describedby de la saisie).
+ */
+@media (max-height: 32rem) {
+    .chat-hint {
+        display: none;
+    }
+}
+
 .chat-input::after,
 .chat-input > textarea {
     grid-area: 1 / 1 / 2 / 2;
-    max-height: 12rem;
+    /* Sur un écran bas (320×256, clavier ouvert), la saisie ne dépasse pas 30 % de la hauteur. */
+    max-height: min(12rem, 30dvh);
 }
 
 .chat-input::after {
