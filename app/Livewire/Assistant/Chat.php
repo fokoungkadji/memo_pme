@@ -184,6 +184,7 @@ class Chat extends Component
             return null;
         }
 
+        $lastMessageId = $this->latestMessageId();
         $this->stopToken = ChatStopSignal::isValidToken($token) ? $token : '';
         $this->queueAhead = null;
         $this->announcedStep = 0;
@@ -198,10 +199,14 @@ class Chat extends Component
         }
 
         try {
-            return $this->consume($events);
+            $context = $this->consume($events);
+            $this->announceProblem($lastMessageId);
+
+            return $context;
         } catch (Throwable $exception) {
             // La question est enregistrée : la réponse en échec, avec son message, est dans l'historique.
             $this->reportIfUnexpected($exception);
+            $this->announceProblem($lastMessageId);
 
             return null;
         } finally {
@@ -262,6 +267,47 @@ class Chat extends Component
         $this->announceResult($finalText, $citedCount);
 
         return $events->getReturn();
+    }
+
+    /**
+     * Identifiant du dernier message de la conversation (0 si elle n'existe pas encore) : repère pour ne
+     * reconnaître, après l'envoi, que la réponse écrite par CET envoi.
+     */
+    private function latestMessageId(): int
+    {
+        if ($this->conversationId === null) {
+            return 0;
+        }
+
+        return (int) $this->conversation($this->conversationId)->messages()->max('id');
+    }
+
+    /**
+     * Le fil n'est pas une région `aria-live` : une réponse échouée, interrompue ou arrêtée est annoncée ici,
+     * avec son texte partiel et le message que l'historique affiche (jamais une cause technique).
+     */
+    private function announceProblem(int $afterMessageId): void
+    {
+        if ($this->conversationId === null) {
+            return;
+        }
+
+        $answer = $this->conversation($this->conversationId)->messages()
+            ->where('role', MessageRole::Assistant)
+            ->where('id', '>', $afterMessageId)
+            ->latest('id')
+            ->first(['id', 'content', 'status', 'error_message']);
+
+        $problem = match ($answer?->status) {
+            MessageStatus::Failed => $answer->error_message ?? __('assistant.errors.unexpected'),
+            MessageStatus::Interrupted => __('assistant.chat.interrupted'),
+            MessageStatus::Stopped => __('assistant.chat.stopped'),
+            default => null,
+        };
+
+        if ($answer !== null && $problem !== null) {
+            $this->announce(trim(rtrim($answer->content).' '.$problem));
+        }
     }
 
     /**

@@ -27,6 +27,7 @@ class ThemeContrastTest extends TestCase
     private const PAIRS = [
         // Texte courant, secondaire et discret sur tous les fonds de page.
         ['ink', 'canvas', self::TEXT], ['ink', 'surface', self::TEXT], ['ink', 'surface-muted', self::TEXT], ['ink', 'hover', self::TEXT],
+        ['ink-soft', 'surface-muted', self::TEXT], ['focus', 'surface-muted', self::NON_TEXT], ['focus', 'hover', self::NON_TEXT],
         ['ink-soft', 'canvas', self::TEXT], ['ink-soft', 'surface', self::TEXT], ['ink-soft', 'hover', self::TEXT],
         ['muted', 'canvas', self::TEXT], ['muted', 'surface', self::TEXT], ['muted', 'surface-muted', self::TEXT], ['muted', 'hover', self::TEXT],
         // Liens, onglet actif, messages d'erreur et de réussite écrits sur la surface.

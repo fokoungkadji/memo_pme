@@ -48,6 +48,8 @@ final class MessageSourceReader
 
         $rows = MessageSource::query()
             ->whereIn('message_id', $answerIds)
+            // Les lignes elles-mêmes ne sont lues que pour les conversations du compte, quel que soit l'appelant.
+            ->whereHas('message.conversation', fn ($conversation) => $conversation->where('user_id', $user->id))
             ->orderBy('message_id')
             ->orderBy('citation_number')
             ->get();

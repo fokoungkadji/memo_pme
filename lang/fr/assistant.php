@@ -26,6 +26,7 @@ return [
     'sources' => [
         'title' => '{1} Source|[2,*] Sources',
         'number' => 'Source :number : ',
+        'go_to' => 'Aller à la source :number',
         'consulted' => 'Extraits consultés (non cités par l’assistant)',
         'document_deleted' => 'Document supprimé',
         'passage_changed' => 'Ce passage a changé depuis la réponse',

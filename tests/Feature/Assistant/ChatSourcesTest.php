@@ -10,8 +10,10 @@ use App\Models\DocumentChunk;
 use App\Models\Message;
 use App\Models\MessageSource;
 use App\Models\User;
+use App\Services\Rag\Answering\MessageSourceReader;
 use DOMDocument;
 use DOMXPath;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -281,6 +283,32 @@ class ChatSourcesTest extends TestCase
         foreach ([$this->user(), $admin] as $visitor) {
             $this->actingAs($visitor)->get(route('assistant.conversation', $answer->conversation_id))->assertNotFound();
         }
+    }
+
+    public function test_a_citation_link_has_an_accessible_name_that_says_where_it_leads(): void
+    {
+        $user = $this->user();
+        $document = Document::factory()->for($user)->indexed()->create();
+        $answer = $this->answer($user, 'Réponse [2].');
+        $this->source($answer, $this->chunk($document, 'Passage.'), 2);
+
+        $html = $this->page($user, $answer);
+
+        $this->assertSame(1, $this->xpath($html)->query('//a[@href="#source-'.$answer->id.'-2"][@aria-label="Aller à la source 2"]')->length);
+    }
+
+    public function test_the_reader_only_returns_sources_of_the_messages_of_the_account_it_is_asked_for(): void
+    {
+        $owner = $this->user();
+        $document = Document::factory()->for($owner)->indexed()->create();
+        $answer = $this->answer($owner, 'Réponse [1].');
+        $this->source($answer, $this->chunk($document, 'Passage privé.'), 1);
+
+        $reader = app(MessageSourceReader::class);
+        $messages = new Collection([$answer]);
+
+        $this->assertArrayHasKey($answer->id, $reader->forMessages($owner, $messages));
+        $this->assertSame([], $reader->forMessages($this->user(), $messages));
     }
 
     public function test_the_sources_are_read_with_a_bounded_number_of_queries(): void
