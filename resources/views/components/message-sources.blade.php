@@ -16,8 +16,11 @@
         </ol>
     </section>
 @elseif ($set->consulted !== [])
-    <details class="source-block border-t border-line pt-1" data-sources="consulted">
-        <summary class="flex min-h-11 cursor-pointer items-center text-xs font-semibold text-muted lg:min-h-9">{{ __('assistant.sources.consulted') }}</summary>
+    <details class="source-block group border-t border-line pt-1" data-sources="consulted">
+        <summary class="flex min-h-11 cursor-pointer items-center gap-1.5 text-xs font-semibold text-muted lg:min-h-9">
+            <x-icon name="chevron-right" size="size-4 shrink-0 motion-safe:transition-transform group-open:rotate-90" />
+            {{ __('assistant.sources.consulted') }}
+        </summary>
         <ol class="mt-1 space-y-1">
             @foreach ($set->consulted as $source)
                 <x-source-item :source="$source" />

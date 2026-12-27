@@ -342,7 +342,7 @@ L'en-tête `X-Powered-By` (version de PHP) est retiré. En développement, quand
     l'extrait** : il se relit dans `document_chunks` tant que le morceau existe, et disparaît avec lui.
   - **Document supprimé** : le morceau disparaît, la source reste avec son titre, son numéro et ses
     positions, et l'affichage dit « Document supprimé ». **Document réindexé** : un passage identique garde
-    sa source ; un passage remplacé perd seulement son lien (« Passage modifié depuis cette réponse »).
+    sa source ; un passage remplacé perd seulement son lien (« Ce passage a changé depuis la réponse »).
   - **Pourquoi le titre est gardé ici alors qu'il est remplacé par « Document supprimé » dans le journal** :
     le journal est lu par les administrateurs, qui peuvent consulter les lignes de n'importe quel compte ;
     le titre d'un document (« Bilan médical… ») y serait une donnée personnelle montrée à un tiers. Une

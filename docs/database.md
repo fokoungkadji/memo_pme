@@ -252,7 +252,7 @@ Ce qu'il reste d'une source quand son document change (`MessageSource::availabil
 |---|---|---|---|
 | le morceau existe encore | rempli | rempli | l'extrait, relu dans `document_chunks` |
 | le document est supprimé | `NULL` | `NULL` | « Document supprimé » (titre, numéro et positions gardés) |
-| une réindexation a remplacé le passage | `NULL` | rempli | « Passage modifié depuis cette réponse » |
+| une réindexation a remplacé le passage | `NULL` | rempli | « Ce passage a changé depuis la réponse » |
 
 La règle de confidentialité (pourquoi le titre est gardé ici et pas dans le journal) est dans `docs/security.md`
 § 10. Le parcours complet d'une réponse (citations, statuts, règle des crédits) est dans `docs/ai.md` § 17.
