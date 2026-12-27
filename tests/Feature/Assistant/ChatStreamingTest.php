@@ -9,6 +9,7 @@ use App\Enums\MessageStatus;
 use App\Enums\NoSourcesReason;
 use App\Livewire\Assistant\Chat;
 use App\Livewire\Assistant\LiveOutput;
+use App\Models\AiRequest;
 use App\Models\Conversation;
 use App\Models\Message;
 use App\Models\User;
@@ -204,6 +205,47 @@ class ChatStreamingTest extends TestCase
         $this->assertSame('', $this->output->appended('answer'));
         $this->assertSame(5, $user->fresh()->free_requests_left);
         $this->assertFalse((new ChatStopSignal)->isRequested($user, self::TOKEN), 'Le drapeau est effacé en fin de réponse.');
+    }
+
+    public function test_a_stop_requested_before_the_first_chunk_arrives_shows_nothing_and_refunds_the_request(): void
+    {
+        $this->travelTo('2026-12-28 10:00:00.000');
+        $user = $this->chatUser();
+        $this->actingAs($user);
+        // L'arrêt est demandé pendant « Lecture des extraits » (le modèle lit encore le prompt) ; le premier morceau arrive 500 ms plus tard.
+        $this->useGenerator(new CallbackAnswerGenerator(['G', 'arantir ', 'la sécurité.'], whileWaiting: function () use ($user): void {
+            (new ChatStopSignal)->request($user, self::TOKEN);
+            $this->assertSame(ChatStopSignal::nowMilliseconds(), (new ChatStopSignal)->requestedAtMilliseconds($user, self::TOKEN));
+            $this->travel(500)->milliseconds();
+        }));
+
+        Livewire::test(Chat::class)->set('question', 'Ma question')->call('send', self::TOKEN)->assertSet('question', 'Ma question');
+
+        $answer = $this->assistantMessage();
+        $this->assertSame(MessageStatus::Stopped, $answer->status);
+        $this->assertSame('', $answer->content, 'Le premier morceau, jamais montré, n’est pas enregistré comme texte partiel.');
+        $this->assertSame('', $this->output->appended('answer'));
+        $this->assertSame(5, $user->fresh()->free_requests_left, 'Aucun mot montré : la requête est rendue.');
+        $this->assertNull(AiRequest::query()->latest('id')->value('first_token_ms'), 'Pas de « premier mot » pour un texte jamais montré.');
+    }
+
+    public function test_a_stop_requested_after_the_first_chunk_arrived_keeps_the_text_already_shown(): void
+    {
+        $this->travelTo('2026-12-28 10:00:00.000');
+        $user = $this->chatUser();
+        $this->actingAs($user);
+        $this->useGenerator(new CallbackAnswerGenerator(['Début ', 'milieu ', 'fin.'], function (int $index) use ($user): void {
+            if ($index === 0) {
+                $this->travel(500)->milliseconds();
+                (new ChatStopSignal)->request($user, self::TOKEN);
+            }
+        }));
+
+        Livewire::test(Chat::class)->set('question', 'Ma question')->call('send', self::TOKEN);
+
+        $answer = $this->assistantMessage();
+        $this->assertSame('Début milieu ', $answer->content);
+        $this->assertSame(4, $user->fresh()->free_requests_left);
     }
 
     public function test_a_stop_during_the_text_keeps_the_partial_answer_and_the_request(): void

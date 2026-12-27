@@ -36,7 +36,33 @@ class ChatStopSignal
             return;
         }
 
-        Cache::put($this->key($user->id, $token), true, self::LIFETIME_SECONDS);
+        Cache::put($this->key($user->id, $token), self::nowMilliseconds(), self::LIFETIME_SECONDS);
+    }
+
+    /**
+     * Heure de la demande d'arrêt (millisecondes, horloge de Carbon), ou null si aucun arrêt n'est demandé.
+     * Elle sert à savoir si l'arrêt a été demandé AVANT l'arrivée du premier morceau de texte.
+     */
+    public function requestedAtMilliseconds(User $user, string $token): ?int
+    {
+        if (! self::isValidToken($token)) {
+            return null;
+        }
+
+        try {
+            $requestedAt = Cache::get($this->key($user->id, $token));
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return null;
+        }
+
+        return $requestedAt === null ? null : (int) $requestedAt;
+    }
+
+    public static function nowMilliseconds(): int
+    {
+        return (int) now()->getPreciseTimestamp(3);
     }
 
     /**

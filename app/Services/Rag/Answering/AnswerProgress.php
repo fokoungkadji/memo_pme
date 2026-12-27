@@ -67,6 +67,15 @@ final class AnswerProgress
         $this->firstTextAt ??= hrtime(true);
     }
 
+    /**
+     * Écarte le texte reçu mais jamais montré (arrêt demandé avant le premier morceau) : plus de texte, plus de premier mot.
+     */
+    public function discardReceivedText(): void
+    {
+        $this->receivedText = '';
+        $this->firstTextAt = null;
+    }
+
     public function durationMilliseconds(): int
     {
         return intdiv(hrtime(true) - $this->startedAt, 1_000_000);

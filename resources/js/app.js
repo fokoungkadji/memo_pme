@@ -269,12 +269,15 @@ const copyToken = () => ({
     },
 
     async copy() {
+        // Le champ est lu AVANT l'attente : après un `await`, les références Alpine ne sont plus fiables.
+        const field = this.$refs.token;
+
         try {
-            await navigator.clipboard.writeText(this.$refs.token.value);
+            await navigator.clipboard.writeText(field.value);
             this.label = 'Copié';
             this.status = 'Jeton copié dans le presse-papiers.';
         } catch {
-            this.selectToken();
+            field.select();
             this.status = 'Copie automatique impossible : le jeton est sélectionné, copiez-le avec Ctrl+C.';
         }
 
@@ -396,6 +399,8 @@ const focusHeading = (heading) => {
 
 /** Largeur à partir de laquelle la barre latérale est une colonne fixe (lg de Tailwind). */
 const DESKTOP_QUERY = '(min-width: 64rem)';
+// Pointeur principal « grossier » (doigt) : Entrée y fait un retour à la ligne dans la saisie du chat.
+const TOUCH_QUERY = '(pointer: coarse)';
 
 /** Nombre d'images pendant lesquelles on réessaie de placer le focus dans le panneau ouvert. */
 const FOCUS_RETRIES = 10;
@@ -785,6 +790,7 @@ const chatPage = () => ({
     maxCharacters: 2000,
     nearLimitMessage: '',
     overLimitMessage: '',
+    errorDismissed: false,
     observer: null,
 
     init() {
@@ -870,10 +876,33 @@ const chatPage = () => ({
 
     onInput() {
         this.value = this.$refs.input.value;
+        // Le refus affiché concernait le texte d'avant : dès que la saisie change, il disparaît (le serveur en
+        // redonnera un au prochain envoi si besoin).
+        this.errorDismissed = true;
     },
 
+    // Lien d'évitement « Aller à la zone de saisie » : sans zone (aucun document prêt), le lien #question ne fait rien.
+    focusInput(event) {
+        const input = this.$refs.input;
+
+        if (input) {
+            event.preventDefault();
+            input.focus();
+        }
+    },
+
+    get errorVisible() {
+        return !this.errorDismissed;
+    },
+
+    get invalidState() {
+        return this.errorDismissed ? false : 'true';
+    },
+
+    // Écran tactile (pointeur principal « grossier ») : Entrée fait un retour à la ligne, l'envoi passe par le
+    // bouton, comme dans les messageries. Sur ordinateur, Entrée envoie ; Maj+Entrée fait un retour à la ligne.
     onEnter(event) {
-        if (event.shiftKey || event.isComposing || event.keyCode === 229) {
+        if (event.shiftKey || event.isComposing || event.keyCode === 229 || window.matchMedia(TOUCH_QUERY).matches) {
             return;
         }
 
@@ -936,12 +965,15 @@ const chatPage = () => ({
             return;
         }
 
+        // La zone de saisie est gardée AVANT l'attente (voir `finish()`).
+        const input = this.$refs.input;
+
         this.begin(this.value);
 
         try {
             await this.$wire.send(this.token);
         } finally {
-            this.finish();
+            this.finish(input);
         }
     },
 
@@ -956,6 +988,9 @@ const chatPage = () => ({
     },
 
     begin(question) {
+        // L'erreur d'avant reste masquée pendant toute la réponse (le bloc du serveur n'est remplacé qu'à la fin) ;
+        // `finish()` la rend visible si le serveur en a écrit une nouvelle.
+        this.errorDismissed = true;
         this.token = this.newToken();
         this.stopping = false;
         this.sending = true;
@@ -968,12 +1003,14 @@ const chatPage = () => ({
         this.$nextTick(() => this.scrollToBottom());
     },
 
-    finish() {
+    // `input` est la zone de saisie lue avant l'attente : après un `await`, `$refs` n'est plus fiable.
+    finish(input) {
+        this.errorDismissed = false;
         this.sending = false;
         this.stopping = false;
         this.pendingQuestion = '';
-        this.syncFromInput();
-        this.$refs.input?.focus();
+        this.syncFromInput(input);
+        input?.focus();
     },
 
     // « Réessayer » : le serveur relit la question dans la conversation ; seul l'identifiant du message part.
@@ -984,12 +1021,14 @@ const chatPage = () => ({
             return;
         }
 
+        const input = this.$refs.input;
+
         this.begin('');
 
         try {
             await this.$wire.retry(messageId, this.token);
         } finally {
-            this.finish();
+            this.finish(input);
         }
     },
 
@@ -1159,9 +1198,9 @@ const chatPage = () => ({
         });
     },
 
-    syncFromInput() {
+    syncFromInput(input) {
         // Le serveur vide la zone après une réponse ; en cas d'erreur, le texte reste.
-        this.value = this.$refs.input ? this.$refs.input.value : '';
+        this.value = input ? input.value : '';
     },
 
     // La première question crée la conversation : son adresse remplace celle de l'accueil, sans recharger.
@@ -1206,7 +1245,10 @@ const conversationList = () => ({
             return;
         }
 
-        const before = this.$root.querySelectorAll('[data-conversation-row]').length;
+        // La racine de la liste est gardée AVANT l'attente : après la réponse de Livewire, la liste est redessinée et
+        // `$root` n'est plus fiable (même défaut qu'à la tâche 21.4).
+        const root = this.$root;
+        const before = root.querySelectorAll('[data-conversation-row]').length;
 
         this.loadingMore = true;
 
@@ -1214,15 +1256,17 @@ const conversationList = () => ({
             await this.$wire.showMore();
             // Le bouton désactivé pendant la requête perd le focus : il passe à la première ligne ajoutée,
             // dès que Livewire l'a mise dans la page (quelques images).
-            this.focusRow(before, FOCUS_RETRIES * 6);
+            this.focusRow(root, before, FOCUS_RETRIES * 6);
             this.announce(this.moreMessage);
         } finally {
             this.loadingMore = false;
         }
     },
 
-    focusRow(index, retriesLeft) {
-        const link = this.$root.querySelectorAll('[data-conversation-row]')[index]?.querySelector('a');
+    focusRow(root, index, retriesLeft) {
+        // Si Livewire a remplacé la racine gardée, on repart de la liste actuelle de la page.
+        const scope = root.isConnected ? root : document.getElementById('conversation-list');
+        const link = scope?.querySelectorAll('[data-conversation-row]')[index]?.querySelector('a');
 
         if (link) {
             link.focus();
@@ -1231,7 +1275,7 @@ const conversationList = () => ({
         }
 
         if (retriesLeft > 0) {
-            window.requestAnimationFrame(() => this.focusRow(index, retriesLeft - 1));
+            window.requestAnimationFrame(() => this.focusRow(root, index, retriesLeft - 1));
         }
     },
 });
@@ -1290,17 +1334,23 @@ const conversationRow = () => ({
 
         this.busy = true;
 
+        // Éléments, identifiant et brouillon lus AVANT l'attente : après un `await`, `$refs` et `$root` ne sont plus fiables.
+        const { link, input } = this.$refs;
+        const id = this.id;
+        const draft = this.draft;
+
         try {
-            const message = await this.$wire.rename(this.id, this.draft);
+            const message = await this.$wire.rename(id, draft);
 
             if (message === '') {
                 this.editing = false;
                 this.error = '';
                 this.announce(this.renamedMessage);
-                this.$nextTick(() => this.$refs.link.focus());
+                // La ligne remonte en tête de la liste (dernière activité) : on la retrouve par son identifiant.
+                this.$nextTick(() => (document.querySelector(`[data-conversation-row][data-id="${id}"] a`) ?? link).focus());
             } else {
                 this.error = message;
-                this.$nextTick(() => this.$refs.input.focus());
+                this.$nextTick(() => input.focus());
             }
         } finally {
             this.busy = false;
@@ -1395,6 +1445,33 @@ const leaveDialog = () => ({
             throw error;
         }
     },
+});
+
+/**
+ * Soldes de la barre latérale après une réponse du chat : le serveur envoie les lignes déjà formatées
+ * (événement `balance-updated`, `App\Support\BalanceSummary`). Elles sont écrites avec `textContent`
+ * (jamais de HTML) dans chaque zone marquée `data-balance-list` (une ligne = un élément) ou
+ * `data-balance-text` (texte lu par les lecteurs d'écran quand la barre est repliée).
+ */
+window.addEventListener('balance-updated', (event) => {
+    const lines = Array.isArray(event.detail?.lines) ? event.detail.lines.map(String) : [];
+
+    document.querySelectorAll('[data-balance-list]').forEach((list) => {
+        const elements = lines.map((line) => {
+            const element = document.createElement(list.dataset.balanceTag || 'p');
+
+            element.className = list.dataset.balanceClass || '';
+            element.textContent = line;
+
+            return element;
+        });
+
+        list.replaceChildren(...elements);
+    });
+
+    document.querySelectorAll('[data-balance-text]').forEach((text) => {
+        text.textContent = lines.length > 0 ? ', ' + lines.join(', ') : '';
+    });
 });
 
 document.addEventListener('alpine:init', () => {

@@ -252,11 +252,16 @@ class AskQuestion
                 ->withAnswer($progress->receivedText, $progress->generation)
                 ->withOutcome($progress->outcome)
                 ->withAnswerMessageId($progress->answerMessageId);
-        } catch (AnswerStopped) {
+        } catch (AnswerStopped $stopped) {
             // Arrêt demandé (bouton « Arrêter », page fermée) : jamais une erreur. Pendant l'attente dans la file
             // comme pendant le texte, la requête est rendue si aucun mot n'a été diffusé, gardée sinon ; la place
             // de la file est rendue à la fermeture du flux. L'enregistrement a lieu AVANT le retour du contexte.
             // Un arrêt reçu après le règlement (réponse déjà terminée) garde l'issue déjà enregistrée.
+            // Demandé avant l'arrivée du premier morceau : ce morceau n'a jamais été montré, il est écarté.
+            if ($stopped->beforeFirstText) {
+                $progress->discardReceivedText();
+            }
+
             $this->cleanReceivedText($progress);
             $progress->outcome ??= AnswerOutcome::fromStop($progress->receivedText);
             $this->finishOnce($progress);

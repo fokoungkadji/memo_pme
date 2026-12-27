@@ -10,7 +10,7 @@
     hauteur ou de marge : deux classes Tailwind concurrentes ne se remplacent pas.
     Chargement : Livewire pose `data-loading` sur l'élément qui a lancé la requête (le
     bouton, ou le formulaire pour un envoi) ; le petit cercle `.button-spinner` (app.css)
-    s'affiche alors dans le bouton, en plus de l'opacité réduite des boutons désactivés.
+    s'affiche alors dans le bouton, en plus de l'aspect neutre des boutons désactivés (fond et texte des couleurs `surface-muted` et `muted`, déjà vérifiées par ThemeContrastTest : plus d'opacité réduite, qui faisait tomber le contraste). `aria-disabled` a le même aspect (bouton qui garde le focus).
 --}}
 @php
     $sizes = [
@@ -25,7 +25,7 @@
     ];
 
     $classes = [
-        'inline-flex items-center justify-center gap-2 rounded-md text-center text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-60',
+        'inline-flex items-center justify-center gap-2 rounded-md text-center text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:border disabled:border-line-strong disabled:bg-surface-muted disabled:text-muted disabled:hover:bg-surface-muted aria-disabled:cursor-not-allowed aria-disabled:border aria-disabled:border-line-strong aria-disabled:bg-surface-muted aria-disabled:text-muted aria-disabled:hover:bg-surface-muted',
         $sizes[$size] ?? throw new InvalidArgumentException("Taille de bouton inconnue : {$size}"),
         $variants[$variant] ?? throw new InvalidArgumentException("Variante de bouton inconnue : {$variant}"),
     ];
