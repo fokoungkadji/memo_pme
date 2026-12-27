@@ -657,7 +657,7 @@ consultés dans un bloc replié « Extraits consultés (non cités par l'assista
 
 Journal d'activité : une ligne `ai.request` (utilisateur seulement, ni la question ni la réponse).
 Si le document ou le morceau disparaît (suppression, réindexation), les clés étrangères passent à NULL (`ON DELETE SET NULL`) :
-la source garde son titre, son numéro et ses positions et s'affiche « Document supprimé » ou « Passage modifié depuis cette réponse »
+la source garde son titre, son numéro et ses positions et s'affiche « Document supprimé » ou « Ce passage a changé depuis la réponse »
 (`SourceAvailability`). Raisonnement et limites : `docs/security.md` § 10.
 
 | Statut du message | Issue (`AnswerOutcome`) | Requête réservée |
@@ -911,3 +911,26 @@ n'est à changer pour cette tâche.
 **Recette en production** (3 questions à la suite, compte de test supprimé ensuite) : prompts de 1 114 à 1 250 tokens, Ollama n'en relit que 707 à 843 :
 les 407 tokens de la consigne fixe sont réutilisés à chaque fois (lu dans le journal d'Ollama). Premier mot 35 à 47 s, total 29 à 52 s, génération
 5,8 à 7,4 tokens/s. Le temps qui reste est la lecture de la partie variable (27 à 43 s, 20 à 26 tokens/s).
+
+## 23. Sources sous les réponses du chat (tâche 21.3)
+
+Sous chaque réponse enregistrée, le chat montre les sources que le texte cite. Tout est relu dans la base à chaque affichage : après un rechargement, la page est identique à ce que la réponse en direct a produit.
+
+**Lecture** (`App\Services\Rag\Answering\MessageSourceReader`) : trois requêtes quel que soit le nombre de messages ou de sources (`message_sources`, puis `document_chunks` et `documents` visés). Le texte d'un extrait vient de `document_chunks` (jamais recopié) et seulement des morceaux et documents DU compte connecté : une ligne qui viserait le morceau d'un autre compte n'en montre ni le texte ni le lien. La conversation reste celle de l'utilisateur (`Chat::conversation()`, `ConversationPolicy`, 404 pour un autre compte, administrateur compris).
+
+| Cas | Ce qui s'affiche |
+|---|---|
+| Réponse complète qui cite des extraits | Liste « Sources » dans l'ordre des numéros : numéro, titre (lien vers `documents.show`), date du document, extrait de 220 caractères au plus (coupé en fin de mot) et bouton « Lire le passage entier » si le passage est plus long |
+| Réponse complète qui ne cite rien | Bloc replié « Extraits consultés (non cités par l'assistant) » avec tous les extraits envoyés |
+| « Introuvable » ou échec | Aucun bloc (le statut `not_found` ou `failed` l'interdit même si des lignes existaient) |
+| Réponse arrêtée ou interrompue | Seulement les sources citées dans le texte partiel ; rien si le texte partiel ne cite rien |
+| Document supprimé | Titre et numéro gardés, « Document supprimé », ni extrait ni lien |
+| Passage remplacé par une réindexation | « Ce passage a changé depuis la réponse », lien vers le document conservé |
+
+**Citations dans le texte** : `AnswerTextSegmenter` découpe le texte en segments (texte simple, numéro de citation). Il réutilise le motif et les règles de `CitationParser` (`[1]`, `[1][2]`, `[1, 2]`, `[1; 2]`, `[1-3]`, blocs de code ignorés, positions en octets conservées par `maskCode()`). Chaque numéro qui correspond à une source citée AFFICHÉE devient un lien ; une plage lie ses deux bornes ; un numéro inventé reste du texte. La vue (`<x-answer-text>`) écrit chaque segment par `{{ }}` : aucun HTML venu du modèle. Pendant le flux, les `[n]` restent du texte simple (le flux n'est pas modifié).
+
+**Clic sur une citation** : `chatPage.goToSource()` fait défiler la source au centre, lui donne le focus et la met en évidence 2,5 s (`data-highlighted`). Sans JavaScript, l'ancre `#source-<message>-<n>` fait déjà défiler la page.
+
+**Lecteurs d'écran** : le fil n'est plus une région `aria-live` (plus de `role="log"`) : les extraits ne sont jamais lus d'office. La région `announce` annonce la réponse terminée, puis « N sources citées. ». `ChatSourcesTest::test_the_sources_are_never_inside_an_active_live_region` vérifie qu'aucune région vivante n'entoure ni ne contient les sources.
+
+**Limites connues** : la citation dans le texte est un lien de quelques pixels (comme tout lien dans une phrase), la liste des sources en dessous a des cibles de 44 px ; le lien du titre mène à la fiche du document, pas au passage (aucune page n'affiche un passage précis) ; le texte entier de chaque extrait est dans la page (jusqu'à 100 messages × 4 extraits), à alléger par un chargement au clic si la pagination de la 21.4 ne suffit pas.

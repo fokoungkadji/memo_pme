@@ -177,7 +177,7 @@ class DocumentIndexer
      * par d'anciennes réponses restent valables. Un morceau modifié ou en trop est supprimé, un
      * nouveau est ajouté ; la source d'une ancienne réponse qui pointait vers un morceau supprimé
      * garde son titre, son numéro et ses positions et perd seulement son lien (`message_sources`
-     * passe à NULL, l'affichage dit « Passage modifié »).
+     * passe à NULL, l'affichage dit « Ce passage a changé depuis la réponse »).
      *
      * @return bool|null Vrai si publié, faux s'il reste des morceaux sans vecteur, null si ce passage n'est plus le bon.
      */

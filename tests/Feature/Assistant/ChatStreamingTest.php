@@ -58,7 +58,8 @@ class ChatStreamingTest extends TestCase
         $this->assertSame('Le plafond est de 25 euros.', $this->output->appended('answer'));
         $this->assertSame('announce', $this->output->sent[0]['target']);
         $this->assertSame('Réponse en cours.', $this->output->sent[0]['html']);
-        $this->assertSame('Rédaction de la réponse', $this->output->lastReplacement('announce'));
+        // La réponse terminée est annoncée en dernier (une fois, pas mot à mot) : le fil n'est plus une région aria-live.
+        $this->assertSame('Le plafond est de 25 euros.', $this->output->lastReplacement('announce'));
     }
 
     public function test_each_step_is_announced_once_for_screen_readers_without_reading_the_text_word_by_word(): void
@@ -74,8 +75,36 @@ class ChatStreamingTest extends TestCase
 
         $announcements = array_column(array_filter($this->output->sent, fn (array $item): bool => $item['target'] === 'announce'), 'html');
 
-        $this->assertSame(['Réponse en cours.', 'Lecture des extraits', 'Rédaction de la réponse'], $announcements);
+        $this->assertSame(['Réponse en cours.', 'Lecture des extraits', 'Rédaction de la réponse', 'Un deux trois.'], $announcements);
         $this->assertSame([], array_filter($this->output->sent, fn (array $item): bool => $item['mode'] === 'append' && $item['target'] === 'announce'));
+    }
+
+    public function test_the_number_of_cited_sources_is_announced_after_the_answer_and_never_the_excerpts(): void
+    {
+        $this->actingAs($this->chatUser());
+        $this->useGenerator(new CallbackAnswerGenerator(['Le plafond est de ', '25 euros [1].']));
+
+        Livewire::test(Chat::class)->set('question', 'Quel est le plafond ?')->call('send', self::TOKEN);
+
+        $this->assertSame('Le plafond est de 25 euros [1]. 1 source citée.', $this->output->lastReplacement('announce'));
+
+        foreach ($this->output->sent as $item) {
+            $this->assertStringNotContainsString('Le plafond des repas est de 25 euros.', (string) $item['html'], 'Le texte de l’extrait n’est jamais envoyé aux lecteurs d’écran.');
+        }
+    }
+
+    public function test_a_failed_answer_is_announced_with_the_message_shown_in_the_thread(): void
+    {
+        $this->actingAs($this->chatUser());
+        $this->useGenerator(new CallbackAnswerGenerator(['Jamais lu'], whileWaiting: function (): void {
+            throw AiTimeoutException::waitingForResponse('ollama');
+        }));
+
+        Livewire::test(Chat::class)->set('question', 'Ma question')->call('send', self::TOKEN);
+
+        $failed = $this->assistantMessage();
+        $this->assertSame(MessageStatus::Failed, $failed->status);
+        $this->assertSame($failed->error_message, $this->output->lastReplacement('announce'));
     }
 
     public function test_the_text_from_the_model_is_escaped_before_it_is_sent_to_the_browser(): void
@@ -194,6 +223,7 @@ class ChatStreamingTest extends TestCase
         $this->assertSame('Début milieu ', $answer->content);
         $this->assertSame('Début milieu ', $this->output->appended('answer'));
         $this->assertSame(4, $user->fresh()->free_requests_left, 'Du texte a été montré : la requête est gardée.');
+        $this->assertSame('Début milieu Réponse arrêtée.', $this->output->lastReplacement('announce'), 'Un arrêt est annoncé : le fil n’est plus une région aria-live.');
     }
 
     public function test_a_stop_while_waiting_in_the_queue_refunds_the_request(): void
@@ -277,6 +307,7 @@ class ChatStreamingTest extends TestCase
         $this->assertSame(MessageStatus::Interrupted, $failed->status);
         $this->assertSame('Début ', $failed->content);
         $this->assertSame(5, $user->fresh()->free_requests_left, 'Une réponse interrompue par une erreur rend la requête.');
+        $this->assertSame('Début '.__('assistant.chat.interrupted'), $this->output->lastReplacement('announce'));
         $this->assertStringContainsString('data-message-id="'.$failed->id.'"', $test->html(), 'Le bouton « Réessayer » est proposé.');
 
         $test->assertSet('question', 'Ma question');
