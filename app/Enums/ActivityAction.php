@@ -30,6 +30,8 @@ enum ActivityAction: string
     case DocumentExtractionRetried = 'document.extraction_retried';
     case DocumentIndexingRetried = 'document.indexing_retried';
     case AiRequest = 'ai.request';
+    // Conversation de l'assistant supprimée : l'identifiant seulement (`subject_id`), jamais le titre ni le contenu.
+    case ConversationDeleted = 'conversation.deleted';
     case PurchaseCompleted = 'purchase.completed';
     case PurchaseFailed = 'purchase.failed';
     case SubscriptionStarted = 'subscription.started';

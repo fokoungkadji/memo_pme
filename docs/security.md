@@ -500,3 +500,21 @@ question. Cette mémoire ne peut pas faire passer les extraits d'un compte à un
   indexation, modèle). Le gain pour un attaquant est nul en pratique ; le risque est jugé acceptable.
 - Le serveur Ollama n'est joignable que depuis la machine (pas de port ouvert) ; la mémoire du prompt est
   perdue à chaque redémarrage d'Ollama.
+
+## 15. Historique des conversations : renommer et supprimer (tâche 21.4)
+
+- **Accès.** Liste, renommage et suppression passent par `$user->conversations()->findOrFail()` puis
+  `ConversationPolicy` (`update`, `delete`) : un autre compte, administrateur compris, reçoit un 404.
+  L'identifiant vient du navigateur comme simple argument d'action, jamais comme propriété modifiable ;
+  la limite est de 30 actions par minute et par compte.
+- **Renommer.** Titre nettoyé (caractères de contrôle et espaces multiples), 100 caractères au plus, vide refusé,
+  toujours affiché échappé. Le titre n'est jamais écrit dans le journal, et le renommage n'y laisse aucune ligne
+  (acte anodin, bruit pour les administrateurs).
+- **Supprimer : ce qui disparaît.** La conversation, ses messages et leurs sources (`message_sources`), par cascade.
+- **Supprimer : ce qui reste.** Les lignes `ai_requests` (coûts, durées : `message_id` passe à NULL, plus aucun lien
+  vers le contenu), les réservations de crédit (elles n'ont aucun lien avec la conversation) et le journal.
+- **Pendant une réponse.** La suppression est refusée tant que le compte a une réservation en cours dont le signe
+  de vie est récent (vérifié sous le verrou de la ligne `users`, comme la réservation). Une réservation morte
+  (processus tué, onglet perdu) ne bloque pas.
+- **Journal.** Une seule ligne, `conversation.deleted` : le compte, l'identifiant de la conversation, aucun titre ni
+  contenu (`subject_label` reste vide). Elle suit la règle des 12 mois du § 10.

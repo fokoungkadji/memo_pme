@@ -163,7 +163,7 @@ erDiagram
         bigint id PK
         bigint user_id FK "nullable"
         string action
-        enum subject_type "user, document, invoice, nullable"
+        enum subject_type "user, document, invoice, conversation, nullable"
         bigint subject_id "nullable, sans clé étrangère"
         string subject_label "titre du document visé, nullable"
         enum channel "web, api, nullable"
@@ -270,7 +270,7 @@ Les coûts IA, les achats et les journaux survivent à la suppression d'un compt
 ils sont nécessaires à la comptabilité et à la traçabilité.
 
 `activity_logs.subject_type` et `subject_id` désignent la cible d'une action (compte désactivé
-ou supprimé ; document déposé, supprimé ou consulté ; facture téléchargée). `subject_id` n'a
+ou supprimé ; document déposé, supprimé ou consulté ; facture téléchargée ; conversation supprimée). `subject_id` n'a
 volontairement pas de clé étrangère : la ligne garde le numéro de la cible après sa suppression.
 `subject_label` garde le titre d'un document au moment de l'action : le journal le nomme encore
 après un renommage ou une suppression (vide pour les autres cibles et les lignes plus anciennes).

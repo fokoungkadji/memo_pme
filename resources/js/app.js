@@ -775,6 +775,13 @@ const chatPage = () => ({
     stopUrl: '',
     csrf: '',
     following: true,
+    conversationsOpen: false,
+    conversationsOpener: null,
+    leaveHref: '',
+    olderLoading: false,
+    olderStatus: '',
+    olderOneMessage: '',
+    olderManyMessage: '',
     maxCharacters: 2000,
     nearLimitMessage: '',
     overLimitMessage: '',
@@ -788,6 +795,8 @@ const chatPage = () => ({
         this.overLimitMessage = data.overLimitMessage || '';
         this.stopUrl = data.stopUrl || '';
         this.csrf = data.csrf || '';
+        this.olderOneMessage = data.olderOne || '';
+        this.olderManyMessage = data.olderMany || '';
         this.value = this.$refs.input ? this.$refs.input.value : '';
 
         // Une conversation existante s'ouvre sur son dernier message.
@@ -1015,10 +1024,139 @@ const chatPage = () => ({
         }
     },
 
-    onEscape() {
+    // Échap arrête la réponse, sauf quand il ferme autre chose (fenêtre de confirmation, tiroir ou liste des conversations).
+    onEscape(event) {
+        if (event?.target?.closest?.('[role="dialog"]')) {
+            return;
+        }
+
+        // Le panneau des conversations garde Échap seulement quand c'est un tiroir ouvert (mobile).
+        if (this.conversationsOpen && event?.target?.closest?.('[data-keeps-escape]')) {
+            return;
+        }
+
         if (this.sending) {
             this.stop();
         }
+    },
+
+    // --- Historique des conversations (tâche 21.4) -------------------------------------------
+
+    get conversationsOpenState() {
+        return this.conversationsOpen ? 'true' : 'false';
+    },
+
+    // Tiroir de la liste (mobile). Le focus va au bouton « Fermer » (le panneau est invisible tant qu'il est fermé :
+    // on réessaie quelques images), puis revient au bouton qui l'a ouvert. `$refs` est évité ici : ces méthodes
+    // sont aussi appelées depuis la liste, dont les références sont celles de son propre contrôleur.
+    openConversations() {
+        this.conversationsOpener = document.activeElement;
+        this.conversationsOpen = true;
+        this.$nextTick(() => this.focusConversationsPanel(FOCUS_RETRIES));
+    },
+
+    focusConversationsPanel(retriesLeft) {
+        const panel = document.getElementById('conversation-list');
+        panel?.querySelector('button, a[href]')?.focus();
+
+        if (retriesLeft > 0 && this.conversationsOpen && panel && !panel.contains(document.activeElement)) {
+            window.requestAnimationFrame(() => this.focusConversationsPanel(retriesLeft - 1));
+        }
+    },
+
+    closeConversations() {
+        const wasOpen = this.conversationsOpen;
+
+        this.conversationsOpen = false;
+
+        if (wasOpen) {
+            this.$nextTick(() => this.conversationsOpener?.focus?.());
+        }
+    },
+
+    closeConversationsOnDesktop() {
+        if (window.matchMedia(DESKTOP_QUERY).matches) {
+            this.conversationsOpen = false;
+        }
+    },
+
+    // Pendant une réponse, quitter la page (autre conversation, nouvelle conversation) demande confirmation :
+    // la réponse sera arrêtée, son texte déjà écrit gardé. Un clic avec Ctrl, Cmd ou Maj (nouvel onglet) passe.
+    interceptLeave(event) {
+        if (!this.sending || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+            return;
+        }
+
+        const link = event.target?.closest?.('a[data-leave-link]');
+
+        if (!link) {
+            return;
+        }
+
+        const url = new URL(link.href, window.location.href);
+
+        if (url.origin !== window.location.origin) {
+            return;
+        }
+
+        event.preventDefault();
+        this.leaveHref = url.href;
+        this.$dispatch('leave-requested');
+    },
+
+    // « Afficher les messages précédents » : la page garde la position de lecture. Le premier message visible
+    // sert de repère : sa distance au haut de la fenêtre est rétablie après l'ajout (aucune correction si le
+    // navigateur l'a déjà faite lui-même).
+    async loadOlder() {
+        if (this.olderLoading || this.sending) {
+            return;
+        }
+
+        this.olderLoading = true;
+        this.following = false;
+
+        const anchor = this.firstVisibleMessage();
+        const anchorId = anchor?.dataset.messageItem ?? '';
+        const anchorTop = anchor ? anchor.getBoundingClientRect().top : 0;
+        const heightBefore = document.documentElement.scrollHeight;
+
+        try {
+            const count = Number(await this.$wire.loadOlder());
+
+            await this.$nextTick();
+            await new Promise((resolve) => window.requestAnimationFrame(resolve));
+
+            const same = anchorId !== '' ? document.querySelector(`[data-message-item="${CSS.escape(anchorId)}"]`) : null;
+
+            if (same) {
+                window.scrollBy(0, same.getBoundingClientRect().top - anchorTop);
+            } else {
+                window.scrollBy(0, document.documentElement.scrollHeight - heightBefore);
+            }
+
+            this.announceOlder(count);
+
+            // Plus rien à charger : le bouton a disparu, le focus passe au premier message.
+            if (!document.querySelector('[data-load-older]')) {
+                document.querySelector('[data-message-item]')?.focus({ preventScroll: true });
+            }
+        } finally {
+            this.olderLoading = false;
+            this.updateFollowing();
+        }
+    },
+
+    firstVisibleMessage() {
+        return Array.from(document.querySelectorAll('[data-message-item]')).find((item) => item.getBoundingClientRect().bottom > 0) ?? null;
+    },
+
+    announceOlder(count) {
+        const template = count === 1 ? this.olderOneMessage : this.olderManyMessage;
+
+        this.olderStatus = '';
+        this.$nextTick(() => {
+            this.olderStatus = count > 0 ? template.replace(':count', String(count)) : '';
+        });
     },
 
     syncFromInput() {
@@ -1032,6 +1170,229 @@ const chatPage = () => ({
 
         if (url.origin === window.location.origin) {
             window.history.replaceState(window.history.state, '', url.pathname);
+        }
+    },
+});
+
+/**
+ * Liste des conversations (tâche 21.4) : annonces pour les lecteurs d'écran et « Afficher plus ». L'état du
+ * tiroir (mobile) est celui de `chatPage`, qui entoure la liste. Les textes passent par des attributs data-*.
+ */
+const conversationList = () => ({
+    announcement: '',
+    renamedMessage: '',
+    deletedMessage: '',
+    moreMessage: '',
+    loadingMore: false,
+
+    init() {
+        const data = this.$el.dataset;
+
+        this.renamedMessage = data.renamed || '';
+        this.deletedMessage = data.deleted || '';
+        this.moreMessage = data.more || '';
+    },
+
+    // Vidé puis rempli : deux annonces identiques de suite sont relues.
+    announce(text) {
+        this.announcement = '';
+        this.$nextTick(() => {
+            this.announcement = text;
+        });
+    },
+
+    async showMore() {
+        if (this.loadingMore) {
+            return;
+        }
+
+        const before = this.$root.querySelectorAll('[data-conversation-row]').length;
+
+        this.loadingMore = true;
+
+        try {
+            await this.$wire.showMore();
+            // Le bouton désactivé pendant la requête perd le focus : il passe à la première ligne ajoutée,
+            // dès que Livewire l'a mise dans la page (quelques images).
+            this.focusRow(before, FOCUS_RETRIES * 6);
+            this.announce(this.moreMessage);
+        } finally {
+            this.loadingMore = false;
+        }
+    },
+
+    focusRow(index, retriesLeft) {
+        const link = this.$root.querySelectorAll('[data-conversation-row]')[index]?.querySelector('a');
+
+        if (link) {
+            link.focus();
+
+            return;
+        }
+
+        if (retriesLeft > 0) {
+            window.requestAnimationFrame(() => this.focusRow(index, retriesLeft - 1));
+        }
+    },
+});
+
+/**
+ * Une ligne de la liste : renommage sur place (Entrée valide, Échap annule, le serveur rend le message d'erreur
+ * éventuel) et demande de suppression (la fenêtre de confirmation est unique, dans `conversationDeleteDialog`).
+ * Le titre est relu dans le texte déjà échappé par Blade, jamais dans un attribut.
+ */
+const conversationRow = () => ({
+    editing: false,
+    draft: '',
+    error: '',
+    busy: false,
+
+    get id() {
+        return Number(this.$root.dataset.id);
+    },
+
+    get invalidState() {
+        return this.error !== '' ? 'true' : 'false';
+    },
+
+    get currentTitle() {
+        const title = this.$refs.title;
+
+        return title.dataset.untitled === 'true' ? '' : title.textContent.trim();
+    },
+
+    startRename() {
+        this.draft = this.currentTitle;
+        this.error = '';
+        this.editing = true;
+        this.$nextTick(() => {
+            this.$refs.input.focus();
+            this.$refs.input.select();
+        });
+    },
+
+    cancel() {
+        this.editing = false;
+        this.error = '';
+        this.$nextTick(() => this.$refs.renameButton.focus());
+    },
+
+    async save() {
+        if (this.busy) {
+            return;
+        }
+
+        if (this.draft.trim() === this.currentTitle && this.currentTitle !== '') {
+            this.cancel();
+
+            return;
+        }
+
+        this.busy = true;
+
+        try {
+            const message = await this.$wire.rename(this.id, this.draft);
+
+            if (message === '') {
+                this.editing = false;
+                this.error = '';
+                this.announce(this.renamedMessage);
+                this.$nextTick(() => this.$refs.link.focus());
+            } else {
+                this.error = message;
+                this.$nextTick(() => this.$refs.input.focus());
+            }
+        } finally {
+            this.busy = false;
+        }
+    },
+
+    askDelete() {
+        const title = this.$refs.title.textContent.trim();
+
+        this.$dispatch('conversation-delete-requested', { id: this.id, title });
+    },
+});
+
+/**
+ * Fenêtre unique de suppression d'une conversation. Le serveur rend '' si c'est fait, sinon le message à
+ * afficher dans la fenêtre (réponse en cours, trop d'actions). La ligne disparaît : le focus passe au titre
+ * de la liste, le navigateur ne pouvant pas le rendre à un bouton supprimé.
+ */
+const conversationDeleteDialog = () => ({
+    ...confirmDialog(),
+    conversationId: 0,
+    conversationTitle: '',
+    error: '',
+    busy: false,
+
+    request(event) {
+        this.conversationId = Number(event.detail.id);
+        this.conversationTitle = String(event.detail.title);
+        this.error = '';
+        this.busy = false;
+        this.open = true;
+    },
+
+    cancel() {
+        if (this.busy) {
+            return;
+        }
+
+        this.open = false;
+        this.error = '';
+    },
+
+    async confirm() {
+        if (this.busy) {
+            return;
+        }
+
+        this.busy = true;
+        this.error = '';
+
+        try {
+            const message = await this.$wire.delete(this.conversationId);
+
+            if (message === '') {
+                this.open = false;
+                this.announce(this.deletedMessage);
+                window.requestAnimationFrame(() => document.getElementById('conversation-list-title')?.focus());
+            } else {
+                this.error = message;
+            }
+        } finally {
+            this.busy = false;
+        }
+    },
+});
+
+/**
+ * Fenêtre « Quitter cette conversation ? » : demandée par `chatPage.interceptLeave()` pendant une réponse.
+ * Confirmer arrête la réponse (même requête que le bouton « Arrêter »), puis ouvre la page demandée.
+ */
+const leaveDialog = () => ({
+    ...confirmDialog(),
+    leaving: false,
+
+    cancel() {
+        this.open = false;
+        this.leaving = false;
+    },
+
+    async leave() {
+        if (this.leaving) {
+            return;
+        }
+
+        this.leaving = true;
+
+        try {
+            await this.stop();
+            window.location.assign(this.leaveHref);
+        } catch (error) {
+            this.leaving = false;
+            throw error;
         }
     },
 });
@@ -1053,6 +1414,10 @@ document.addEventListener('alpine:init', () => {
     Alpine.data('copyToken', copyToken);
     Alpine.data('connectionAlert', connectionAlert);
     Alpine.data('chatPage', chatPage);
+    Alpine.data('conversationList', conversationList);
+    Alpine.data('conversationRow', conversationRow);
+    Alpine.data('conversationDeleteDialog', conversationDeleteDialog);
+    Alpine.data('leaveDialog', leaveDialog);
     Alpine.data('sourceExcerpt', () => ({
         open: false,
         moreLabel: '',

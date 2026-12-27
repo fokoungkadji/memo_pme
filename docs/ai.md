@@ -934,3 +934,17 @@ Sous chaque réponse enregistrée, le chat montre les sources que le texte cite.
 **Lecteurs d'écran** : le fil n'est plus une région `aria-live` (plus de `role="log"`) : les extraits ne sont jamais lus d'office. La région `announce` annonce la réponse terminée, puis « N sources citées. ». `ChatSourcesTest::test_the_sources_are_never_inside_an_active_live_region` vérifie qu'aucune région vivante n'entoure ni ne contient les sources.
 
 **Limites connues** : la citation dans le texte est un lien de quelques pixels (comme tout lien dans une phrase), la liste des sources en dessous a des cibles de 44 px ; le lien du titre mène à la fiche du document, pas au passage (aucune page n'affiche un passage précis) ; le texte entier de chaque extrait est dans la page (jusqu'à 100 messages × 4 extraits), à alléger par un chargement au clic si la pagination de la 21.4 ne suffit pas.
+
+## 24. Historique des conversations (tâche 21.4)
+
+- **Liste** : composant `Livewire\Assistant\ConversationList`, une seule requête (`id`, `title`, `updated_at`, 20 par page,
+  400 au plus), trié par dernière activité. Elle se rafraîchit sur l'événement `conversation-updated` que le chat émet à la fin
+  de chaque réponse. Panneau à gauche dès `lg`, tiroir en dessous (Échap le ferme, le focus revient au bouton).
+- **Reprise** : `/assistant/{id}` recharge les messages ; une nouvelle question continue la conversation. Les messages se lisent
+  par pages de 40 (`MESSAGES_PAGE`, 400 au plus) avec un curseur `messagesFromId` : de nouveaux messages ne cachent pas les anciens,
+  et la position de lecture est gardée (le premier message visible reste à la même hauteur).
+- **Quitter pendant une réponse** : un lien `data-leave-link` demande confirmation, puis arrête la réponse (texte déjà écrit gardé)
+  avant de changer de page.
+- **Renommer / supprimer** : voir `docs/security.md` § 15. Le service `ConversationDeletionService` journalise `conversation.deleted`.
+- **Piège Alpine** : dans un gestionnaire `x-on:click` ou `x-on:submit`, `$el` est l'élément qui porte le gestionnaire, pas la racine du
+  composant : utiliser `$root` pour lire `data-id` ou chercher des lignes (deux défauts trouvés en recette).

@@ -40,6 +40,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
@@ -73,8 +74,14 @@ use Throwable;
 #[Title('Assistant')]
 class Chat extends Component
 {
-    /** Nombre de messages chargés (les plus récents) ; la pagination de l'historique est la tâche 21.4. */
-    public const int MESSAGES_LIMIT = 100;
+    /** Nombre de messages montrés à l'ouverture (les plus récents), et ajoutés à chaque « messages précédents ». */
+    public const int MESSAGES_PAGE = 40;
+
+    /** Plafond de messages montrés en même temps : au-delà, l'historique plus ancien n'est plus chargé. */
+    public const int MESSAGES_MAX = 400;
+
+    /** Clics sur « Afficher les messages précédents » par minute et par compte. */
+    private const int OLDER_PER_MINUTE = 30;
 
     /** Étapes de l'indicateur de la réponse en direct. */
     private const int STEP_SEARCHING = 1;
@@ -88,6 +95,14 @@ class Chat extends Component
 
     #[Locked]
     public ?int $conversationId = null;
+
+    /**
+     * Identifiant du plus ancien message demandé par « Afficher les messages précédents » (null : les
+     * derniers seulement). Un repère, pas une quantité : les messages ajoutés ensuite ne font pas
+     * disparaître les anciens de l'écran. Verrouillé : seul `loadOlder()` le change, d'après la base.
+     */
+    #[Locked]
+    public ?int $messagesFromId = null;
 
     public string $question = '';
 
@@ -212,6 +227,11 @@ class Chat extends Component
         } finally {
             if ($this->stopToken !== '') {
                 $this->stopSignal->clear($user, $this->stopToken);
+            }
+
+            // La conversation vient d'être créée ou remonte en tête de la liste (tâche 21.4).
+            if ($this->conversationId !== null) {
+                $this->dispatch('conversation-updated');
             }
         }
     }
@@ -462,9 +482,7 @@ class Chat extends Component
     {
         $conversation = $this->conversationId !== null ? $this->conversation($this->conversationId) : null;
 
-        $messages = $this->messagesOf($conversation);
-        $hasOlderMessages = $messages->count() > self::MESSAGES_LIMIT;
-        $visible = $hasOlderMessages ? $messages->slice(-self::MESSAGES_LIMIT)->values() : $messages;
+        [$visible, $hasOlderMessages] = $this->messageWindow($conversation);
 
         $sources = $sourceReader->forMessages($this->user(), $visible);
 
@@ -473,7 +491,8 @@ class Chat extends Component
             'sources' => $sources,
             'answerSegments' => $this->answerSegments($visible, $sources, $segmenter),
             'hasOlderMessages' => $hasOlderMessages,
-            'messageLimit' => self::MESSAGES_LIMIT,
+            'canLoadOlder' => $hasOlderMessages && $visible->count() < self::MESSAGES_MAX,
+            'shownCount' => $visible->count(),
             'blockingReason' => $readiness->blockingReason($this->user()),
             'maxCharacters' => (int) config('ai.questions.max_characters'),
             'examples' => $this->examples(),
@@ -536,23 +555,72 @@ class Chat extends Component
     }
 
     /**
-     * Les derniers messages de la conversation, du plus ancien au plus récent (un de plus que la limite,
-     * pour savoir s'il en reste d'anciens non affichés).
-     *
-     * @return Collection<int, Message>
+     * « Afficher les messages précédents » : ajoute une page de messages plus anciens (dans la limite de
+     * `MESSAGES_MAX`) et rend leur nombre. La position de lecture est gardée par le navigateur.
      */
-    private function messagesOf(?Conversation $conversation): Collection
+    public function loadOlder(): int
     {
-        if ($conversation === null) {
-            return new Collection;
+        if ($this->conversationId === null) {
+            return 0;
         }
 
-        return $conversation->messages()
-            ->latest('id')
-            ->limit(self::MESSAGES_LIMIT + 1)
-            ->get(['id', 'conversation_id', 'role', 'content', 'status', 'error_message', 'created_at'])
-            ->reverse()
-            ->values();
+        if (RateLimiter::tooManyAttempts($key = 'chat-older:'.Auth::id(), self::OLDER_PER_MINUTE)) {
+            return 0;
+        }
+
+        RateLimiter::hit($key, 60);
+
+        $conversation = $this->conversation($this->conversationId);
+        [$shown] = $this->messageWindow($conversation);
+        $firstShownId = $shown->first()?->id;
+        $room = self::MESSAGES_MAX - $shown->count();
+
+        if ($firstShownId === null || $room <= 0) {
+            return 0;
+        }
+
+        $olderIds = $conversation->messages()
+            ->where('id', '<', $firstShownId)
+            ->orderByDesc('id')
+            ->limit(min(self::MESSAGES_PAGE, $room))
+            ->pluck('id');
+
+        if ($olderIds->isEmpty()) {
+            return 0;
+        }
+
+        $this->messagesFromId = (int) $olderIds->last();
+
+        return $olderIds->count();
+    }
+
+    /**
+     * Les messages montrés, du plus ancien au plus récent, et s'il en existe de plus anciens non montrés.
+     * Sans repère : les `MESSAGES_PAGE` derniers (un de plus est lu pour savoir s'il en reste). Avec le repère
+     * de `loadOlder()` : tout depuis lui.
+     *
+     * @return array{0: Collection<int, Message>, 1: bool}
+     */
+    private function messageWindow(?Conversation $conversation): array
+    {
+        if ($conversation === null) {
+            return [new Collection, false];
+        }
+
+        $columns = ['id', 'conversation_id', 'role', 'content', 'status', 'error_message', 'created_at'];
+
+        if ($this->messagesFromId !== null) {
+            $messages = $conversation->messages()->where('id', '>=', $this->messagesFromId)
+                ->latest('id')->limit(self::MESSAGES_MAX)->get($columns)->reverse()->values();
+            $firstId = $messages->first()?->id;
+
+            return [$messages, $firstId !== null && $conversation->messages()->where('id', '<', $firstId)->exists()];
+        }
+
+        $latest = $conversation->messages()->latest('id')->limit(self::MESSAGES_PAGE + 1)->get($columns)->reverse()->values();
+        $hasOlder = $latest->count() > self::MESSAGES_PAGE;
+
+        return [$hasOlder ? $latest->slice(-self::MESSAGES_PAGE)->values() : $latest, $hasOlder];
     }
 
     /**
