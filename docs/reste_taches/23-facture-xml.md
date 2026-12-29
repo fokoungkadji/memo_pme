@@ -99,9 +99,9 @@ Compte rendu : `docs/comptes-rendus/23.3.md`
 
 ---
 
-## - [ ] 23.4 Facture XML après chaque achat et téléchargement
+## - [x] 23.4 Facture XML après chaque achat et téléchargement
 
-État : à faire · Difficulté : moyenne · Dépend de : 23.3
+État : terminée le 29/12/2026, PR #84 · Difficulté : moyenne · Dépend de : 23.3
 
 - Le XML est produit après chaque achat (ou à la demande à partir des données figées, selon le choix de 23.1), sans jamais bloquer l'achat en cas d'erreur de génération (erreur signalée et rejouable).
 - Téléchargement par l'utilisateur (page de ses achats) et par l'admin, avec un nom de fichier clair et le bon type de contenu.
