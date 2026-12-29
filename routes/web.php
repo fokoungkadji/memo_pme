@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AdminDownloadInvoiceController;
+use App\Http\Controllers\AdminExportAiCostsController;
 use App\Http\Controllers\Auth\LogoutController;
 use App\Http\Controllers\Auth\VerifyEmailController;
 use App\Http\Controllers\DownloadDocumentController;
@@ -106,6 +107,10 @@ Route::middleware(['throttle:60,1', 'auth', 'auth.session', 'active', 'no-store'
                 ->name('purchases.invoice');
             Route::get('/tarifs-ia', Admin\AiPricingIndex::class)->name('ai-pricing.index');
             Route::get('/couts-ia', Admin\AiCostIndex::class)->name('ai-costs.index');
+            // Export CSV des coûts IA (tâche 22.4) : données personnelles, limite de débit propre et journal.
+            Route::get('/couts-ia/export', AdminExportAiCostsController::class)
+                ->middleware('throttle:ai-cost-export')
+                ->name('ai-costs.export');
             Route::get('/journal', Admin\ActivityLogIndex::class)->name('activity.index');
         });
     });

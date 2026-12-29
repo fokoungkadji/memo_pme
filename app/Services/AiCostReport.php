@@ -12,6 +12,7 @@ use App\Support\LikePattern;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\LazyCollection;
 
 /**
  * Lecture des requêtes IA pour l'espace d'administration (tâche 22.3) : liste paginée, totaux et
@@ -45,6 +46,21 @@ class AiCostReport
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->paginate($perPage);
+    }
+
+    /**
+     * Les requêtes de la période pour l'export CSV (tâche 22.4), de la plus ancienne enregistrée à la plus
+     * récente, lues par paquets : la mémoire reste constante et les comptes se chargent en une requête par
+     * paquet (jamais une par ligne). Seulement l'identifiant et l'email du compte, jamais son nom.
+     *
+     * @return LazyCollection<int, AiRequest>
+     */
+    public function exportRows(AiCostFilters $filters, int $chunkSize = 500): LazyCollection
+    {
+        return $this->filtered($filters)
+            ->select(['id', 'user_id', 'model', 'input_tokens', 'output_tokens', 'estimated_cost_micros', 'cost_status', 'status', 'created_at'])
+            ->with('user:id,email')
+            ->lazyById($chunkSize);
     }
 
     public function totals(AiCostFilters $filters): AiCostTotals
