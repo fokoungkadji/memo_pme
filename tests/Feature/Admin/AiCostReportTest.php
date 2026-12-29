@@ -10,6 +10,8 @@ use App\Services\AiCostFilters;
 use App\Services\AiCostReport;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -146,6 +148,68 @@ class AiCostReportTest extends TestCase
         $this->assertSame(1, $days['2026-12-10']->requests);
         $this->assertSame(2, $days['2026-12-11']->requests);
         $this->assertSame(3_000, $days['2026-12-11']->costMicros);
+    }
+
+    /**
+     * Fuseaux de session MariaDB : celui du serveur (`SYSTEM`, la valeur par défaut, UTC en CI), UTC, et deux
+     * décalages extrêmes. Le regroupement ne doit jamais en dépendre.
+     *
+     * @return array<string, array{string}>
+     */
+    public static function sessionTimeZones(): array
+    {
+        return [
+            'défaut du serveur' => ['SYSTEM'],
+            'UTC' => ['+00:00'],
+            'Paris en hiver' => ['+01:00'],
+            'décalage extrême est' => ['+13:00'],
+            'décalage extrême ouest' => ['-11:00'],
+        ];
+    }
+
+    #[DataProvider('sessionTimeZones')]
+    public function test_a_request_at_new_years_eve_23h30_utc_is_counted_on_january_first_in_paris(string $sessionTimeZone): void
+    {
+        $original = (string) DB::selectOne('SELECT @@session.time_zone AS zone')->zone;
+        DB::statement('SET time_zone = ?', [$sessionTimeZone]);
+
+        try {
+            $this->request('2026-12-31 22:59:59', ['estimated_cost_micros' => 100]);
+            $this->request('2026-12-31 23:30:00', ['estimated_cost_micros' => 5_000]);
+
+            $days = $this->report->byDay($this->filters('2026-12-31', '2027-01-01'));
+
+            $this->assertSame(['2026-12-31', '2027-01-01'], array_keys($days));
+            $this->assertSame(1, $days['2026-12-31']->requests);
+            $this->assertSame(100, $days['2026-12-31']->costMicros);
+            $this->assertSame(1, $days['2027-01-01']->requests);
+            $this->assertSame(5_000, $days['2027-01-01']->costMicros);
+        } finally {
+            DB::statement('SET time_zone = ?', [$original]);
+        }
+    }
+
+    #[DataProvider('sessionTimeZones')]
+    public function test_a_request_in_summer_is_counted_on_the_paris_day_two_hours_ahead_of_utc(string $sessionTimeZone): void
+    {
+        $original = (string) DB::selectOne('SELECT @@session.time_zone AS zone')->zone;
+        DB::statement('SET time_zone = ?', [$sessionTimeZone]);
+
+        try {
+            // Été : Paris = UTC+2. 21:59 UTC = 23:59 le 15/07 ; 22:00 UTC = minuit le 16/07.
+            $this->request('2026-07-15 21:59:59');
+            $this->request('2026-07-15 22:00:00');
+            $this->request('2026-07-15 22:30:00');
+
+            $days = $this->report->byDay($this->filters('2026-07-15', '2026-07-16'));
+
+            $this->assertSame(1, $days['2026-07-15']->requests);
+            $this->assertSame(2, $days['2026-07-16']->requests);
+            // La période suit aussi les jours de Paris : le 16/07 commence à 22:00 UTC la veille.
+            $this->assertSame(2, $this->report->totals($this->filters('2026-07-16', '2026-07-16'))->requests);
+        } finally {
+            DB::statement('SET time_zone = ?', [$original]);
+        }
     }
 
     public function test_the_days_without_a_request_are_listed_with_zero(): void
