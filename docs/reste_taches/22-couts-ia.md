@@ -122,9 +122,9 @@ Compte rendu : `docs/comptes-rendus/22.5.md`
 
 ---
 
-## - [ ] 22.6 Recette stricte de la tâche 22
+## - [x] 22.6 Recette stricte de la tâche 22
 
-État : à faire · Difficulté : moyenne · Dépend de : 22.1 à 22.5
+État : terminée le 29/12/2026, PR #75 · Difficulté : moyenne · Dépend de : 22.1 à 22.5
 
 - Temps 1 : recette stricte dans Chrome, sans rien corriger, liste numérotée OK/KO avec une capture par KO. S'arrêter et montrer la liste à Bezout.
 - Temps 2 : corrections après son accord, avec un test quand c'est testable, puis rejeu des KO.
