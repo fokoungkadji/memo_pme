@@ -84,9 +84,9 @@ Compte rendu : `docs/comptes-rendus/23.2.md`
 
 ---
 
-## - [ ] 23.3 Génération du XML conforme
+## - [x] 23.3 Génération du XML conforme
 
-État : à faire · Difficulté : difficile · Dépend de : 23.2
+État : terminée le 29/12/2026, PR #82 · Difficulté : difficile · Dépend de : 23.2
 
 - Classe de génération du format choisi en 23.1, à partir des données figées de la facture.
 - Totaux, ventilation de la TVA, arrondis et identifiants conformes à EN 16931.
