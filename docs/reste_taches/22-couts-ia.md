@@ -108,9 +108,9 @@ Compte rendu : `docs/comptes-rendus/22.4.md`
 
 ---
 
-## - [ ] 22.5 API et calcul des anciennes lignes
+## - [x] 22.5 API et calcul des anciennes lignes
 
-État : à faire · Difficulté : facile · Dépend de : 22.1
+État : terminée le 29/12/2026, PR #73 · Difficulté : facile · Dépend de : 22.1
 
 - `GET /ai/history` renvoie le coût calculé ; `docs/api.md` et `docs/openapi.yaml` à jour.
 - Commande pour calculer le coût des lignes `ai_requests` déjà en base, avec un mode « à blanc » qui affiche ce qui serait écrit sans rien écrire.
