@@ -108,7 +108,7 @@ return [
                 'Statut',
                 'Tokens en entrée',
                 'Tokens en sortie',
-                'Coût estimé (€)',
+                'Coût estimé, génération seulement (€)',
                 'État du coût',
             ],
             'too_large' => 'L’export est limité à :max requêtes et cette sélection en compte :count. Réduisez la période ou ajoutez un filtre, puis recommencez.',
@@ -116,6 +116,7 @@ return [
         ],
         'warnings' => [
             'invalid_status' => 'Statut inconnu : ce filtre est ignoré.',
+            'invalid_model' => 'Modèle inconnu : ce filtre est ignoré.',
             'invalid_account' => 'Numéro de compte non valide : ce filtre est ignoré.',
             'inverted_period' => 'La date de début (:from) est après la date de fin (:to) : aucune requête ne peut correspondre. Inversez les deux dates.',
             'period_capped' => 'La période est limitée à un an : elle est affichée du :from au :to.',

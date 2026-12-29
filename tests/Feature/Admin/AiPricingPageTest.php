@@ -101,6 +101,18 @@ class AiPricingPageTest extends TestCase
             ->assertSet('effectiveFrom', '2026-12-29T13:00');
     }
 
+    public function test_the_form_gives_the_focus_to_its_first_invalid_field_after_a_refused_submit(): void
+    {
+        $html = (string) $this->page()->html();
+        $script = (string) file_get_contents(resource_path('js/app.js'));
+
+        $this->assertStringContainsString('x-data="focusFirstInvalid"', $html);
+        $this->assertStringContainsString('x-on:submit="watchSubmit"', $html);
+        $this->assertStringContainsString("Alpine.data('focusFirstInvalid', focusFirstInvalid)", $script);
+        $this->assertStringContainsString('[aria-invalid="true"]', $script);
+        $this->assertStringContainsString("Livewire.hook('commit'", $script);
+    }
+
     public function test_the_page_says_the_cost_is_for_generation_only(): void
     {
         $this->page()->assertSee('génération seulement')->assertSee('estimation');

@@ -164,6 +164,17 @@ class AiCostReport
     }
 
     /**
+     * Le modèle existe-t-il quelque part, dans une requête enregistrée (quelle que soit sa date) ou dans la
+     * grille tarifaire ? Sert à signaler un filtre de modèle inconnu, comme un statut inconnu (tâche 22.6).
+     * Même comparaison que le filtre lui-même (`where model = ?`).
+     */
+    public function isKnownModel(string $model): bool
+    {
+        return AiRequest::query()->where('model', $model)->exists()
+            || AiPricing::query()->where('model', $model)->exists();
+    }
+
+    /**
      * Les modèles à proposer dans le filtre : ceux de la période (sans le filtre de modèle lui-même) et
      * ceux de la grille tarifaire, sans doublon, par ordre alphabétique.
      *

@@ -226,4 +226,16 @@ class AiCostChartPageTest extends TestCase
 
         $this->assertDoesNotMatchRegularExpression('#@|\bquestion\b|\bréponse\b#iu', strip_tags($svg));
     }
+
+    public function test_the_scrolling_frame_opens_on_the_most_recent_days_on_a_narrow_screen(): void
+    {
+        $this->request('2026-12-20 10:00:00');
+
+        // Le cadre qui défile est en « direction: rtl » (le défilement part du bord droit, côté jours récents) ;
+        // le dessin reste en « ltr » (les jours se lisent de gauche à droite).
+        $html = (string) $this->page()->html();
+
+        $this->assertMatchesRegularExpression('/<div class="[^"]*\[direction:rtl\][^"]*"[^>]*role="region"/', $html);
+        $this->assertMatchesRegularExpression('/<svg [^>]*class="[^"]*\[direction:ltr\][^"]*"/', $html);
+    }
 }

@@ -180,7 +180,7 @@
                                 <tr wire:key="cost-user-{{ $group->user?->id ?? 'deleted' }}">
                                     <th scope="row" class="px-3 py-2 font-normal">
                                         @if ($group->user !== null)
-                                            <a href="{{ route('admin.users.show', $group->user) }}" class="link block wrap-anywhere">{{ $group->user->name }}</a>
+                                            <a href="{{ route('admin.users.show', $group->user) }}" class="link flex min-h-11 items-center wrap-anywhere lg:min-h-6">{{ $group->user->name }}</a>
                                         @else
                                             <span class="text-muted">Comptes supprimés</span>
                                         @endif

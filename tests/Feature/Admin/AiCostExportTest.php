@@ -36,7 +36,7 @@ class AiCostExportTest extends TestCase
         'Statut',
         'Tokens en entrée',
         'Tokens en sortie',
-        'Coût estimé (€)',
+        'Coût estimé, génération seulement (€)',
         'État du coût',
     ];
 
@@ -113,6 +113,25 @@ class AiCostExportTest extends TestCase
         $this->assertStringStartsWith(self::BOM.implode(';', self::HEADER)."\r\n", $content);
         $this->assertStringEndsWith("\r\n", $content);
         $this->assertSame(2, substr_count($content, "\r\n"));
+    }
+
+    public function test_the_cost_column_says_the_generation_only_so_the_file_never_passes_for_an_invoice(): void
+    {
+        $this->request();
+
+        $header = $this->parse($this->export())[0];
+
+        $this->assertSame('Coût estimé, génération seulement (€)', $header[7]);
+        $this->assertStringContainsString('génération seulement', implode(';', $header));
+    }
+
+    public function test_an_unknown_model_is_ignored_like_on_the_page_and_the_file_keeps_every_request(): void
+    {
+        $this->request();
+        $this->request(attributes: ['model' => 'qwen-recette']);
+
+        $this->assertCount(3, $this->parse($this->export(['modele' => 'modele-jamais-vu'])));
+        $this->assertCount(2, $this->parse($this->export(['modele' => 'qwen-recette'])));
     }
 
     public function test_the_response_is_a_csv_download_that_must_not_be_cached(): void

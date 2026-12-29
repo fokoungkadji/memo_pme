@@ -304,6 +304,19 @@ class UiComponentsTest extends TestCase
         $this->assertSame(7, substr_count($html, 'lg:min-h-10'));
     }
 
+    public function test_the_admin_tabs_stay_in_a_grid_until_the_seven_of_them_fit_on_one_line(): void
+    {
+        $html = (string) $this->blade('<x-admin-nav current="users" />');
+
+        // Sept onglets font environ 745 px : en ligne seulement à partir de xl (1280 px, barre latérale comprise).
+        // En dessous, grille à deux colonnes puis à quatre dès sm ; jamais de « sm:flex » qui déborderait de 640 à 1150 px.
+        $this->assertStringContainsString('grid-cols-2', $html);
+        $this->assertStringContainsString('sm:grid-cols-4', $html);
+        $this->assertStringContainsString('xl:flex', $html);
+        $this->assertStringNotContainsString('sm:flex', $html);
+        $this->assertStringNotContainsString('lg:flex', $html);
+    }
+
     public function test_an_email_address_can_break_only_before_its_dots_and_at_sign(): void
     {
         $this->blade('<x-email-address address="recette.admin@example.com" />')

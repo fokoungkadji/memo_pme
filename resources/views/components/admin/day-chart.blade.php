@@ -5,7 +5,9 @@
     `AiCostChart` (positions déjà calculées). Aucun script ni style en ligne (la CSP les bloque) : les
     couleurs viennent de classes (`fill-accent`, `stroke-line`…) qui suivent le thème clair ou sombre.
     Alternative accessible : un résumé lu par les lecteurs d'écran (`role="img"`) et le tableau « Par jour »,
-    qui donne les mêmes valeurs. Sous 40 rem de large, le graphique défile au lieu de rétrécir (texte lisible).
+    qui donne les mêmes valeurs. Sous 40 rem de large, le graphique défile au lieu de rétrécir (texte lisible) :
+    le cadre est en « direction : rtl » pour que le défilement parte du bord droit, côté jours récents, et le dessin
+    en « ltr » pour que les jours se lisent toujours de gauche à droite (tâche 22.6).
 --}}
 @php
     $isCost = $chart->metric === \App\Enums\CostChartMetric::Cost;
@@ -28,8 +30,8 @@
 @endphp
 
 <figure {{ $attributes->class(['min-w-0']) }}>
-    <div class="overflow-x-auto rounded-card border border-line bg-surface p-3" tabindex="0" role="region" aria-label="{{ $title }}, défilante si l’écran est étroit">
-        <svg viewBox="0 0 {{ \App\Support\AiCostChart::WIDTH }} {{ \App\Support\AiCostChart::HEIGHT }}" class="h-auto w-full min-w-[40rem]" role="img" aria-labelledby="day-chart-title day-chart-desc" focusable="false">
+    <div class="overflow-x-auto rounded-card border border-line bg-surface p-3 [direction:rtl]" tabindex="0" role="region" aria-label="{{ $title }}, défilante si l’écran est étroit">
+        <svg viewBox="0 0 {{ \App\Support\AiCostChart::WIDTH }} {{ \App\Support\AiCostChart::HEIGHT }}" class="h-auto w-full min-w-[40rem] [direction:ltr]" role="img" aria-labelledby="day-chart-title day-chart-desc" focusable="false">
             <title id="day-chart-title">{{ $title }}</title>
             <desc id="day-chart-desc">{{ $summary }}</desc>
 
