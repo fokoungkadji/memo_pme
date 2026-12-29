@@ -91,7 +91,7 @@ class InvoiceService
     }
 
     /**
-     * Le PDF à télécharger, sous un nom lisible (« Facture-MEMO-2026-000001.pdf »). Le droit
+     * Le PDF à télécharger, sous un nom lisible (« Facture-MEMO-2026-000001.pdf »). Le droit
      * d'accès est contrôlé par l'appelant avant : cette méthode ne vérifie que le fichier.
      * Une facture dont le PDF n'est pas encore prêt, ou dont le fichier a disparu, donne une 404.
      */
@@ -148,8 +148,7 @@ class InvoiceService
         }
 
         try {
-            $data = $invoice->invoiceData();
-            $invoice->forceFill(['xml_path' => $this->storeNew($data, 'xml', $this->xmlWriter->write($data))])->save();
+            $this->saveWithFiles($invoice, ['xml' => $this->xmlWriter->write($invoice->invoiceData())]);
         } catch (Throwable $exception) {
             $invoice->refresh()->forceFill(['xml_attempts' => $invoice->xml_attempts + 1])->save();
             $this->logXmlFailure($invoice, $exception);
@@ -163,27 +162,53 @@ class InvoiceService
     private function renderFirstPdf(Invoice $invoice): void
     {
         $data = $invoice->invoiceData();
-        $files = [];
-        $pdf = null;
+        $contents = [];
+        $failure = [];
 
         try {
-            $xml = $this->xmlWriter->write($data);
-            $files['xml_path'] = $this->storeNew($data, 'xml', $xml);
-            $pdf = $this->pdfRenderer->facturX($data, $xml);
+            $contents['xml'] = $this->xmlWriter->write($data);
+            $contents['pdf'] = $this->pdfRenderer->facturX($data, $contents['xml']);
         } catch (IncompleteInvoiceDataException $exception) {
             // La copie figée ne sera jamais complétée : rien à rejouer.
-            Log::warning('Facture électronique non produite : données manquantes.', [
+            Log::warning('Facture électronique non produite : données manquantes.', [
                 'invoice_id' => $invoice->id,
                 'reason' => $exception->getMessage(),
             ]);
         } catch (Throwable $exception) {
             $this->logXmlFailure($invoice, $exception);
-            $files += ['xml_failed_at' => now(), 'xml_attempts' => 1];
+            $failure = ['xml_failed_at' => now(), 'xml_attempts' => 1];
         }
 
-        $files['pdf_path'] = $this->storeNew($data, 'pdf', $pdf ?? $this->pdfRenderer->plain($data));
+        $contents['pdf'] ??= $this->pdfRenderer->plain($data);
 
-        $invoice->forceFill($files)->save();
+        $this->saveWithFiles($invoice, $contents, $failure);
+    }
+
+    /**
+     * Range les fichiers, puis note leur chemin. Si une étape échoue, les fichiers déjà écrits sont
+     * effacés : aucune facture ne les connaîtrait, et chaque nouvel essai en laisserait d'autres.
+     *
+     * @param  array<'pdf'|'xml', string>  $contents
+     * @param  array<string, mixed>  $attributes
+     */
+    private function saveWithFiles(Invoice $invoice, array $contents, array $attributes = []): void
+    {
+        $paths = [];
+
+        try {
+            foreach ($contents as $extension => $content) {
+                $path = $this->newPath($invoice->invoiceData(), $extension);
+                $paths[$extension.'_path'] = $path;
+                $this->disk()->put($path, $content);
+            }
+
+            $invoice->forceFill([...$attributes, ...$paths])->save();
+        } catch (Throwable $exception) {
+            // Une panne de l'effacement ne doit pas cacher la première erreur.
+            rescue(fn (): bool => $this->disk()->delete(array_values($paths)));
+
+            throw $exception;
+        }
     }
 
     /**
@@ -197,19 +222,37 @@ class InvoiceService
             return $this->pdfRenderer->plain($data);
         }
 
-        return $this->pdfRenderer->facturX($data, (string) $this->disk()->get($invoice->xml_path));
+        try {
+            return $this->pdfRenderer->facturX($data, $this->existingXml($invoice, $invoice->xml_path));
+        } catch (Throwable $exception) {
+            $this->logXmlFailure($invoice, $exception);
+
+            return $this->pdfRenderer->plain($data);
+        }
+    }
+
+    /**
+     * Le XML rangé sur le disque ; s'il a disparu lui aussi, il est refait depuis la copie figée.
+     */
+    private function existingXml(Invoice $invoice, string $path): string
+    {
+        if ($this->disk()->exists($path)) {
+            return (string) $this->disk()->get($path);
+        }
+
+        $xml = $this->xmlWriter->write($invoice->invoiceData());
+        $this->disk()->put($path, $xml);
+
+        return $xml;
     }
 
     /**
      * Le nom du fichier est généré par le serveur (`<année>/<uuid>.<extension>`) : ni le numéro ni
      * rien de ce que l'utilisateur a saisi n'y entre.
      */
-    private function storeNew(InvoiceData $data, string $extension, string $contents): string
+    private function newPath(InvoiceData $data, string $extension): string
     {
-        $path = $data->issuedAt->timezone((string) config('app.display_timezone'))->year.'/'.Str::uuid()->toString().'.'.$extension;
-        $this->disk()->put($path, $contents);
-
-        return $path;
+        return $data->issuedAt->timezone((string) config('app.display_timezone'))->year.'/'.Str::uuid()->toString().'.'.$extension;
     }
 
     /**

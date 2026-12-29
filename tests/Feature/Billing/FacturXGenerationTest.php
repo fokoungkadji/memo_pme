@@ -16,6 +16,8 @@ use App\Support\InvoiceData;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Queue;
+use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\Feature\EInvoice\ReadsFacturX;
 use Tests\TestCase;
@@ -51,6 +53,16 @@ class FacturXGenerationTest extends TestCase
         return $purchase->refresh();
     }
 
+    /** Facture émise, dont le job n'a pas encore tourné. */
+    private function issuedWithoutFiles(): Invoice
+    {
+        Queue::fake();
+        $invoice = app(InvoiceService::class)->issue($this->buy());
+        $this->assertNotNull($invoice);
+
+        return $invoice;
+    }
+
     private function invoiceOf(Purchase $purchase): Invoice
     {
         return Invoice::query()->where('purchase_id', $purchase->id)->sole();
@@ -75,6 +87,17 @@ class FacturXGenerationTest extends TestCase
             public function write(InvoiceData $invoice): string
             {
                 throw new RuntimeException('Panne sur la facture de '.$invoice->customerName);
+            }
+        });
+    }
+
+    private function breakTheFacturXPdf(): void
+    {
+        $this->app->instance(InvoicePdfRenderer::class, new class extends InvoicePdfRenderer
+        {
+            public function facturX(InvoiceData $invoice, string $xml): string
+            {
+                throw new RuntimeException('Panne du PDF/A pour '.$invoice->customerName);
             }
         });
     }
@@ -149,7 +172,7 @@ class FacturXGenerationTest extends TestCase
         $this->assertNull($invoice->xml_path);
         $this->assertNull($invoice->xml_failed_at);
 
-        $warnings = $this->logsOf('Facture électronique non produite : données manquantes.');
+        $warnings = $this->logsOf('Facture électronique non produite : données manquantes.');
         $this->assertCount(1, $warnings);
         $this->assertSame('warning', $warnings[0]->level);
         $this->assertStringContainsString('BT-55', $warnings[0]->context['reason']);
@@ -157,7 +180,7 @@ class FacturXGenerationTest extends TestCase
         $this->travel(1)->hours();
         $this->artisan('billing:generate-missing-invoices')->assertSuccessful();
         $ofThisInvoice = array_filter(
-            $this->logsOf('Facture électronique non produite : données manquantes.'),
+            $this->logsOf('Facture électronique non produite : données manquantes.'),
             fn (MessageLogged $event): bool => $event->context['invoice_id'] === $invoice->id,
         );
         $this->assertCount(1, $ofThisInvoice);
@@ -194,13 +217,7 @@ class FacturXGenerationTest extends TestCase
 
     public function test_a_failure_of_the_factur_x_pdf_alone_keeps_the_xml_and_sends_a_simple_pdf(): void
     {
-        $this->app->instance(InvoicePdfRenderer::class, new class extends InvoicePdfRenderer
-        {
-            public function facturX(InvoiceData $invoice, string $xml): string
-            {
-                throw new RuntimeException('Panne du PDF/A');
-            }
-        });
+        $this->breakTheFacturXPdf();
 
         $invoice = $this->assertPaidWithASimplePdfSentByEmail($this->buy());
 
@@ -275,6 +292,93 @@ class FacturXGenerationTest extends TestCase
         app(InvoiceService::class)->renderPdf($invoice);
 
         $this->assertFacturX($this->file($invoice->refresh()->pdf_path), $xml);
+    }
+
+    public function test_a_lost_pdf_is_rebuilt_even_when_its_xml_file_is_lost_too(): void
+    {
+        $invoice = $this->invoiceOf($this->buy());
+        $xml = $this->file($invoice->xml_path);
+        app(InvoiceService::class)->disk()->delete([(string) $invoice->pdf_path, (string) $invoice->xml_path]);
+
+        app(InvoiceService::class)->renderPdf($invoice);
+
+        $this->assertSame($xml, $this->file($invoice->refresh()->xml_path));
+        $this->assertFacturX($this->file($invoice->pdf_path), $xml);
+    }
+
+    public function test_a_lost_pdf_is_rebuilt_as_a_simple_pdf_when_the_factur_x_pdf_fails(): void
+    {
+        $invoice = $this->invoiceOf($this->buy());
+        app(InvoiceService::class)->disk()->delete((string) $invoice->pdf_path);
+        $this->breakTheFacturXPdf();
+
+        app(InvoiceService::class)->renderPdf($invoice);
+
+        $this->assertSimplePdf($this->file($invoice->refresh()->pdf_path));
+        $this->assertCount(1, $this->logsOf('Facture électronique non produite.'));
+        $this->assertNothingPersonalWasLogged();
+    }
+
+    public function test_a_failed_attempt_leaves_no_file_behind(): void
+    {
+        $this->app->instance(InvoicePdfRenderer::class, new class extends InvoicePdfRenderer
+        {
+            public function plain(InvoiceData $invoice): string
+            {
+                throw new RuntimeException('Panne du PDF');
+            }
+
+            public function facturX(InvoiceData $invoice, string $xml): string
+            {
+                throw new RuntimeException('Panne du PDF/A');
+            }
+        });
+        $invoice = $this->issuedWithoutFiles();
+
+        try {
+            app(InvoiceService::class)->renderPdf($invoice);
+            $this->fail('La panne du PDF doit remonter : le job recommence.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('Panne du PDF', $exception->getMessage());
+        }
+
+        $this->assertSame([], app(InvoiceService::class)->disk()->allFiles());
+    }
+
+    public function test_files_are_removed_when_the_invoice_cannot_be_saved(): void
+    {
+        $invoice = $this->issuedWithoutFiles();
+        Invoice::saving(fn () => throw new RuntimeException('Base injoignable'));
+
+        try {
+            app(InvoiceService::class)->renderPdf($invoice);
+            $this->fail('La panne de la base doit remonter : le job recommence.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame('Base injoignable', $exception->getMessage());
+        }
+
+        $this->assertSame([], app(InvoiceService::class)->disk()->allFiles());
+    }
+
+    #[DataProvider('namesTheFontCannotDraw')]
+    public function test_a_name_the_font_cannot_draw_still_gives_a_factur_x_pdf(string $name): void
+    {
+        $user = User::factory()->create(['name' => $name, 'billing_street' => $name.' 12']);
+
+        $invoice = $this->invoiceOf($this->buy(user: $user));
+
+        $xml = $this->file($invoice->xml_path);
+        $this->assertStringContainsString($name, $xml);
+        $this->assertFacturX($this->file($invoice->pdf_path), $xml);
+        $this->assertSame([], $this->logged);
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function namesTheFontCannotDraw(): array
+    {
+        return ['symbole' => ['⭐ Boutique'], 'chinois' => ['王小明'], 'thaï' => ['สมชาย'], 'hindi' => ['राम कुमार']];
     }
 
     public function test_a_lost_simple_pdf_is_rebuilt_as_a_simple_pdf_even_when_the_xml_came_later(): void

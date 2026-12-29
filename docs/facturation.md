@@ -306,6 +306,10 @@ Le vendeur garde les identifiants de démonstration de la section 7 (`FR00 00000
 | Seul le PDF/A échoue | simple | oui | non : le PDF déjà remis ne change pas |
 | Facture émise avant la 23.4 | inchangé | non | jamais (`xml_failed_at` vide) |
 
+- Un PDF perdu est refait depuis la copie figée, avec son XML (refait lui aussi s’il a disparu). Si le Factur-X échoue alors, un PDF simple le remplace et l’erreur est journalisée.
+- Un essai qui échoue ne laisse aucun fichier sur le disque.
+- Un caractère que DejaVu Sans ne dessine pas (idéogramme, thaï, hindi, ⭐) devient « ? » dans le PDF : dompdf prendrait sinon une police non intégrable, que PDF/A refuse. Le XML garde le vrai nom.
+
 ### 12.2 Ce que dompdf 3.1.6 sait faire
 
 Lu dans son code, sans le modifier : polices intégrées (une police non intégrable lève une erreur), profil sRGB, métadonnées supplémentaires (`setAdditionalXmpRdf`), fichier joint avec `/AFRelationship` (`addEmbeddedFile`). Son mode PDF/A reste « expérimental ».
@@ -322,6 +326,7 @@ Lu dans son code, sans le modifier : polices intégrées (une police non intégr
 | Particulier, pack | conforme | valide |
 | Professionnel, abonnement avec période | conforme | valide |
 | Nom avec `&`, `<`, `]]>`, emoji, lettres accentuées | conforme | valide |
+| Nom en chinois, thaï et hindi, avec ⭐ | conforme | valide |
 | Montant de 9,98 € | conforme | valide |
 | Nom très long | conforme | valide |
 | Témoin : PDF simple | refusé | refusé |

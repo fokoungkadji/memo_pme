@@ -3,15 +3,18 @@
 namespace App\Services\EInvoice;
 
 use App\Support\InvoiceData;
-use Barryvdh\DomPDF\Facade\Pdf;
+use App\Support\PdfText;
+use Barryvdh\DomPDF\PDF;
+use Closure;
 use Dompdf\Adapter\CPDF;
+use Dompdf\Dompdf;
 use RuntimeException;
 
 /**
  * Fabrique le PDF d'une facture depuis sa copie figée : PDF simple, ou Factur-X (PDF/A-3 avec le XML
  * CII joint). Les deux viennent de la même vue et s'affichent de la même façon.
  *
- * Le mode PDF/A de dompdf est « expérimental » : après toute mise à jour de dompdf, repasser veraPDF
+ * Le mode PDF/A de dompdf est « expérimental » : après toute mise à jour de dompdf, repasser veraPDF
  * et Mustang sur les cas types (docs/facturation.md, § 12).
  */
 class InvoicePdfRenderer
@@ -50,25 +53,15 @@ class InvoicePdfRenderer
 
     public function plain(InvoiceData $invoice): string
     {
-        return Pdf::loadView('pdf.invoice', ['invoice' => $invoice])
-            ->setPaper('a4')
-            ->setOption($this->options())
-            ->output();
+        return $this->document($invoice, isPdfA: false)->output();
     }
 
     public function facturX(InvoiceData $invoice, string $xml): string
     {
-        $pdf = Pdf::loadView('pdf.invoice', ['invoice' => $invoice])->setPaper('a4');
-        $dompdf = $pdf->getDomPDF();
-
-        // `setOption()` arriverait après la création du canevas, et le mode PDF/A serait ignoré sans erreur :
-        // `Dompdf::setOptions()` recrée le canevas.
-        $options = clone $dompdf->getOptions();
-        $options->set([...$this->options(), 'isPdfAEnabled' => true]);
-        $dompdf->setOptions($options);
+        $pdf = $this->document($invoice, isPdfA: true);
         $pdf->render();
 
-        $canvas = $dompdf->getCanvas();
+        $canvas = $pdf->getDomPDF()->getCanvas();
 
         if (! $canvas instanceof CPDF || ! $canvas->get_cpdf()->pdfa) {
             throw new RuntimeException('Le mode PDF/A de dompdf n’est pas actif.');
@@ -97,6 +90,44 @@ class InvoicePdfRenderer
         } finally {
             fclose($file);
         }
+    }
+
+    private function document(InvoiceData $invoice, bool $isPdfA): PDF
+    {
+        /** @var PDF $pdf */
+        $pdf = app('dompdf.wrapper');
+        $dompdf = $pdf->setPaper('a4')->getDomPDF();
+
+        // `PDF::setOption()` arriverait après la création du canevas, et le mode PDF/A serait ignoré sans
+        // erreur : `Dompdf::setOptions()` recrée le canevas.
+        $options = clone $dompdf->getOptions();
+        $options->set([...$this->options(), 'isPdfAEnabled' => $isPdfA]);
+        $dompdf->setOptions($options);
+
+        $isDrawable = $this->isDrawable($dompdf);
+
+        return $pdf->loadView('pdf.invoice', [
+            'invoice' => $invoice,
+            'text' => fn (string $text): string => PdfText::clean($text, $isDrawable),
+        ]);
+    }
+
+    /**
+     * Le même test que dompdf quand il choisit la police d'un caractère, en maigre et en gras.
+     *
+     * @return Closure(string): bool
+     */
+    private function isDrawable(Dompdf $dompdf): Closure
+    {
+        $fonts = array_map(
+            fn (string $style): string => (string) $dompdf->getFontMetrics()->getFont(self::FONT, $style),
+            ['normal', 'bold'],
+        );
+
+        return fn (string $character): bool => array_all(
+            $fonts,
+            fn (string $font): bool => $dompdf->getCanvas()->font_supports_char($font, $character),
+        );
     }
 
     /**
