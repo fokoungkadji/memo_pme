@@ -47,7 +47,7 @@ class AiHistoryTest extends TestCase
     {
         $user = User::factory()->create();
         $older = AiRequest::factory()->for($user)->create(['created_at' => now()->subDay()]);
-        $newer = AiRequest::factory()->for($user)->create(['estimated_cost' => '0.012345', 'model' => 'llama3.2']);
+        $newer = AiRequest::factory()->for($user)->create(['estimated_cost_micros' => 12345, 'model' => 'llama3.2']);
         AiRequest::factory()->create();
 
         $response = $this->withToken($this->tokenFor($user, [ApiAbility::AiRead]))
@@ -69,7 +69,7 @@ class AiHistoryTest extends TestCase
     {
         $user = User::factory()->create();
         $request = AiRequest::factory()->for($user)->create();
-        DB::table('ai_requests')->where('id', $request->id)->update(['input_tokens' => null, 'output_tokens' => null, 'estimated_cost' => null]);
+        DB::table('ai_requests')->where('id', $request->id)->update(['input_tokens' => null, 'output_tokens' => null, 'estimated_cost_micros' => null, 'cost_status' => null]);
 
         $this->withToken($this->tokenFor($user, [ApiAbility::AiRead]))
             ->getJson('/api/v1/ai/history')

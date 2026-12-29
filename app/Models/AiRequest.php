@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\AiCostStatus;
 use App\Enums\AnswerOutcome;
 use Database\Factories\AiRequestFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -19,7 +20,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $model
  * @property int|null $input_tokens
  * @property int|null $output_tokens
- * @property string|null $estimated_cost
+ * @property int|null $estimated_cost_micros
+ * @property AiCostStatus|null $cost_status
+ * @property int|null $ai_pricing_id
  * @property string $currency
  * @property AnswerOutcome|null $status
  * @property int|null $duration_ms
@@ -39,7 +42,8 @@ class AiRequest extends Model
     protected function casts(): array
     {
         return [
-            'estimated_cost' => 'decimal:6',
+            'estimated_cost_micros' => 'integer',
+            'cost_status' => AiCostStatus::class,
             'status' => AnswerOutcome::class,
         ];
     }
@@ -50,6 +54,16 @@ class AiRequest extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * La ligne de la grille tarifaire qui a servi au calcul du coût.
+     *
+     * @return BelongsTo<AiPricing, $this>
+     */
+    public function pricing(): BelongsTo
+    {
+        return $this->belongsTo(AiPricing::class, 'ai_pricing_id');
     }
 
     /**

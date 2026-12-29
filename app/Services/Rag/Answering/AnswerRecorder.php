@@ -13,6 +13,8 @@ use App\Models\DocumentChunk;
 use App\Models\Message;
 use App\Models\User;
 use App\Services\ActivityLogger;
+use App\Services\AiCostResolver;
+use App\Support\AiCost;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
@@ -43,7 +45,11 @@ class AnswerRecorder
      */
     private const int MAX_INVALID_CITATIONS = 65_535;
 
-    public function __construct(private readonly ActivityLogger $activity) {}
+    public function __construct(
+        private readonly ActivityLogger $activity,
+        private readonly AiCostResolver $costs,
+        private readonly PromptTokenEstimator $tokenEstimator,
+    ) {}
 
     /**
      * Crée la conversation si besoin (titre tiré de la question) et enregistre le message de l'utilisateur.
@@ -168,20 +174,52 @@ class AnswerRecorder
     private function writeRequest(Message $message, AnswerProgress $progress, AnswerOutcome $outcome, Citations $citations): void
     {
         $generation = $progress->generation;
+        $model = $generation->model ?? (config('ai.llm.model') ?: 'inconnu');
+        $cost = $this->costFor($progress, $model);
 
         $request = new AiRequest;
         $request->forceFill([
             'user_id' => $progress->user->id,
             'message_id' => $message->id,
-            'model' => $generation->model ?? (config('ai.llm.model') ?: 'inconnu'),
+            'model' => $model,
             'input_tokens' => $generation?->inputTokens,
             'output_tokens' => $generation?->outputTokens,
-            'estimated_cost' => null,
+            'estimated_cost_micros' => $cost?->micros,
+            'cost_status' => $cost?->status,
+            'ai_pricing_id' => $cost?->pricingId,
             'status' => $outcome,
             'duration_ms' => $progress->durationMilliseconds(),
             'first_token_ms' => $progress->firstTextMilliseconds(),
             'invalid_citations' => min($citations->invalidCount, self::MAX_INVALID_CITATIONS),
         ])->save();
+    }
+
+    /**
+     * Le coût de la génération au prix en vigueur À CET INSTANT (tâche 22.1) : enregistré avec la
+     * réponse, il ne change plus quand la grille change. Les colonnes `input_tokens` et `output_tokens`
+     * ne contiennent que des tokens lus dans la réponse de l'API ; quand elle n'en a pas donné mais que
+     * du texte est arrivé (réponse arrêtée ou coupée), le coût est estimé avec le prompt envoyé et le
+     * texte reçu, et marqué « estimé ». Sans texte, pas d'estimation. Une panne du calcul est rapportée
+     * et laisse le coût vide : elle ne fait jamais perdre la réponse.
+     */
+    private function costFor(AnswerProgress $progress, string $model): ?AiCost
+    {
+        try {
+            $hasText = trim($progress->receivedText) !== '';
+
+            return $this->costs->resolve(
+                $model,
+                now(),
+                $progress->generation?->inputTokens,
+                $progress->generation?->outputTokens,
+                $hasText ? $progress->promptTokens : null,
+                $hasText ? $this->tokenEstimator->forText($progress->receivedText) : null,
+            );
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return null;
+        }
     }
 
     /**

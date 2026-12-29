@@ -41,13 +41,14 @@ SET character_set_client = utf8mb4;
 CREATE TABLE `ai_pricing` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `model` varchar(255) NOT NULL,
-  `input_price_per_million` decimal(12,6) NOT NULL,
-  `output_price_per_million` decimal(12,6) NOT NULL,
+  `input_price_micros` int(10) unsigned NOT NULL,
+  `output_price_micros` int(10) unsigned NOT NULL,
   `currency` char(3) NOT NULL DEFAULT 'EUR',
+  `effective_from` timestamp NOT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `ai_pricing_model_unique` (`model`)
+  KEY `ai_pricing_model_effective_from_index` (`model`,`effective_from`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 SET character_set_client = @saved_cs_client;
 SET @saved_cs_client     = @@character_set_client;
@@ -74,6 +75,9 @@ CREATE TABLE `ai_requests` (
   `model` varchar(255) NOT NULL,
   `input_tokens` int(10) unsigned DEFAULT NULL,
   `output_tokens` int(10) unsigned DEFAULT NULL,
+  `estimated_cost_micros` bigint(20) unsigned DEFAULT NULL,
+  `cost_status` varchar(16) DEFAULT NULL,
+  `ai_pricing_id` bigint(20) unsigned DEFAULT NULL,
   `estimated_cost` decimal(12,6) DEFAULT NULL,
   `currency` char(3) NOT NULL DEFAULT 'EUR',
   `status` varchar(32) DEFAULT NULL,
@@ -86,6 +90,8 @@ CREATE TABLE `ai_requests` (
   KEY `ai_requests_user_id_created_at_index` (`user_id`,`created_at`),
   KEY `ai_requests_created_at_index` (`created_at`),
   KEY `ai_requests_message_id_foreign` (`message_id`),
+  KEY `ai_requests_ai_pricing_id_foreign` (`ai_pricing_id`),
+  CONSTRAINT `ai_requests_ai_pricing_id_foreign` FOREIGN KEY (`ai_pricing_id`) REFERENCES `ai_pricing` (`id`) ON DELETE SET NULL,
   CONSTRAINT `ai_requests_message_id_foreign` FOREIGN KEY (`message_id`) REFERENCES `messages` (`id`) ON DELETE SET NULL,
   CONSTRAINT `ai_requests_user_id_foreign` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -354,7 +360,7 @@ CREATE TABLE `migrations` (
   `migration` varchar(255) NOT NULL,
   `batch` int(11) NOT NULL,
   PRIMARY KEY (`id`)
-) ENGINE=InnoDB AUTO_INCREMENT=35 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=39 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 SET character_set_client = @saved_cs_client;
 SET @saved_cs_client     = @@character_set_client;
 SET character_set_client = utf8mb4;
@@ -475,6 +481,16 @@ SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION;
 
 /*M!999999\- enable the sandbox mode */ 
 SET @OLD_AUTOCOMMIT=@@AUTOCOMMIT, @@AUTOCOMMIT=0;
+-- Grille tarifaire initiale (migration 2026_12_28_002819, tâche 22.1) : micro-euros pour un million de tokens.
+-- Estimation, pas une facture : voir docs/ai.md § 26. La date d'effet est lue dans le fuseau de la session, comme dans la migration.
+INSERT INTO `ai_pricing` (`model`, `input_price_micros`, `output_price_micros`, `currency`, `effective_from`, `created_at`, `updated_at`) VALUES
+('llama3.2',430000,1540000,'EUR','2026-01-01 00:00:00',NOW(),NOW()),
+('qwen2.5:1.5b',215000,770000,'EUR','2026-01-01 00:00:00',NOW(),NOW());
+COMMIT;
+SET AUTOCOMMIT=@OLD_AUTOCOMMIT;
+
+/*M!999999\- enable the sandbox mode */ 
+SET @OLD_AUTOCOMMIT=@@AUTOCOMMIT, @@AUTOCOMMIT=0;
 -- Migrations déjà appliquées : 'php artisan migrate' n'a rien à rejouer après ce script.
 
 INSERT INTO `migrations` VALUES
@@ -512,6 +528,9 @@ INSERT INTO `migrations` VALUES
 (32,'2026_12_25_073441_add_answer_fields_to_messages_table',1),
 (33,'2026_12_25_073442_rebuild_message_sources_table_for_citations',1),
 (34,'2026_12_25_073443_add_tracking_to_ai_requests_table',1),
-(35,'2026_12_25_120000_add_not_found_status_to_messages_table',1);
+(35,'2026_12_25_120000_add_not_found_status_to_messages_table',1),
+(36,'2026_12_27_164559_allow_conversation_subjects_in_activity_logs',1),
+(37,'2026_12_28_002819_rebuild_ai_pricing_table',1),
+(38,'2026_12_28_002820_add_cost_to_ai_requests_table',1);
 COMMIT;
 SET AUTOCOMMIT=@OLD_AUTOCOMMIT;

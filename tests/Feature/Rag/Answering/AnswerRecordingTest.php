@@ -128,7 +128,7 @@ class AnswerRecordingTest extends TestCase
         $this->assertSame('scripted', $request->model);
         $this->assertSame(10, $request->input_tokens);
         $this->assertSame(2, $request->output_tokens);
-        $this->assertNull($request->estimated_cost, 'Le coût viendra à la tâche 22.');
+        $this->assertNull($request->estimated_cost_micros, 'Le modèle « scripted » n’a pas de prix : le coût reste vide (voir AnswerRecordingCostTest).');
         $this->assertSame(AnswerOutcome::Answered, $request->status);
         $this->assertNotNull($request->duration_ms);
         $this->assertNotNull($request->first_token_ms);

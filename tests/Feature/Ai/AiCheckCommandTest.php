@@ -10,6 +10,7 @@ use App\Ai\Testing\FakeEmbeddingGenerator;
 use App\Ai\Testing\FakeTextGenerator;
 use App\Ai\VectorColumnDimension;
 use App\Enums\IndexingStatus;
+use App\Models\AiPricing;
 use App\Models\Document;
 use App\Models\DocumentChunk;
 use Generator;
@@ -124,6 +125,32 @@ class AiCheckCommandTest extends TestCase
         $this->assertStringContainsString('INFO Variable ignorée'.self::NBSP.': LLM_MAX_TOKENS', $output['text']);
         $this->assertStringContainsString('valeur utilisée'.self::NBSP.': 300', $output['text']);
         $this->assertStringNotContainsString('secret', $output['text']);
+    }
+
+    public function test_it_reports_a_generation_model_without_price_as_information_only(): void
+    {
+        config(['ai.llm.model' => 'modele-sans-prix']);
+
+        foreach ([[], ['--quick' => true]] as $options) {
+            $output = $this->check($options);
+
+            $this->assertSame(0, $output['code'], 'Un modèle sans prix n\'est jamais un échec.');
+            $this->assertStringContainsString(
+                'INFO Modèle sans prix'.self::NBSP.': modele-sans-prix n’a aucun prix en vigueur, le coût de ses requêtes restera vide',
+                $output['text'],
+            );
+        }
+    }
+
+    public function test_it_stays_silent_when_the_generation_model_has_a_price(): void
+    {
+        config(['ai.llm.model' => 'llama3.2:latest']);
+        AiPricing::factory()->create(['model' => 'llama3.2']);
+
+        $output = $this->check(['--quick' => true]);
+
+        $this->assertSame(0, $output['code']);
+        $this->assertStringNotContainsString('Modèle sans prix', $output['text']);
     }
 
     public function test_it_reports_the_indexing_state_as_information_only(): void
