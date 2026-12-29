@@ -31,6 +31,10 @@
         .right { text-align: right; }
         .parties { margin: 26px 0; }
         .parties td { width: 50%; padding-right: 20px; }
+        @isset($wrapLongWords)
+            {{-- Un nom ou une adresse email sans espace passe à la ligne au lieu de sortir de la page. --}}
+            .parties td { overflow-wrap: anywhere; }
+        @endisset
         .lines th { background: #1d5c6b; color: #ffffff; padding: 7px 8px; text-align: left; font-size: 9px; }
         .lines th.right { text-align: right; }
         .lines td { padding: 9px 8px; border-bottom: 1px solid #d7dedf; }
