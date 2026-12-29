@@ -8,6 +8,7 @@ use App\Ai\Contracts\TextGenerator;
 use App\Ai\Queue\GenerationQueue;
 use App\Ai\VectorColumnDimension;
 use App\Contracts\PaymentGateway;
+use App\Http\Controllers\AdminExportAiCostsController;
 use App\Http\Controllers\StopAnswerController;
 use App\Http\Middleware\EnsureAccountIsActive;
 use App\Models\User;
@@ -104,6 +105,10 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('assistant-stop', fn (Request $request): Limit => Limit::perMinute(StopAnswerController::REQUESTS_PER_MINUTE)
             ->by('assistant-stop|'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
+
+        // Export CSV des coûts IA (tâche 22.4) : un fichier de données personnelles, six fois par minute au plus et par administrateur.
+        RateLimiter::for('ai-cost-export', fn (Request $request): Limit => Limit::perMinute(AdminExportAiCostsController::REQUESTS_PER_MINUTE)
+            ->by('ai-cost-export|'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
 
         $this->limitLivewireRequests();
         $this->limitTemporaryUploads();

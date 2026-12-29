@@ -3,28 +3,32 @@
 namespace App\Livewire\Admin;
 
 use App\Enums\AnswerOutcome;
+use App\Enums\CostChartMetric;
 use App\Livewire\Concerns\AuthorizesAdmin;
 use App\Livewire\Concerns\KeepsTextQueryParameters;
 use App\Livewire\Concerns\StaysWithinLastPage;
 use App\Models\User;
-use App\Services\AiCostFilters;
+use App\Services\AiCostExporter;
+use App\Services\AiCostFilterReader;
 use App\Services\AiCostReport;
+use App\Support\AiCostChart;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
-use Throwable;
 
 /**
  * Coûts de l'IA (tâche 22.3) : liste paginée des requêtes, totaux de la période filtrée et regroupements
- * par jour, par compte et par modèle. Aucune question ni réponse : des nombres et l'identité du compte.
+ * par jour, par compte et par modèle ; en 22.4, graphique par jour et lien d'export CSV. Aucune question
+ * ni réponse : des nombres et l'identité du compte.
  *
- * La période se saisit en jours du fuseau d'affichage (Europe/Paris), les 30 derniers jours par défaut,
- * un an au plus. Une valeur de filtre invalide est ignorée, et la page le dit (`warnings`). Le coût est
- * celui de la génération seulement (les embeddings ne sont pas comptés).
+ * Les critères sont lus par `AiCostFilterReader`, comme pour l'export : période en jours du fuseau
+ * d'affichage, valeur invalide ignorée et signalée (`warnings`). Le coût est celui de la génération
+ * seulement (les embeddings ne sont pas comptés).
  */
 #[Layout('components.layouts.app')]
 #[Title('Coûts de l’IA')]
@@ -36,16 +40,6 @@ class AiCostIndex extends Component
     use WithPagination;
 
     public const int PER_PAGE = 20;
-
-    public const int DEFAULT_DAYS = 30;
-
-    public const int MAX_DAYS = 366;
-
-    private const int TEXT_MAX_LENGTH = 255;
-
-    private const int ID_MAX_DIGITS = 18;
-
-    private const string DATE_PATTERN = '/^\d{4}-\d{2}-\d{2}$/';
 
     #[Url(as: 'du', except: '')]
     public string $from = '';
@@ -66,6 +60,14 @@ class AiCostIndex extends Component
     #[Url(as: 'statut', except: '')]
     public string $status = '';
 
+    /** Mesure du graphique : « cout » (par défaut) ou « requetes ». Une autre valeur retombe sur le coût. */
+    #[Url(as: 'mesure', except: 'cout')]
+    public string $metric = 'cout';
+
+    /** Message du refus d'un export trop gros (posé par le contrôleur dans la session, lu une fois). */
+    #[Locked]
+    public string $exportRefusal = '';
+
     public function mount(): void
     {
         $this->keepTextQueryParameters(['user' => 'utilisateur', 'model' => 'modele']);
@@ -73,6 +75,14 @@ class AiCostIndex extends Component
         if ($this->from === '' && $this->to === '') {
             $this->applyDefaultPeriod();
         }
+
+        $refusal = session()->pull(AiCostExporter::REFUSAL_FLASH_KEY);
+        $this->exportRefusal = is_string($refusal) ? $refusal : '';
+    }
+
+    public function chooseMetric(string $metric): void
+    {
+        $this->metric = CostChartMetric::fromQuery($metric)->value;
     }
 
     public function updated(string $property): void
@@ -95,19 +105,27 @@ class AiCostIndex extends Component
         $this->resetPage();
     }
 
-    public function render(AiCostReport $report): View
+    public function render(AiCostReport $report, AiCostFilterReader $reader, AiCostExporter $exporter): View
     {
-        [$filters, $warnings] = $this->filters();
+        ['filters' => $filters, 'warnings' => $warnings, 'accountId' => $accountId] = $reader->read(
+            $this->from, $this->to, $this->user, $this->account, $this->model, $this->status,
+        );
 
         $requests = $report->requests($filters, self::PER_PAGE);
         $requests = $this->withinLastPage($requests, fn () => $report->requests($filters, self::PER_PAGE));
         $totals = $report->totals($filters);
-        $accountId = $this->accountId();
+        $allDays = $report->byDay($filters);
+        $metric = CostChartMetric::fromQuery($this->metric);
 
         return view('livewire.admin.ai-cost-index', [
             'requests' => $requests,
             'totals' => $totals,
-            'days' => array_filter($report->byDay($filters), fn ($day) => $day->requests > 0),
+            'days' => array_filter($allDays, fn ($day) => $day->requests > 0),
+            'chart' => AiCostChart::build($allDays, $metric),
+            'chartMetric' => $metric,
+            'exportUrl' => route('admin.ai-costs.export', $this->exportQuery()),
+            'exportMaxRows' => $exporter->maxRows,
+            'exportTooLarge' => $exporter->isTooLarge($totals->requests),
             'users' => $report->byUser($filters, $totals),
             'models' => $report->byModel($filters),
             'modelChoices' => $report->models($filters),
@@ -122,101 +140,33 @@ class AiCostIndex extends Component
     }
 
     /**
-     * Les critères appliqués, et les avertissements pour ceux qui ne l'ont pas pu.
+     * Les critères posés, sous leurs noms d'adresse, pour le lien d'export : les valeurs telles que la page
+     * les tient (la page et l'export les lisent avec la même classe), sans les champs vides.
      *
-     * @return array{AiCostFilters, list<string>}
+     * @return array<string, string>
      */
-    private function filters(): array
+    private function exportQuery(): array
     {
-        $warnings = [];
-        $today = CarbonImmutable::now($this->displayTimezone())->startOfDay();
-        $fromDay = $this->localDay($this->from);
-        $toDay = $this->localDay($this->to);
-
-        if ($this->from !== '' && $fromDay === null) {
-            $warnings[] = __('admin.filters.invalid_from');
-        }
-
-        if ($this->to !== '' && $toDay === null) {
-            $warnings[] = __('admin.filters.invalid_to');
-        }
-
-        $end = $toDay ?? $today;
-        $start = $fromDay ?? $end->subDays(self::DEFAULT_DAYS - 1);
-
-        if ($start->greaterThan($end)) {
-            $warnings[] = __('admin.ai_costs.warnings.inverted_period', ['from' => $start->format('d/m/Y'), 'to' => $end->format('d/m/Y')]);
-        } elseif ($start->diffInDays($end) >= self::MAX_DAYS) {
-            $start = $end->subDays(self::MAX_DAYS - 1);
-            $warnings[] = __('admin.ai_costs.warnings.period_capped', ['from' => $start->format('d/m/Y'), 'to' => $end->format('d/m/Y')]);
-        }
-
-        $status = AnswerOutcome::tryFrom($this->status);
-
-        if ($this->status !== '' && $status === null) {
-            $warnings[] = __('admin.ai_costs.warnings.invalid_status');
-        }
-
-        if (trim($this->account) !== '' && $this->accountId() === null) {
-            $warnings[] = __('admin.ai_costs.warnings.invalid_account');
-        }
-
-        $user = mb_substr(trim($this->user), 0, self::TEXT_MAX_LENGTH);
-        $model = mb_substr(trim($this->model), 0, self::TEXT_MAX_LENGTH);
-
-        $filters = new AiCostFilters(
-            // Début à minuit dans le fuseau d'affichage ; fin = minuit du lendemain (une journée de changement d'heure dure 23 ou 25 h).
-            from: $start->utc(),
-            to: $end->addDay()->startOfDay()->utc(),
-            userId: $this->accountId(),
-            userSearch: $user === '' ? null : $user,
-            model: $model === '' ? null : $model,
-            status: $status,
-        );
-
-        return [$filters, $warnings];
+        return array_filter([
+            'du' => $this->from,
+            'au' => $this->to,
+            'utilisateur' => $this->user,
+            'compte' => $this->account,
+            'modele' => $this->model,
+            'statut' => $this->status,
+        ], fn (string $value): bool => $value !== '');
     }
 
     private function applyDefaultPeriod(): void
     {
         $today = CarbonImmutable::now($this->displayTimezone())->startOfDay();
 
-        $this->from = $today->subDays(self::DEFAULT_DAYS - 1)->format('Y-m-d');
+        $this->from = $today->subDays(AiCostFilterReader::DEFAULT_DAYS - 1)->format('Y-m-d');
         $this->to = $today->format('Y-m-d');
-    }
-
-    private function accountId(): ?int
-    {
-        $account = trim($this->account);
-
-        return preg_match('/^[1-9][0-9]{0,'.(self::ID_MAX_DIGITS - 1).'}$/', $account) === 1 ? (int) $account : null;
     }
 
     private function displayTimezone(): string
     {
         return (string) config('app.display_timezone');
-    }
-
-    /**
-     * Minuit du jour saisi (AAAA-MM-JJ) dans le fuseau d'affichage ; null si la date est vide ou invalide.
-     */
-    private function localDay(string $date): ?CarbonImmutable
-    {
-        if (preg_match(self::DATE_PATTERN, $date) !== 1) {
-            return null;
-        }
-
-        try {
-            $day = CarbonImmutable::createFromFormat('!Y-m-d', $date, $this->displayTimezone());
-        } catch (Throwable) {
-            return null;
-        }
-
-        // createFromFormat accepte « 2026-13-45 » en débordant sur les mois suivants : on le refuse.
-        if ($day === null || $day->format('Y-m-d') !== $date) {
-            return null;
-        }
-
-        return $day;
     }
 }

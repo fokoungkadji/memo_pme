@@ -74,6 +74,7 @@ return [
         'AdminDocumentReindexed' => 'Admin : indexation relancée',
         'AdminInvoiceDownloaded' => 'Admin : facture téléchargée',
         'AdminAiPriceAdded' => 'Admin : prix de l’IA ajouté',
+        'AdminAiCostsExported' => 'Admin : export des coûts IA',
         'InvoiceEmailAbandoned' => 'Facture : email abandonné',
         'AdminUserPromoted' => 'Rôle administrateur donné',
     ],
@@ -91,10 +92,27 @@ return [
             'no_sources' => 'Aucun extrait',
         ],
         'cost' => [
+            'computed' => 'Calculé',
             'estimated' => 'Estimé',
             'no_price' => 'Sans prix',
             'no_tokens' => 'Sans tokens',
             'not_computed' => 'Non calculé',
+        ],
+        // Export CSV (tâche 22.4). Contient des données personnelles (identifiant et email du compte), jamais le nom.
+        'export' => [
+            'columns' => [
+                'Date (heure de Paris)',
+                'Identifiant du compte',
+                'Email',
+                'Modèle',
+                'Statut',
+                'Tokens en entrée',
+                'Tokens en sortie',
+                'Coût estimé (€)',
+                'État du coût',
+            ],
+            'too_large' => 'L’export est limité à :max requêtes et cette sélection en compte :count. Réduisez la période ou ajoutez un filtre, puis recommencez.',
+            'too_large_hint' => 'Trop de requêtes pour un export (plus de :max). Réduisez la période ou ajoutez un filtre.',
         ],
         'warnings' => [
             'invalid_status' => 'Statut inconnu : ce filtre est ignoré.',

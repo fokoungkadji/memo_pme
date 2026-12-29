@@ -56,6 +56,10 @@
         <x-alert type="warning" class="mt-3">{{ $warning }}</x-alert>
     @endforeach
 
+    @if ($exportRefusal !== '')
+        <x-alert type="warning" class="mt-3">{{ $exportRefusal }}</x-alert>
+    @endif
+
     @if ($accountId !== null)
         <div class="mt-3 flex flex-wrap items-center gap-2 text-sm text-muted">
             <span>
@@ -77,6 +81,20 @@
             <button type="button" wire:click="resetFilters" class="link rounded-md">Réinitialiser les filtres</button>
         @endif
     </p>
+
+    @if ($totals->requests > 0)
+        <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+            @if ($exportTooLarge)
+                <p class="text-sm text-muted">{{ __('admin.ai_costs.export.too_large_hint', ['max' => \App\Support\NumberFormat::integer($exportMaxRows)]) }}</p>
+            @else
+                <x-button :href="$exportUrl" variant="secondary" size="sm">Exporter en CSV</x-button>
+                <p class="min-w-0 basis-80 grow text-xs text-muted">
+                    Une ligne par requête de la période et des filtres affichés : identifiant et email du compte, modèle, statut, tokens, coût (génération seulement).
+                    Le fichier contient des données personnelles et chaque export est enregistré dans le journal.
+                </p>
+            @endif
+        </div>
+    @endif
 
     <section class="mt-4" aria-labelledby="cost-totals-title">
         <h2 id="cost-totals-title" class="text-lg font-semibold text-ink">Totaux de la période</h2>
@@ -102,6 +120,19 @@
             Modifiez la période ou les filtres.
         </x-empty-state>
     @else
+        <section class="mt-8" aria-labelledby="cost-chart-title">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <h2 id="cost-chart-title" class="text-lg font-semibold text-ink">Évolution par jour</h2>
+                <div role="group" aria-label="Mesure du graphique" class="flex gap-2">
+                    <x-button size="sm" :variant="$chartMetric === \App\Enums\CostChartMetric::Cost ? 'primary' : 'secondary'" :aria-pressed="$chartMetric === \App\Enums\CostChartMetric::Cost ? 'true' : 'false'" wire:click="chooseMetric('cout')">Coût</x-button>
+                    <x-button size="sm" :variant="$chartMetric === \App\Enums\CostChartMetric::Requests ? 'primary' : 'secondary'" :aria-pressed="$chartMetric === \App\Enums\CostChartMetric::Requests ? 'true' : 'false'" wire:click="chooseMetric('requetes')">Requêtes</x-button>
+                </div>
+            </div>
+            <div class="mt-3" wire:loading.class="opacity-60" wire:target="from,to,user,account,model,status,resetFilters,clearAccount,chooseMetric">
+                <x-admin.day-chart :chart="$chart" />
+            </div>
+        </section>
+
         <div class="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
             <section aria-labelledby="cost-days-title" class="min-w-0">
                 <h2 id="cost-days-title" class="text-lg font-semibold text-ink">Par jour</h2>

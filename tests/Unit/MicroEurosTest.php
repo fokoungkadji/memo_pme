@@ -84,6 +84,27 @@ class MicroEurosTest extends TestCase
         $this->assertSame($expected, MicroEuros::format($micros));
     }
 
+    /**
+     * @return array<string, array{int, string}>
+     */
+    public static function plainAmounts(): array
+    {
+        return [
+            'zéro' => [0, '0,000000'],
+            'un micro-euro' => [1, '0,000001'],
+            'prix courant' => [430_000, '0,430000'],
+            'milliers sans séparateur' => [1_234_567_890, '1234,567890'],
+            'un euro' => [1_000_000, '1,000000'],
+        ];
+    }
+
+    #[DataProvider('plainAmounts')]
+    public function test_plain_amounts_for_a_spreadsheet_have_six_decimals_and_no_thousands_separator(int $micros, string $expected): void
+    {
+        $this->assertSame($expected, MicroEuros::plain($micros));
+        $this->assertSame($micros, MicroEuros::parse($expected));
+    }
+
     public function test_what_is_shown_can_be_read_back(): void
     {
         foreach ([1, 564, 430_000, 1_540_000, 999_999_999] as $micros) {

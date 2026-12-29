@@ -518,3 +518,15 @@ question. Cette mémoire ne peut pas faire passer les extraits d'un compte à un
   (processus tué, onglet perdu) ne bloque pas.
 - **Journal.** Une seule ligne, `conversation.deleted` : le compte, l'identifiant de la conversation, aucun titre ni
   contenu (`subject_label` reste vide). Elle suit la règle des 12 mois du § 10.
+
+## 16. Export CSV des coûts IA : données personnelles (tâche 22.4)
+
+L'export de la page « Coûts IA » produit un fichier qui **contient des données personnelles** : l'identifiant et l'email des comptes, avec la date, le modèle, le statut, les tokens et le coût de chacune de leurs requêtes. Ce fichier quitte l'application une fois téléchargé.
+
+- **Minimisation.** Identifiant et email seulement, jamais le nom (décision de Bezout : un fichier exporté peut circuler hors de l'application). Jamais une question, une réponse, un titre de document ni un extrait. Un compte supprimé n'a plus ni identifiant ni email dans le fichier.
+- **Journalisé.** Chaque export écrit une ligne `admin.ai_costs_exported` (administrateur, IP, date), sans les filtres ni le nombre de lignes, avant l'envoi des données. Un export refusé (droits, limite de débit, plafond) n'écrit rien. La ligne suit la règle de conservation de 12 mois du § 10.
+- **Accès.** Administrateur actif seulement : middleware `can:access-admin` et Gate redemandé dans le contrôleur (même code de refus que les autres pages admin) ; un compte désactivé est déconnecté.
+- **Limites.** 6 exports par minute et par administrateur (`ai-cost-export`), 100 000 lignes au plus (refus clair au-delà, jamais de fichier tronqué).
+- **Fichier.** Rien n'est écrit sur le serveur : il est produit au fil de l'eau, avec `Cache-Control: no-store`. Le nom ne contient que la période.
+- **Injection de formules.** Toute cellule de texte commençant par `=`, `+`, `-`, `@`, une tabulation ou un retour chariot reçoit une apostrophe (OWASP, « CSV Injection ») ; guillemets et séparateurs sont protégés (`CsvCell`). Cas réaliste : un email peut commencer par `+`.
+- **Ce que l'application ne maîtrise plus.** Une fois le fichier téléchargé, sa conservation et sa suppression relèvent de l'administrateur : le supprimer quand le besoin disparaît, ne pas le transmettre par un canal non protégé. À rappeler dans la politique de confidentialité si le service est ouvert à des clients réels.

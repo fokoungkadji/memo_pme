@@ -55,4 +55,13 @@ final class MicroEuros
 
         return NumberFormat::integer($whole).','.$decimals;
     }
+
+    /**
+     * Le montant pour un fichier lu par un tableur (export CSV) : virgule décimale, six décimales fixes et
+     * aucun séparateur de milliers (« 1234,567890 »), pour qu'il reste un nombre que le tableur additionne.
+     */
+    public static function plain(int $micros): string
+    {
+        return intdiv($micros, self::PER_EURO).','.str_pad((string) ($micros % self::PER_EURO), self::DECIMALS, '0', STR_PAD_LEFT);
+    }
 }
