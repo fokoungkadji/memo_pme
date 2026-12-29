@@ -101,7 +101,7 @@ class GenerateInvoiceTest extends TestCase
 
         $this->assertDatabaseCount('invoices', 1);
         $this->assertCount(1, $this->sentEmails());
-        $this->assertCount(1, Storage::disk((string) config('billing.invoices.disk'))->allFiles());
+        $this->assertCount(2, Storage::disk((string) config('billing.invoices.disk'))->allFiles(), 'Un PDF et son XML.');
     }
 
     public function test_a_subscription_renewal_gets_its_own_invoice(): void

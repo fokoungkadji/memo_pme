@@ -4,11 +4,14 @@ namespace App\Services;
 
 use App\Enums\ActivityAction;
 use App\Enums\PaymentStatus;
+use App\Exceptions\IncompleteInvoiceDataException;
+use App\Exceptions\InconsistentInvoiceAmountsException;
 use App\Models\Invoice;
 use App\Models\Purchase;
 use App\Notifications\InvoiceIssuedNotification;
+use App\Services\EInvoice\CiiInvoiceWriter;
+use App\Services\EInvoice\InvoicePdfRenderer;
 use App\Support\InvoiceData;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -24,6 +27,11 @@ use Throwable;
  */
 class InvoiceService
 {
+    public function __construct(
+        private CiiInvoiceWriter $xmlWriter,
+        private InvoicePdfRenderer $pdfRenderer,
+    ) {}
+
     /**
      * Émet la facture d'un achat payé, une seule fois : un deuxième appel (événement reçu
      * deux fois, commande de rattrapage) retourne la facture déjà émise.
@@ -83,48 +91,140 @@ class InvoiceService
     }
 
     /**
-     * Le PDF à télécharger, sous un nom lisible (« Facture-MEMO-2026-000001.pdf »). Le droit
+     * Le PDF à télécharger, sous un nom lisible (« Facture-MEMO-2026-000001.pdf »). Le droit
      * d'accès est contrôlé par l'appelant avant : cette méthode ne vérifie que le fichier.
      * Une facture dont le PDF n'est pas encore prêt, ou dont le fichier a disparu, donne une 404.
      */
     public function download(Invoice $invoice): StreamedResponse
     {
-        $path = $invoice->pdf_path;
+        return $this->downloadFile($invoice->pdf_path, 'Facture-'.$invoice->number.'.pdf', 'application/pdf');
+    }
 
+    /**
+     * Le XML de la facture électronique, seul (le même que celui joint au PDF Factur-X). Mêmes règles que
+     * le PDF ; une facture sans XML (ancienne, sans adresse ou en échec) donne une 404.
+     */
+    public function downloadXml(Invoice $invoice): StreamedResponse
+    {
+        return $this->downloadFile($invoice->xml_path, 'Facture-'.$invoice->number.'.xml', 'application/xml');
+    }
+
+    private function downloadFile(?string $path, string $name, string $contentType): StreamedResponse
+    {
         abort_if($path === null || ! $this->disk()->exists($path), 404);
 
-        return $this->disk()->download($path, 'Facture-'.$invoice->number.'.pdf', ['Content-Type' => 'application/pdf']);
+        return $this->disk()->download($path, $name, ['Content-Type' => $contentType]);
     }
 
     /**
      * Fabrique le PDF depuis la copie figée de la facture et le range sur le disque privé.
      *
-     * Le nom du fichier est généré par le serveur (`<année>/<uuid>.pdf`) : ni le numéro ni rien
-     * de ce que l'utilisateur a saisi n'y entre. Refaire le PDF réécrit le même fichier.
+     * La première fois, c'est un PDF Factur-X accompagné de son XML si la facture le permet, un PDF
+     * simple sinon : la facture électronique ne bloque jamais le PDF ni l'email. Un PDF perdu est refait
+     * tel qu'il était : une facture émise sans XML reste un PDF simple.
      */
     public function renderPdf(Invoice $invoice): void
     {
+        if ($invoice->pdf_path === null) {
+            $this->renderFirstPdf($invoice);
+
+            return;
+        }
+
+        $this->disk()->put($invoice->pdf_path, $this->rebuiltPdf($invoice));
+    }
+
+    /**
+     * Rejoue le XML d'une facture dont la génération a échoué, jusqu'à `billing.invoices.xml_max_attempts`
+     * essais. Le PDF, déjà remis au client, ne change pas. Un nouvel échec est journalisé, sans exception.
+     */
+    public function retryXml(Invoice $invoice): void
+    {
+        $invoice->refresh();
+        $maxAttempts = (int) config('billing.invoices.xml_max_attempts');
+
+        if ($invoice->xml_path !== null || $invoice->xml_failed_at === null || $invoice->xml_attempts >= $maxAttempts) {
+            return;
+        }
+
+        try {
+            $data = $invoice->invoiceData();
+            $invoice->forceFill(['xml_path' => $this->storeNew($data, 'xml', $this->xmlWriter->write($data))])->save();
+        } catch (Throwable $exception) {
+            $invoice->refresh()->forceFill(['xml_attempts' => $invoice->xml_attempts + 1])->save();
+            $this->logXmlFailure($invoice, $exception);
+
+            if ($invoice->xml_attempts >= $maxAttempts) {
+                Log::error('Facture électronique abandonnée.', ['invoice_id' => $invoice->id, 'attempts' => $invoice->xml_attempts]);
+            }
+        }
+    }
+
+    private function renderFirstPdf(Invoice $invoice): void
+    {
+        $data = $invoice->invoiceData();
+        $files = [];
+        $pdf = null;
+
+        try {
+            $xml = $this->xmlWriter->write($data);
+            $files['xml_path'] = $this->storeNew($data, 'xml', $xml);
+            $pdf = $this->pdfRenderer->facturX($data, $xml);
+        } catch (IncompleteInvoiceDataException $exception) {
+            // La copie figée ne sera jamais complétée : rien à rejouer.
+            Log::warning('Facture électronique non produite : données manquantes.', [
+                'invoice_id' => $invoice->id,
+                'reason' => $exception->getMessage(),
+            ]);
+        } catch (Throwable $exception) {
+            $this->logXmlFailure($invoice, $exception);
+            $files += ['xml_failed_at' => now(), 'xml_attempts' => 1];
+        }
+
+        $files['pdf_path'] = $this->storeNew($data, 'pdf', $pdf ?? $this->pdfRenderer->plain($data));
+
+        $invoice->forceFill($files)->save();
+    }
+
+    /**
+     * `xml_failed_at` renseigné : le PDF remis au client était simple, même si le XML est venu ensuite.
+     */
+    private function rebuiltPdf(Invoice $invoice): string
+    {
         $data = $invoice->invoiceData();
 
-        $output = Pdf::loadView('pdf.invoice', ['invoice' => $data])
-            ->setPaper('a4')
-            ->setOption([
-                'defaultFont' => 'DejaVu Sans',
-                // Sans cela, la police est embarquée en entier : près de 900 Ko par facture.
-                'isFontSubsettingEnabled' => true,
-                'isRemoteEnabled' => false,
-                'isPhpEnabled' => false,
-            ])
-            ->output();
-
-        $path = $invoice->pdf_path
-            ?? $data->issuedAt->timezone((string) config('app.display_timezone'))->year.'/'.Str::uuid()->toString().'.pdf';
-
-        $this->disk()->put($path, $output);
-
-        if ($invoice->pdf_path !== $path) {
-            $invoice->forceFill(['pdf_path' => $path])->save();
+        if ($invoice->xml_path === null || $invoice->xml_failed_at !== null) {
+            return $this->pdfRenderer->plain($data);
         }
+
+        return $this->pdfRenderer->facturX($data, (string) $this->disk()->get($invoice->xml_path));
+    }
+
+    /**
+     * Le nom du fichier est généré par le serveur (`<année>/<uuid>.<extension>`) : ni le numéro ni
+     * rien de ce que l'utilisateur a saisi n'y entre.
+     */
+    private function storeNew(InvoiceData $data, string $extension, string $contents): string
+    {
+        $path = $data->issuedAt->timezone((string) config('app.display_timezone'))->year.'/'.Str::uuid()->toString().'.'.$extension;
+        $this->disk()->put($path, $contents);
+
+        return $path;
+    }
+
+    /**
+     * Le message d'une erreur inattendue peut citer une valeur de la facture : seul celui du refus sur les
+     * montants, qui ne contient qu'un code de règle, est journalisé.
+     */
+    private function logXmlFailure(Invoice $invoice, Throwable $exception): void
+    {
+        Log::error('Facture électronique non produite.', [
+            'invoice_id' => $invoice->id,
+            'exception' => $exception::class,
+            'reason' => $exception instanceof InconsistentInvoiceAmountsException ? $exception->getMessage() : null,
+            'file' => $exception->getFile(),
+            'line' => $exception->getLine(),
+        ]);
     }
 
     /**

@@ -9,6 +9,7 @@ use App\Models\Invoice;
 use App\Models\Purchase;
 use App\Models\User;
 use App\Services\InvoiceService;
+use App\Support\BuyerSnapshot;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -19,7 +20,11 @@ class DownloadInvoiceTest extends TestCase
     private function invoiceFor(User $user, bool $withPdf = true): Invoice
     {
         $this->travelTo('2026-12-23 10:00:00');
-        $purchase = Purchase::factory()->for($user)->create(['label' => 'Pack de 200 requêtes', 'amount_cents' => 1490]);
+        $purchase = Purchase::factory()->for($user)->create([
+            'label' => 'Pack de 200 requêtes',
+            'amount_cents' => 1490,
+            'billing_snapshot' => BuyerSnapshot::fromUser($user)->toArray(),
+        ]);
         $invoice = app(InvoiceService::class)->issue($purchase);
         $this->assertNotNull($invoice);
 
@@ -158,5 +163,81 @@ class DownloadInvoiceTest extends TestCase
         $this->actingAs(User::factory()->admin()->create())
             ->get(route('admin.purchases.invoice', $invoice->purchase_id))
             ->assertOk();
+    }
+
+    public function test_the_owner_downloads_the_xml_of_the_invoice(): void
+    {
+        $user = User::factory()->create();
+        $invoice = $this->invoiceFor($user);
+
+        $response = $this->actingAs($user)->get(route('credits.invoice.xml', $invoice->purchase_id));
+
+        $response->assertOk()->assertDownload('Facture-MEMO-2026-000001.xml');
+        $response->assertHeader('Content-Type', 'application/xml');
+        $this->assertStringContainsString('MEMO-2026-000001', $response->streamedContent());
+        $this->assertSame(0, ActivityLog::query()->where('action', ActivityAction::AdminInvoiceDownloaded)->count());
+    }
+
+    public function test_the_xml_of_another_account_is_a_not_found_page_even_for_an_admin(): void
+    {
+        $invoice = $this->invoiceFor(User::factory()->create());
+
+        foreach ([User::factory()->create(), User::factory()->admin()->create()] as $other) {
+            $this->actingAs($other)->get(route('credits.invoice.xml', $invoice->purchase_id))->assertNotFound();
+        }
+    }
+
+    public function test_a_guest_cannot_download_the_xml(): void
+    {
+        $invoice = $this->invoiceFor(User::factory()->create());
+
+        $this->get(route('credits.invoice.xml', $invoice->purchase_id))->assertRedirect(route('login'));
+        $this->get(route('admin.purchases.invoice.xml', $invoice->purchase_id))->assertRedirect(route('login'));
+    }
+
+    public function test_an_older_invoice_without_xml_gives_a_not_found_page_and_keeps_its_pdf(): void
+    {
+        $user = User::factory()->create();
+        $invoice = $this->invoiceFor($user);
+        $invoice->forceFill(['xml_path' => null])->save();
+
+        $this->actingAs($user)->get(route('credits.invoice.xml', $invoice->purchase_id))->assertNotFound();
+        $this->actingAs($user)->get(route('credits.invoice', $invoice->purchase_id))->assertOk();
+        $this->actingAs($user)->get(route('credits.index'))->assertDontSee(route('credits.invoice.xml', $invoice->purchase_id));
+
+        $this->actingAs(User::factory()->admin()->create())->get(route('admin.purchases.invoice.xml', $invoice->purchase_id))->assertNotFound();
+        $this->assertSame(0, ActivityLog::query()->where('action', ActivityAction::AdminInvoiceDownloaded)->count());
+    }
+
+    public function test_the_purchase_pages_offer_the_pdf_and_the_xml(): void
+    {
+        $user = User::factory()->create();
+        $invoice = $this->invoiceFor($user);
+
+        $this->actingAs($user)->get(route('credits.index'))
+            ->assertSee(route('credits.invoice', $invoice->purchase_id))
+            ->assertSee(route('credits.invoice.xml', $invoice->purchase_id));
+        $this->actingAs(User::factory()->admin()->create())->get(route('admin.purchases.index'))
+            ->assertSee(route('admin.purchases.invoice.xml', $invoice->purchase_id));
+    }
+
+    public function test_an_admin_downloads_the_xml_and_the_download_is_logged_without_personal_data(): void
+    {
+        $invoice = $this->invoiceFor(User::factory()->create(['name' => 'Alice Martin']));
+        $admin = User::factory()->admin()->create();
+
+        $this->actingAs($admin)->get(route('admin.purchases.invoice.xml', $invoice->purchase_id))
+            ->assertOk()->assertDownload('Facture-MEMO-2026-000001.xml')->assertHeader('Content-Type', 'application/xml');
+
+        $log = ActivityLog::query()->where('action', ActivityAction::AdminInvoiceDownloaded)->sole();
+        $this->assertSame([$admin->id, $invoice->id, null], [$log->user_id, $log->subject_id, $log->subject_label]);
+    }
+
+    public function test_a_regular_user_cannot_use_the_admin_xml_route(): void
+    {
+        $user = User::factory()->create();
+        $invoice = $this->invoiceFor($user);
+
+        $this->actingAs($user)->get(route('admin.purchases.invoice.xml', $invoice->purchase_id))->assertForbidden();
     }
 }

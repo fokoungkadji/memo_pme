@@ -11,7 +11,8 @@ use Illuminate\Support\Facades\Log;
 use Throwable;
 
 /**
- * Génère la facture d'un achat payé, en arrière-plan : numéro, PDF, puis email.
+ * Génère la facture d'un achat payé, en arrière-plan : numéro, PDF (Factur-X si
+ * possible), puis email. Un XML en échec est rejoué par un passage suivant, après l'email.
  *
  * Chaque étape saute ce qui est déjà fait : le job peut donc tourner deux fois (événement reçu
  * deux fois, essai répété, commande de rattrapage) sans second numéro, second PDF ni second email.
@@ -59,11 +60,17 @@ class GenerateInvoice implements ShouldBeUnique, ShouldQueue
             return;
         }
 
-        if ($invoice->pdf_path === null || ! $invoices->disk()->exists($invoice->pdf_path)) {
+        $hasPdf = $invoice->pdf_path !== null && $invoices->disk()->exists($invoice->pdf_path);
+
+        if (! $hasPdf) {
             $invoices->renderPdf($invoice);
         }
 
         $invoices->sendEmail($invoice->refresh());
+
+        if ($hasPdf) {
+            $invoices->retryXml($invoice);
+        }
     }
 
     /**

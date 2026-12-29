@@ -95,6 +95,9 @@ return [
         // Après ce nombre d'envois ratés (jobs et rattrapage compris), l'email est abandonné : erreur
         // dans les logs et dans le journal de l'administration, la facture reste téléchargeable.
         'email_max_attempts' => 5,
+
+        // Après ce nombre d'essais, le XML d'une facture en échec n'est plus rejoué : la facture reste un PDF.
+        'xml_max_attempts' => 5,
     ],
 
     /*

@@ -91,7 +91,7 @@ class PurchaseIndex extends Component
 
         return Purchase::query()
             ->select(['id', 'user_id', 'type', 'label', 'credits', 'amount_cents', 'currency', 'status', 'paid_at', 'created_at'])
-            ->with(['user:id,name,email', 'invoice:id,purchase_id,number,pdf_path'])
+            ->with(['user:id,name,email', 'invoice:id,purchase_id,number,pdf_path,xml_path'])
             ->when($search !== '', function (Builder $query) use ($search): void {
                 $pattern = LikePattern::contains($search);
                 $query->where(fn (Builder $query) => $query

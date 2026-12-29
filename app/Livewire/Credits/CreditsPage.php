@@ -119,7 +119,7 @@ class CreditsPage extends Component
      */
     private function purchasesOf(User $user): LengthAwarePaginator
     {
-        return $user->purchases()->with('invoice:id,purchase_id,number,pdf_path')->latest('id')->paginate((int) config('billing.per_page'));
+        return $user->purchases()->with('invoice:id,purchase_id,number,pdf_path,xml_path')->latest('id')->paginate((int) config('billing.per_page'));
     }
 
     private function user(): User

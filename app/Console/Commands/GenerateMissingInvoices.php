@@ -18,11 +18,11 @@ use Throwable;
  * Planifiée toutes les 10 minutes (routes/console.php) ; à lancer à la main avec `--sync` pour
  * voir le résultat tout de suite.
  *
- * Sont repris : les achats payés sans facture, les factures sans PDF et celles dont l'email n'est
- * pas parti. Un achat payé depuis moins de cinq minutes est laissé à son job (option `--grace`).
+ * Sont repris : les achats payés sans facture, les factures sans PDF, celles dont l'email n'est
+ * pas parti et celles dont le XML a échoué (jamais une facture émise sans XML pour une autre raison). Un achat payé depuis moins de cinq minutes est laissé à son job (option `--grace`).
  */
 #[Signature('billing:generate-missing-invoices {--sync : Générer tout de suite, sans passer par la file} {--grace= : Minutes à attendre après le paiement avant de reprendre un achat}')]
-#[Description('Génère les factures manquantes (achats payés sans facture, sans PDF ou sans email envoyé)')]
+#[Description('Génère les factures manquantes (achats payés sans facture, sans PDF, sans email envoyé ou dont le XML a échoué)')]
 class GenerateMissingInvoices extends Command
 {
     public function handle(): int
@@ -74,7 +74,11 @@ class GenerateMissingInvoices extends Command
                     ->whereNull('pdf_path')
                     ->orWhere(fn (Builder $email) => $email
                         ->whereNull('emailed_at')
-                        ->where('email_attempts', '<', (int) config('billing.invoices.email_max_attempts')))));
+                        ->where('email_attempts', '<', (int) config('billing.invoices.email_max_attempts')))
+                    ->orWhere(fn (Builder $xml) => $xml
+                        ->whereNull('xml_path')
+                        ->whereNotNull('xml_failed_at')
+                        ->where('xml_attempts', '<', (int) config('billing.invoices.xml_max_attempts')))));
     }
 
     /**
