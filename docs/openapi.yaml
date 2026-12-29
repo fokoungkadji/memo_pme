@@ -254,7 +254,7 @@ components:
 
     AiRequest:
       type: object
-      required: [id, model, status, input_tokens, output_tokens, estimated_cost, currency, created_at]
+      required: [id, model, status, input_tokens, output_tokens, estimated_cost, cost_status, currency, created_at]
       properties:
         id: { type: integer }
         model: { type: string, example: llama3.2 }
@@ -269,6 +269,14 @@ components:
         input_tokens: { type: [integer, 'null'], description: Vide si la réponse n'est pas allée au bout. }
         output_tokens: { type: [integer, 'null'], description: Vide si la réponse n'est pas allée au bout. }
         estimated_cost: { type: [string, 'null'], description: "Estimation du coût de la génération en euros (les embeddings ne sont pas comptés), décimal à 6 chiffres après la virgule. Vide quand il n'est pas calculable.", example: '0.012345' }
+        cost_status:
+          type: [string, 'null']
+          enum: [computed, estimated, no_price, no_tokens, null]
+          description: >-
+            D'où vient le coût : `computed` (tokens lus dans la réponse du modèle), `estimated` (tokens estimés à partir du
+            texte), `no_price` (aucun prix pour ce modèle), `no_tokens` (aucun token connu). Vide tant que le coût n'est pas
+            calculé. Un coût vide n'est jamais un coût nul.
+          example: computed
         currency: { type: string, example: EUR }
         created_at: { type: string, format: date-time }
 

@@ -101,6 +101,35 @@ class AiPriceListTest extends TestCase
         $this->assertSame(1, $queries);
     }
 
+    public function test_the_earliest_line_of_a_model_is_its_starting_grid(): void
+    {
+        $this->price('2026-06-01 00:00:00', 200);
+        $first = $this->price('2026-01-01 00:00:00', 100);
+        $this->price('2026-03-01 00:00:00', 150);
+
+        $this->assertTrue(app(AiPriceList::class)->earliestFor(self::MODEL)?->is($first));
+    }
+
+    public function test_the_earliest_line_of_a_model_without_a_price_is_null(): void
+    {
+        $this->assertNull(app(AiPriceList::class)->earliestFor('modele-sans-prix'));
+    }
+
+    public function test_two_earliest_lines_at_the_same_date_take_the_first_one_added(): void
+    {
+        $first = $this->price('2026-01-01 00:00:00', 100);
+        $this->price('2026-01-01 00:00:00', 110);
+
+        $this->assertTrue(app(AiPriceList::class)->earliestFor(self::MODEL)?->is($first));
+    }
+
+    public function test_the_earliest_line_is_found_under_the_other_writing_of_the_model_name(): void
+    {
+        $first = $this->price('2026-01-01 00:00:00', 100);
+
+        $this->assertTrue(app(AiPriceList::class)->earliestFor(self::MODEL.':latest')?->is($first));
+    }
+
     private function price(string $effectiveFrom, int $inputMicros, string $model = self::MODEL): AiPricing
     {
         return AiPricing::factory()->create([

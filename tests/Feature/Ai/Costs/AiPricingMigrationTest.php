@@ -24,6 +24,7 @@ class AiPricingMigrationTest extends TestCase
     use DatabaseTruncation, TruncatesTablesAfterEach;
 
     private const MIGRATIONS = [
+        'database/migrations/2026_12_29_160000_drop_estimated_cost_from_ai_requests_table.php',
         'database/migrations/2026_12_28_002820_add_cost_to_ai_requests_table.php',
         'database/migrations/2026_12_28_002819_rebuild_ai_pricing_table.php',
     ];
@@ -49,7 +50,7 @@ class AiPricingMigrationTest extends TestCase
         $this->assertFalse(Schema::hasColumn('ai_requests', 'estimated_cost_micros'));
         $this->assertFalse(Schema::hasColumn('ai_requests', 'cost_status'));
         $this->assertFalse(Schema::hasColumn('ai_requests', 'ai_pricing_id'));
-        $this->assertTrue(Schema::hasColumn('ai_requests', 'estimated_cost'), 'L\'ancienne colonne reste : l\'ancien code l\'écrit encore.');
+        $this->assertTrue(Schema::hasColumn('ai_requests', 'estimated_cost'), 'Le retour arrière de la tâche 22.5 recrée l\'ancienne colonne.');
         $this->assertDatabaseHas('ai_requests', ['id' => $request->id]);
         $this->assertTrue(Schema::hasColumn('ai_pricing', 'input_price_per_million'));
         $this->assertFalse(Schema::hasColumn('ai_pricing', 'effective_from'));
@@ -63,10 +64,12 @@ class AiPricingMigrationTest extends TestCase
         $this->assertDatabaseHas('ai_requests', ['id' => $request->id]);
     }
 
-    public function test_the_old_application_code_can_still_record_a_request_after_the_migrations(): void
+    public function test_the_old_decimal_column_is_gone_and_the_previous_release_can_still_record_a_request(): void
     {
-        // Retour arrière du déploiement : l'ancien code écrit encore l'ancienne colonne `estimated_cost`.
-        DB::table('ai_requests')->insert(['model' => 'llama3.2', 'estimated_cost' => null, 'currency' => 'EUR', 'created_at' => now(), 'updated_at' => now()]);
+        $this->assertFalse(Schema::hasColumn('ai_requests', 'estimated_cost'));
+
+        // Retour arrière du déploiement vers la tâche 22.4 : elle n'écrit plus `estimated_cost` (tâche 22.5).
+        DB::table('ai_requests')->insert(['model' => 'llama3.2', 'estimated_cost_micros' => null, 'cost_status' => null, 'currency' => 'EUR', 'created_at' => now(), 'updated_at' => now()]);
 
         $this->assertSame(1, DB::table('ai_requests')->count());
     }

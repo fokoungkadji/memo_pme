@@ -30,6 +30,12 @@ class AnswerRecordingMigrationTest extends TestCase
     ];
 
     /**
+     * La tâche 22.5 retire `ai_requests.estimated_cost`, que `add_tracking_to_ai_requests_table` modifie en
+     * le rendant facultatif : pour annuler celle-ci, la suppression est annulée d'abord (colonne recréée).
+     */
+    private const DROP_ESTIMATED_COST = 'database/migrations/2026_12_29_160000_drop_estimated_cost_from_ai_requests_table.php';
+
+    /**
      * Remet la base à jour même si le test a échoué en route ; TruncatesTablesAfterEach la vide ensuite.
      */
     protected function tearDown(): void
@@ -46,9 +52,9 @@ class AnswerRecordingMigrationTest extends TestCase
         MessageSource::factory()->for($answer, 'message')->forChunk($chunk)->create(['citation_number' => 1, 'score' => 0.25]);
         MessageSource::factory()->for($answer, 'message')->create(['citation_number' => 2]);
         $aiRequest = AiRequest::factory()->create();
-        DB::table('ai_requests')->where('id', $aiRequest->id)->update(['input_tokens' => null, 'output_tokens' => null, 'estimated_cost' => null]);
+        DB::table('ai_requests')->where('id', $aiRequest->id)->update(['input_tokens' => null, 'output_tokens' => null, 'estimated_cost_micros' => null]);
 
-        $this->assertSame(0, Artisan::call('migrate:rollback', ['--path' => self::MIGRATIONS, '--step' => 1000, '--force' => true]));
+        $this->assertSame(0, Artisan::call('migrate:rollback', ['--path' => [self::DROP_ESTIMATED_COST, ...self::MIGRATIONS], '--step' => 1000, '--force' => true]));
 
         $this->assertFalse(Schema::hasColumn('messages', 'status'));
         $this->assertFalse(Schema::hasColumn('messages', 'credit_reservation_id'));
@@ -101,10 +107,10 @@ class AnswerRecordingMigrationTest extends TestCase
     {
         $aiRequest = AiRequest::factory()->create();
 
-        DB::table('ai_requests')->where('id', $aiRequest->id)->update(['input_tokens' => null, 'output_tokens' => null, 'estimated_cost' => null]);
+        DB::table('ai_requests')->where('id', $aiRequest->id)->update(['input_tokens' => null, 'output_tokens' => null, 'estimated_cost_micros' => null]);
 
         $fresh = $aiRequest->fresh();
         $this->assertNull($fresh?->input_tokens);
-        $this->assertNull($fresh?->estimated_cost);
+        $this->assertNull($fresh?->estimated_cost_micros);
     }
 }

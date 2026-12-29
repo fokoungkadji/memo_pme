@@ -334,6 +334,7 @@ Un élément a la forme :
   "input_tokens": 1240,
   "output_tokens": 310,
   "estimated_cost": "0.000000",
+  "cost_status": "computed",
   "currency": "EUR",
   "created_at": "2026-12-23T11:02:19Z"
 }
@@ -358,6 +359,18 @@ enregistrée avant l'existence des statuts.
 `output_tokens` et `estimated_cost` valent `null` quand la valeur n'est pas connue : les tokens
 manquent si la réponse n'est pas allée au bout ; le coût manque aussi quand il n'est pas calculable (modèle sans prix, réponse sans texte, ligne enregistrée avant le calcul des coûts).
 C'est une estimation du coût de la génération seulement (les embeddings ne sont pas comptés), voir `docs/ai.md` § 26.
+
+`cost_status` dit d'où vient le coût, ou pourquoi il manque :
+
+| Valeur | Sens | `estimated_cost` |
+|---|---|---|
+| `computed` | calculé avec les tokens lus dans la réponse du modèle | un montant |
+| `estimated` | calculé avec des tokens estimés à partir du texte (réponse arrêtée ou coupée) | un montant |
+| `no_price` | aucun prix pour ce modèle dans la grille | `null` |
+| `no_tokens` | aucun token connu (échec, arrêt avant le premier mot) | `null` |
+| `null` | coût pas encore calculé | `null` |
+
+Un coût `null` ne vaut jamais « 0 € » : c'est un coût inconnu.
 
 ## 6. Journal d'activité
 

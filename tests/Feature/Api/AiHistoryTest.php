@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Api;
 
+use App\Enums\AiCostStatus;
 use App\Enums\AnswerOutcome;
 use App\Enums\ApiAbility;
 use App\Models\AiRequest;
@@ -60,7 +61,7 @@ class AiHistoryTest extends TestCase
             ->assertJsonPath('data.1.id', $older->id);
 
         $this->assertSame(
-            ['id', 'model', 'status', 'input_tokens', 'output_tokens', 'estimated_cost', 'currency', 'created_at'],
+            ['id', 'model', 'status', 'input_tokens', 'output_tokens', 'estimated_cost', 'cost_status', 'currency', 'created_at'],
             array_keys($response->json('data.0')),
         );
     }
@@ -76,7 +77,33 @@ class AiHistoryTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.0.input_tokens', null)
             ->assertJsonPath('data.0.output_tokens', null)
-            ->assertJsonPath('data.0.estimated_cost', null);
+            ->assertJsonPath('data.0.estimated_cost', null)
+            ->assertJsonPath('data.0.cost_status', null);
+    }
+
+    /**
+     * @return array<string, array{AiCostStatus, string}>
+     */
+    public static function costStatuses(): array
+    {
+        return [
+            'calculé' => [AiCostStatus::Computed, 'computed'],
+            'estimé' => [AiCostStatus::Estimated, 'estimated'],
+            'sans prix' => [AiCostStatus::NoPrice, 'no_price'],
+            'sans tokens' => [AiCostStatus::NoTokens, 'no_tokens'],
+        ];
+    }
+
+    #[DataProvider('costStatuses')]
+    public function test_the_cost_status_tells_why_a_cost_is_present_or_empty(AiCostStatus $status, string $expected): void
+    {
+        $user = User::factory()->create();
+        AiRequest::factory()->for($user)->create(['cost_status' => $status]);
+
+        $this->withToken($this->tokenFor($user, [ApiAbility::AiRead]))
+            ->getJson('/api/v1/ai/history')
+            ->assertOk()
+            ->assertJsonPath('data.0.cost_status', $expected);
     }
 
     /**

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\AiCostStatus;
+use App\Models\AiPricing;
 use App\Support\AiCost;
 use Carbon\CarbonInterface;
 
@@ -31,8 +32,26 @@ class AiCostResolver
         ?int $estimatedInputTokens = null,
         ?int $estimatedOutputTokens = null,
     ): AiCost {
-        $pricing = $this->prices->priceFor($model, $at);
+        return $this->resolveWith(
+            $this->prices->priceFor($model, $at),
+            $inputTokens,
+            $outputTokens,
+            $estimatedInputTokens,
+            $estimatedOutputTokens,
+        );
+    }
 
+    /**
+     * Les mêmes règles avec une ligne de prix déjà choisie par l'appelant (null = aucun prix). La commande
+     * `ai:compute-costs` s'en sert pour appliquer la grille de départ aux requêtes plus anciennes qu'elle.
+     */
+    public function resolveWith(
+        ?AiPricing $pricing,
+        ?int $inputTokens,
+        ?int $outputTokens,
+        ?int $estimatedInputTokens = null,
+        ?int $estimatedOutputTokens = null,
+    ): AiCost {
         if ($pricing === null) {
             return new AiCost(null, AiCostStatus::NoPrice);
         }

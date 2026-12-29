@@ -26,4 +26,18 @@ class AiPriceList
             ->orderByDesc('id')
             ->first();
     }
+
+    /**
+     * La toute première ligne de la grille d'un modèle (la grille de départ) : la plus ancienne date d'effet,
+     * et à date égale la première ajoutée. Sert à calculer le coût des requêtes enregistrées avant le début
+     * de la grille (commande `ai:compute-costs`, tâche 22.5), qui n'ont aucun prix « en vigueur à leur date ».
+     */
+    public function earliestFor(string $model): ?AiPricing
+    {
+        return AiPricing::query()
+            ->where('model', AiPricing::normalizeModel($model))
+            ->orderBy('effective_from')
+            ->orderBy('id')
+            ->first();
+    }
 }
