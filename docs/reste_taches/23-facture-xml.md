@@ -47,9 +47,9 @@ Générer une facture électronique XML conforme (par exemple au format Factur-X
 
 ---
 
-## - [ ] 23.1 Analyse et choix du format
+## - [x] 23.1 Analyse et choix du format
 
-État : à faire · Difficulté : moyenne
+État : terminée le 29/12/2026, PR #77 · Difficulté : moyenne
 
 Pas de code applicatif dans cette sous-tâche : un document de décision, `docs/facturation.md`.
 
