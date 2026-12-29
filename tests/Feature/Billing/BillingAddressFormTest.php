@@ -92,6 +92,15 @@ class BillingAddressFormTest extends TestCase
         $this->assertNull($user->fresh()->billing_street);
     }
 
+    public function test_a_value_made_of_invisible_joiners_only_counts_as_empty(): void
+    {
+        $user = User::factory()->create();
+
+        $this->save($user, ['street' => "\u{200D}", 'city' => " \u{200C}\u{200D} "])->assertHasErrors(['street', 'city']);
+        $this->save($user, ['companyName' => "\u{200C}"])->assertHasNoErrors();
+        $this->assertNull($user->fresh()->billing_company_name);
+    }
+
     public function test_a_siren_of_nine_zeros_is_refused_alone_or_inside_a_vat_number(): void
     {
         $user = User::factory()->create();

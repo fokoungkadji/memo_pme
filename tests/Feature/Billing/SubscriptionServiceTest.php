@@ -236,10 +236,11 @@ class SubscriptionServiceTest extends TestCase
         $this->assertSame(0, Purchase::query()->where('user_id', $failingUserId)->count());
         $this->assertCount(1, $logged);
         $this->assertSame('error', $logged[0]->level);
-        $this->assertSame(
-            ['subscription_id' => $subscriptions[1]->id, 'exception' => RuntimeException::class, 'code' => 0],
-            $logged[0]->context,
-        );
+        $context = $logged[0]->context;
+        $this->assertSame(['subscription_id', 'exception', 'code', 'file', 'line'], array_keys($context));
+        $this->assertSame($subscriptions[1]->id, $context['subscription_id']);
+        $this->assertSame(RuntimeException::class, $context['exception']);
+        $this->assertSame(__FILE__, $context['file']);
         $this->assertStringNotContainsString('secret', $logged[0]->message);
     }
 }

@@ -123,6 +123,8 @@ class SubscriptionService
                         'subscription_id' => $id,
                         'exception' => $exception::class,
                         'code' => $exception->getCode(),
+                        'file' => $exception->getFile(),
+                        'line' => $exception->getLine(),
                     ]);
                 }
             });
