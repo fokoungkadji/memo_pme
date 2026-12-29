@@ -44,7 +44,7 @@
                 <li wire:key="pack-{{ $pack->id }}" class="flex flex-col rounded-card border border-line bg-surface p-5">
                     <p class="font-medium text-ink">{{ $pack->label }}</p>
                     <p class="mt-2 text-2xl font-semibold tabular-nums text-ink">{{ $pack->formattedPrice() }}</p>
-                    <p class="mt-1 text-sm text-muted">soit {{ \App\Support\Money::format((int) round($pack->priceCents / $pack->requests)) }} la requête</p>
+                    <p class="mt-1 text-sm text-muted">soit {{ $pack->formattedUnitPrice() }} la requête</p>
                     <x-button class="mt-4 w-full" wire:click="choose('{{ $pack->id }}')" wire:loading.attr="disabled" wire:target="choose">
                         Acheter
                         <span class="sr-only">{{ $pack->label }}</span>
