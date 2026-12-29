@@ -9,6 +9,7 @@ use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Tests\Feature\ChecksSchemaIsRestored;
 use Tests\Feature\TruncatesTablesAfterEach;
 use Tests\TestCase;
 
@@ -18,11 +19,21 @@ use Tests\TestCase;
  */
 class InvoiceMigrationTest extends TestCase
 {
+    use ChecksSchemaIsRestored;
     use DatabaseTruncation, TruncatesTablesAfterEach;
 
     private const SNAPSHOT_MIGRATION = 'database/migrations/2026_12_23_004436_add_snapshot_and_sequence_to_invoices.php';
 
     private const SUBJECT_MIGRATION = 'database/migrations/2026_12_23_005147_allow_invoice_subjects_in_activity_logs.php';
+
+    /**
+     * Migrations plus récentes de la même colonne (`activity_logs.subject_type`) : sans les annuler aussi,
+     * rejouer la précédente retire leurs valeurs, et le journal refuse ces lignes dans les tests suivants.
+     */
+    private const LATER_SUBJECT_MIGRATIONS = [
+        'database/migrations/2026_12_29_150000_allow_ai_pricing_subjects_in_activity_logs.php',
+        'database/migrations/2026_12_27_164559_allow_conversation_subjects_in_activity_logs.php',
+    ];
 
     /**
      * Remet la base à jour même si le test a échoué en route ; TruncatesTablesAfterEach la vide
@@ -38,7 +49,7 @@ class InvoiceMigrationTest extends TestCase
     private function rollBackInvoiceMigrations(): void
     {
         Artisan::call('migrate:rollback', [
-            '--path' => [self::SUBJECT_MIGRATION, self::SNAPSHOT_MIGRATION],
+            '--path' => [...self::LATER_SUBJECT_MIGRATIONS, self::SUBJECT_MIGRATION, self::SNAPSHOT_MIGRATION],
             '--step' => 1000,
             '--force' => true,
         ]);
