@@ -22,4 +22,12 @@ final readonly class Offer
     {
         return Money::format($this->priceCents, (string) config('billing.currency'));
     }
+
+    /**
+     * Prix d'une requête, arrondi au centime : un ordre de grandeur, jamais un montant facturé.
+     */
+    public function formattedUnitPrice(): string
+    {
+        return Money::format((int) round($this->priceCents / $this->requests), (string) config('billing.currency'));
+    }
 }

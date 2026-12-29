@@ -537,6 +537,8 @@ window.matchMedia(DARK_SCHEME_QUERY).addEventListener('change', () => {
     }
 });
 
+const THEME_NOT_SAVED_MESSAGE = 'Thème appliqué, mais votre choix n’a pas pu être enregistré. Réessayez plus tard.';
+
 /** Même durée que App\Support\ThemePreference::COOKIE_MINUTES (un an). */
 const THEME_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 
@@ -565,12 +567,29 @@ document.addEventListener('submit', (event) => {
     });
 
     if (form.querySelector('input[name="_token"]')?.value) {
+        const status = form.querySelector('[data-theme-status]');
+        const showFailure = () => {
+            if (status) {
+                status.textContent = THEME_NOT_SAVED_MESSAGE;
+            }
+        };
+
+        if (status) {
+            status.textContent = '';
+        }
+
         fetch(form.action, {
             method: 'POST',
             body: new FormData(form, event.submitter),
             headers: { Accept: 'application/json' },
             credentials: 'same-origin',
-        }).catch(() => {});
+        })
+            .then((response) => {
+                if (!response.ok) {
+                    showFailure();
+                }
+            })
+            .catch(showFailure);
     }
 });
 
@@ -589,7 +608,7 @@ const themePicker = (initial) => ({
     },
 
     get statusMessage() {
-        return this.saveFailed ? 'Thème appliqué, mais votre choix n’a pas pu être enregistré. Réessayez plus tard.' : '';
+        return this.saveFailed ? THEME_NOT_SAVED_MESSAGE : '';
     },
 
     sync(event) {

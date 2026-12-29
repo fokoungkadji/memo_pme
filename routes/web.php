@@ -6,6 +6,7 @@ use App\Http\Controllers\Auth\LogoutController;
 use App\Http\Controllers\Auth\VerifyEmailController;
 use App\Http\Controllers\DownloadDocumentController;
 use App\Http\Controllers\DownloadInvoiceController;
+use App\Http\Controllers\HomeController;
 use App\Http\Controllers\StopAnswerController;
 use App\Http\Controllers\ThemeController;
 use App\Livewire\Admin;
@@ -21,8 +22,8 @@ use App\Livewire\Documents\ShowDocument;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('throttle:60,1')->group(function (): void {
-    // Accueil provisoire (retravaillé à la tâche 14) : invités et connectés.
-    Route::view('/', 'home')->name('home');
+    // Page d'accueil publique : invités et connectés.
+    Route::get('/', HomeController::class)->name('home');
 });
 
 // Choix du thème (clair, sombre, système) : invités et connectés, limiteur nommé `theme`.

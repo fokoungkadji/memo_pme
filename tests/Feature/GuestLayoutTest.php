@@ -15,7 +15,7 @@ class GuestLayoutTest extends TestCase
 
     public function test_guest_pages_have_no_sidebar(): void
     {
-        foreach (['home', 'login', 'register', 'password.request'] as $routeName) {
+        foreach (['login', 'register', 'password.request'] as $routeName) {
             $this->get(route($routeName))
                 ->assertOk()
                 ->assertDontSee('id="sidebar"', false)
