@@ -5,17 +5,21 @@ namespace Tests\Feature\Billing;
 use App\Enums\PaymentStatus;
 use App\Enums\PurchaseType;
 use App\Events\PurchaseCompleted;
+use App\Jobs\GenerateInvoice;
 use App\Models\Invoice;
 use App\Models\Purchase;
 use App\Models\User;
 use App\Services\InvoiceService;
 use App\Services\PurchaseService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 use Symfony\Component\Mime\Email;
 use Tests\TestCase;
+use Throwable;
 
 class GenerateInvoiceTest extends TestCase
 {
@@ -148,8 +152,68 @@ class GenerateInvoiceTest extends TestCase
         $this->assertCount(0, $this->sentEmails());
 
         Log::shouldHaveReceived('error')->withArgs(
-            fn (string $message, array $context): bool => ($context['purchase_id'] ?? null) === $purchase->id
-                && str_contains((string) ($context['error'] ?? ''), 'Échec simulé du PDF'),
+            fn (string $message, array $context): bool => ($context['invoice_id'] ?? null) === $invoice->id
+                && ($context['exception'] ?? null) === RuntimeException::class,
         )->atLeast()->once();
+    }
+
+    /**
+     * Toutes les lignes écrites dans le journal pendant `$action`, contexte compris.
+     */
+    private function logsOf(callable $action): string
+    {
+        $lines = [];
+        Log::listen(function (MessageLogged $message) use (&$lines): void {
+            $context = $message->context;
+
+            if (($context['exception'] ?? null) instanceof Throwable) {
+                $context['exception'] = (string) $context['exception'];
+            }
+
+            $lines[] = $message->message.' '.json_encode($context, JSON_UNESCAPED_UNICODE);
+        });
+
+        $action();
+
+        return implode("\n", $lines);
+    }
+
+    public function test_a_failure_logs_the_invoice_id_the_error_class_and_a_code_but_never_the_message(): void
+    {
+        $purchase = $this->pendingPurchase();
+        $this->app->bind('dompdf.wrapper', fn () => throw new RuntimeException('Refus pour alice@example.test, 12 rue des Lilas', 42));
+        $thrown = null;
+
+        $logs = $this->logsOf(function () use ($purchase, &$thrown): void {
+            $purchase->forceFill(['status' => PaymentStatus::Paid, 'paid_at' => now()])->save();
+
+            try {
+                dispatch_sync(new GenerateInvoice($purchase));
+            } catch (Throwable $exception) {
+                $thrown = $exception;
+                report($exception);
+            }
+        });
+
+        $invoiceId = Invoice::query()->where('purchase_id', $purchase->id)->value('id');
+        $this->assertNotNull($thrown);
+        $this->assertStringNotContainsString('alice@example.test', $logs.$thrown);
+        $this->assertStringNotContainsString('Lilas', $logs.$thrown);
+        $this->assertStringContainsString('Facture non générée.', $logs);
+        $this->assertStringContainsString('"invoice_id":'.$invoiceId.',', $logs);
+        $this->assertStringContainsString('"code":"42"', $logs);
+        $this->assertStringContainsString(json_encode(RuntimeException::class), $logs);
+    }
+
+    public function test_an_abandoned_email_logs_no_raw_message(): void
+    {
+        config(['billing.invoices.email_max_attempts' => 1]);
+        $purchase = $this->pendingPurchase();
+        Mail::shouldReceive('mailer')->andThrow(new RuntimeException('550 alice@example.test refusée'));
+
+        $logs = $this->logsOf(fn () => app(PurchaseService::class)->complete($purchase));
+
+        $this->assertStringContainsString('Email de facture abandonné.', $logs);
+        $this->assertStringNotContainsString('550', $logs);
     }
 }

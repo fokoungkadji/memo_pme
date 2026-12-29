@@ -7,7 +7,9 @@ use App\Jobs\GenerateInvoice;
 use App\Models\Invoice;
 use App\Models\Purchase;
 use App\Models\User;
+use App\Services\EInvoice\CiiInvoiceWriter;
 use App\Services\InvoiceService;
+use App\Services\PurchaseService;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
@@ -25,6 +27,18 @@ class GenerateMissingInvoicesCommandTest extends TestCase
     private function oldPaidPurchase(?User $user = null): Purchase
     {
         return Purchase::factory()->for($user ?? User::factory()->create())->create(['paid_at' => now()->subHour()]);
+    }
+
+    /**
+     * Achat passé par le site : acheteur figé, facture Factur-X, XML et email.
+     */
+    private function completedPurchase(): Purchase
+    {
+        $purchase = app(PurchaseService::class)->start(User::factory()->create(), 'pack-200');
+        app(PurchaseService::class)->complete($purchase);
+        $this->travel(1)->hours();
+
+        return $purchase;
     }
 
     /**
@@ -154,5 +168,49 @@ class GenerateMissingInvoicesCommandTest extends TestCase
         $this->assertNotNull($event, 'La commande n’est pas planifiée.');
         $this->assertSame('*/10 * * * *', $event->expression);
         $this->assertTrue($event->withoutOverlapping);
+    }
+
+    public function test_it_rebuilds_the_files_that_were_lost_without_sending_a_second_email(): void
+    {
+        $purchase = $this->completedPurchase();
+        $invoice = Invoice::query()->where('purchase_id', $purchase->id)->sole();
+        $disk = app(InvoiceService::class)->disk();
+        $this->assertNotNull($invoice->pdf_path);
+        $this->assertNotNull($invoice->xml_path);
+        $disk->delete([$invoice->pdf_path, $invoice->xml_path]);
+
+        $this->artisan('billing:generate-missing-invoices')
+            ->expectsOutputToContain('1 facture aux fichiers refaits')
+            ->assertSuccessful();
+
+        $disk->assertExists([$invoice->pdf_path, $invoice->xml_path]);
+        $this->assertSame($invoice->pdf_path, $invoice->fresh()?->pdf_path);
+        $this->assertCount(1, $this->sentEmails());
+    }
+
+    public function test_it_rebuilds_the_lost_pdf_of_a_deleted_account(): void
+    {
+        $purchase = $this->completedPurchase();
+        $invoice = Invoice::query()->where('purchase_id', $purchase->id)->sole();
+        $purchase->forceFill(['user_id' => null])->save();
+        app(InvoiceService::class)->disk()->delete((string) $invoice->pdf_path);
+
+        $this->artisan('billing:generate-missing-invoices')->assertSuccessful();
+
+        app(InvoiceService::class)->disk()->assertExists((string) $invoice->pdf_path);
+    }
+
+    public function test_the_lost_pdf_comes_back_even_when_the_lost_xml_cannot_be_written_again(): void
+    {
+        $purchase = $this->completedPurchase();
+        $invoice = Invoice::query()->where('purchase_id', $purchase->id)->sole();
+        $disk = app(InvoiceService::class)->disk();
+        $disk->delete([(string) $invoice->pdf_path, (string) $invoice->xml_path]);
+        $this->mock(CiiInvoiceWriter::class)->shouldReceive('write')->andThrow(new RuntimeException('Échec simulé du XML'));
+
+        $this->artisan('billing:generate-missing-invoices')->assertFailed();
+
+        $disk->assertExists((string) $invoice->pdf_path);
+        $disk->assertMissing((string) $invoice->xml_path);
     }
 }

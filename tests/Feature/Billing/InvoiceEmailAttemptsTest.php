@@ -91,7 +91,8 @@ class InvoiceEmailAttemptsTest extends TestCase
             fn (string $message, array $context): bool => $message === 'Email de facture abandonné.'
                 && ($context['invoice_id'] ?? null) === $invoice->id
                 && ($context['attempts'] ?? null) === 2
-                && str_contains((string) ($context['error'] ?? ''), 'SMTP indisponible'),
+                && ($context['exception'] ?? null) === RuntimeException::class
+                && ! array_key_exists('error', $context),
         )->once();
 
         $log = ActivityLog::query()->where('action', ActivityAction::InvoiceEmailAbandoned->value)->sole();

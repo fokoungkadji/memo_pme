@@ -2,6 +2,8 @@
 
 namespace App\Jobs;
 
+use App\Exceptions\InvoiceGenerationException;
+use App\Models\Invoice;
 use App\Models\Purchase;
 use App\Services\InvoiceService;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
@@ -54,6 +56,31 @@ class GenerateInvoice implements ShouldBeUnique, ShouldQueue
 
     public function handle(InvoiceService $invoices): void
     {
+        try {
+            $this->generate($invoices);
+        } catch (Throwable $exception) {
+            throw InvoiceGenerationException::from($exception);
+        }
+    }
+
+    /**
+     * Dernier échec : seulement l'identifiant, la classe d'erreur et son code, jamais le message.
+     * L'identifiant de l'achat ne sert que si aucune facture n'a été émise.
+     */
+    public function failed(Throwable $exception): void
+    {
+        $error = InvoiceGenerationException::from($exception);
+        $invoiceId = rescue(fn () => Invoice::query()->where('purchase_id', $this->purchase->id)->value('id'), report: false);
+
+        Log::error('Facture non générée.', [
+            ...($invoiceId === null ? ['purchase_id' => $this->purchase->id] : ['invoice_id' => $invoiceId]),
+            'exception' => $error->errorClass,
+            'code' => $error->errorCode,
+        ]);
+    }
+
+    private function generate(InvoiceService $invoices): void
+    {
         $invoice = $invoices->issue($this->purchase);
 
         if ($invoice === null) {
@@ -71,16 +98,5 @@ class GenerateInvoice implements ShouldBeUnique, ShouldQueue
         if ($hasPdf) {
             $invoices->retryXml($invoice);
         }
-    }
-
-    /**
-     * Dernier échec : le détail technique va dans les logs, jamais à l'utilisateur.
-     */
-    public function failed(Throwable $exception): void
-    {
-        Log::error('Facture non générée.', [
-            'purchase_id' => $this->purchase->id,
-            'error' => $exception->getMessage(),
-        ]);
     }
 }
