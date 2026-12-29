@@ -7,6 +7,8 @@
 @php
     $theme = app(\App\Support\ThemePreference::class)->for(request());
     $pageTitle = $title.' — '.config('app.name');
+    // Adresse de partage tirée de la configuration : l'hôte de la requête peut être une IP ou forgé.
+    $pageUrl = rtrim(rtrim((string) config('app.url'), '/').request()->getPathInfo(), '/');
 @endphp
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}" {{ new \Illuminate\View\ComponentAttributeBag($theme->htmlAttributes()) }}>
 <head>
@@ -15,13 +17,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $pageTitle }}</title>
     <meta name="description" content="{{ $description }}">
-    <link rel="canonical" href="{{ url()->current() }}">
+    <link rel="canonical" href="{{ $pageUrl }}">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="{{ config('app.name') }}">
     <meta property="og:locale" content="fr_FR">
     <meta property="og:title" content="{{ $pageTitle }}">
     <meta property="og:description" content="{{ $description }}">
-    <meta property="og:url" content="{{ url()->current() }}">
+    <meta property="og:url" content="{{ $pageUrl }}">
     <meta name="twitter:card" content="summary">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>

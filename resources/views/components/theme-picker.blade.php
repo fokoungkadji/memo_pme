@@ -66,7 +66,10 @@
         @endforeach
     </div>
 
-    @unless ($standalone)
+    @if ($standalone)
+        {{-- Rempli par le script autonome (app.js) si le serveur n'a pas enregistré le choix. --}}
+        <p role="status" class="mt-2 text-xs text-danger empty:hidden" data-theme-status></p>
+    @else
         <p role="status" class="mt-2 text-xs text-danger empty:hidden" x-text="statusMessage"></p>
-    @endunless
+    @endif
 </form>

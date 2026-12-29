@@ -120,6 +120,38 @@ class HomePageTest extends TestCase
             ->assertSee('<link rel="canonical" href="'.url('/').'">', false);
     }
 
+    public function test_the_sharing_address_comes_from_the_configuration_not_from_the_request_host(): void
+    {
+        config()->set('app.url', 'https://memo.example.test');
+
+        $this->get('http://hote-forge.example.test/')
+            ->assertOk()
+            ->assertSee('<link rel="canonical" href="https://memo.example.test">', false)
+            ->assertSee('<meta property="og:url" content="https://memo.example.test">', false);
+    }
+
+    public function test_the_subscription_period_comes_from_the_configuration(): void
+    {
+        $this->get(route('home'))->assertOk()->assertSee('par mois')->assertDontSee('tous les');
+
+        config()->set('billing.subscription.period_months', 3);
+
+        $this->get(route('home'))->assertOk()->assertSee("tous les 3\u{00A0}mois")->assertDontSee('par mois');
+    }
+
+    public function test_the_page_does_not_promise_a_source_under_every_answer(): void
+    {
+        $this->get(route('home'))
+            ->assertOk()
+            ->assertDontSee('chaque réponse indique')
+            ->assertSee('ceux que l’assistant cite, ou à défaut ceux qu’il a consultés');
+    }
+
+    public function test_the_theme_picker_can_say_that_the_choice_was_not_saved(): void
+    {
+        $this->get(route('home'))->assertOk()->assertSee('data-theme-status', false);
+    }
+
     public function test_the_footer_names_the_fictional_seller_and_says_it_is_a_demonstration(): void
     {
         config()->set('billing.seller.name', 'Vendeur d’essai (société fictive)');

@@ -21,7 +21,7 @@
         <div class="min-w-0">
             <h1 id="hero-title" class="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">Posez vos questions à vos propres documents</h1>
             <p class="mt-4 text-base leading-relaxed text-ink-soft">
-                {{ config('app.name') }} est l’assistant documentaire des PME. Déposez vos procédures, contrats et devis, puis interrogez-les en français&nbsp;: chaque réponse indique les passages sur lesquels elle s’appuie.
+                {{ config('app.name') }} est l’assistant documentaire des PME. Déposez vos procédures, contrats et devis, puis interrogez-les en français&nbsp;: les réponses renvoient aux passages de vos documents, pour que vous puissiez les vérifier.
             </p>
 
             <div class="mt-8 flex flex-col gap-3 sm:flex-row">
@@ -73,7 +73,7 @@
                 @foreach ([
                     ['title' => 'Déposez vos documents', 'text' => "Fichiers PDF, DOCX ou TXT, {$maxUploadSize} au plus par fichier. Les PDF scannés (des images de pages) ne sont pas lus."],
                     ['title' => 'Posez votre question', 'text' => "Écrivez comme à un collègue. La réponse s’écrit en direct\u{00A0}; elle peut mettre près d’une minute à commencer (davantage si d’autres questions sont en cours), car l’IA tourne sur notre propre serveur."],
-                    ['title' => 'Vérifiez la réponse', 'text' => "Les passages cités sont affichés sous la réponse. L’assistant peut se tromper\u{00A0}: les sources servent à le contrôler."],
+                    ['title' => 'Vérifiez la réponse', 'text' => "Ouvrez les passages affichés sous la réponse\u{00A0}: ceux que l’assistant cite, ou à défaut ceux qu’il a consultés. Il peut se tromper, les sources servent à le contrôler."],
                 ] as $step)
                     <li class="min-w-0">
                         <span aria-hidden="true" class="grid size-9 place-items-center rounded-full bg-accent-soft text-sm font-semibold text-accent">{{ $loop->iteration }}</span>
@@ -126,10 +126,10 @@
                 <li class="flex min-w-0 flex-col rounded-card border border-accent bg-surface p-5">
                     <h3 class="text-base font-semibold text-ink">{{ $subscription->label }}</h3>
                     <p class="mt-3 text-2xl font-semibold tabular-nums text-ink">{{ $subscription->formattedPrice() }}
-                        <span class="text-sm font-normal text-muted">par mois</span>
+                        <span class="text-sm font-normal text-muted">{{ $subscriptionPeriod }}</span>
                     </p>
-                    <p class="mt-1 text-sm text-muted">{{ \App\Support\NumberFormat::integer($subscription->requests) }} requêtes par mois, soit environ {{ $subscription->formattedUnitPrice() }} la requête</p>
-                    <p class="mt-3 text-sm text-muted">Quota remis à zéro chaque mois. Résiliable à tout moment.</p>
+                    <p class="mt-1 text-sm text-muted">{{ \App\Support\NumberFormat::integer($subscription->requests) }} requêtes {{ $subscriptionPeriod }}, soit environ {{ $subscription->formattedUnitPrice() }} la requête</p>
+                    <p class="mt-3 text-sm text-muted">Quota remis à zéro à chaque renouvellement. Résiliable à tout moment.</p>
                 </li>
             </ul>
 
