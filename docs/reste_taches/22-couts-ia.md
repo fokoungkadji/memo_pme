@@ -93,9 +93,9 @@ Compte rendu : `docs/comptes-rendus/22.3.md`
 
 ---
 
-## - [ ] 22.4 Graphique par jour et export CSV
+## - [x] 22.4 Graphique par jour et export CSV
 
-État : à faire · Difficulté : moyenne · Dépend de : 22.3
+État : terminée le 29/12/2026, PR #71 · Difficulté : moyenne · Dépend de : 22.3
 
 - Graphique simple de l'évolution par jour (requêtes ou coût) sans nouvelle dépendance, compatible avec la CSP, lisible en clair et en sombre, avec une alternative accessible (tableau ou texte).
 - Export CSV de la période filtrée, protégé contre l'injection de formules (cellules commençant par `=`, `+`, `-`, `@`, tabulation ou retour chariot), encodage lisible par un tableur français.
