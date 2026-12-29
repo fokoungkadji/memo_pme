@@ -118,9 +118,9 @@ Compte rendu : `docs/comptes-rendus/23.4.md`
 
 ---
 
-## - [ ] 23.5 Recette stricte de la tâche 23
+## - [x] 23.5 Recette stricte de la tâche 23
 
-État : à faire · Difficulté : moyenne · Dépend de : 23.1 à 23.4
+État : terminée le 29/12/2026, PR #86 · Difficulté : moyenne · Dépend de : 23.1 à 23.4
 
 - Temps 1 : recette stricte, sans rien corriger, liste numérotée OK/KO avec une capture ou une preuve par KO. S'arrêter et montrer la liste à Bezout.
 - Temps 2 : corrections après son accord, avec un test quand c'est testable, puis rejeu des KO.
