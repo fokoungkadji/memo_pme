@@ -129,6 +129,7 @@ Versions, d'après le [site de la FNFE-MPE](https://fnfe-mpe.org/factur-x/) cons
 - Source de référence : le site de l'UNECE, qui a refusé la consultation automatique (403). Les copies essayées viennent de l'archive Mustang. En 23.3, il faudra télécharger l'archive officielle à la main, ou reprendre ces copies en le notant.
 - Les schémas propres à Factur-X ne sont pas rangés dans le dépôt : leur téléchargement passe par un formulaire et le site de la FNFE-MPE n'indique pas de licence.
 - `schemaValidate` sur la facture du prototype : `true`.
+- **Fait en 23.3** : les copies de l’archive Mustang sont dans `resources/xsd/cii-d16b/`, avec leur provenance et leurs empreintes. Elles n’ont pas été comparées à l’original de l’UNECE.
 
 ### 5.2 Hors application : Schematron et PDF/A
 
@@ -233,6 +234,16 @@ Aucun remboursement n'existe dans l'application : rien n'est à développer. Le
 ### 8.3 Erreur de génération
 
 Le XML et le PDF sont produits ensemble, par le job `GenerateInvoice`, après le paiement. Une erreur ne bloque jamais l'achat : elle est journalisée et rejouée par `billing:generate-missing-invoices`. Un PDF sans son XML n'est pas envoyé pour une facture éligible, afin de ne pas avoir à modifier un document déjà reçu.
+
+Précision du 29/12/2026 (23.3), à appliquer en 23.4 : si le générateur refuse une facture parce qu’un montant ne tombe pas juste, l’achat n’est jamais bloqué. La facture PDF est produite et envoyée quand même, l’erreur est signalée et la génération du XML reste rejouable. Cette règle l’emporte sur la dernière phrase du paragraphe précédent. Un XML produit après l’envoi du PDF ne devra pas modifier ce PDF. Le test de `BillingConfigTest` empêche d’ajouter au catalogue un prix dans ce cas.
+
+### 8.4 Renouvellement sans adresse : pas de XML
+
+Un renouvellement d’un abonné sans adresse de facturation n’a **pas de XML** : sa facture est un PDF simple. Aucun pays n’est supposé. Dès que l’adresse est saisie, les renouvellements **suivants** en ont un, car chacun fige l’adresse du jour. Les factures déjà émises ne changent pas.
+
+### 8.5 Question ouverte avant la 23.4 : fin de la période d’abonnement
+
+Le XML écrit la fin de période payée dans BT-74, comme le PDF (« du 29/12 au 29/01 »), et la période suivante commence ce même jour. EN 16931 lit BT-74 comme le dernier jour inclus : un logiciel comptable verrait ce jour facturé deux fois. Soit on garde cette écriture, soit le XML et le PDF indiquent la veille. Non tranché.
 
 ## 9. La réforme française
 

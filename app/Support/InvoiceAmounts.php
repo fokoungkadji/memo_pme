@@ -52,6 +52,17 @@ final readonly class InvoiceAmounts
     }
 
     /**
+     * EN 16931 calcule la TVA sur le HT : arrondi(HT × taux) doit redonner la TVA, sinon la
+     * facture électronique ne tombe pas juste (docs/facturation.md, § 6).
+     */
+    public function matchesEn16931Rounding(): bool
+    {
+        $vat = intdiv($this->subtotalCents * $this->vatRateBasisPoints + intdiv(self::BASIS_POINTS, 2), self::BASIS_POINTS);
+
+        return $vat === $this->vatCents;
+    }
+
+    /**
      * Taux affiché en français : « 20 % », « 5,5 % ».
      */
     public function vatRateLabel(): string

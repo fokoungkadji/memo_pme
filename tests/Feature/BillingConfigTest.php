@@ -55,10 +55,7 @@ class BillingConfigTest extends TestCase
 
     private function fallsExactly(int $priceCents): bool
     {
-        $rate = (int) config('billing.vat_rate_bp');
-        $subtotal = InvoiceAmounts::fromGross($priceCents, $rate)->subtotalCents;
-
-        return $subtotal + intdiv($subtotal * $rate + 5000, 10000) === $priceCents;
+        return InvoiceAmounts::fromGross($priceCents, (int) config('billing.vat_rate_bp'))->matchesEn16931Rounding();
     }
 
     public function test_offer_ids_are_unique(): void
