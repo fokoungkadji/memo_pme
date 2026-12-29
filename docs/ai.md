@@ -1062,4 +1062,32 @@ Page `/administration/couts-ia` (route `admin.ai-costs.index`, composant `Livewi
 
 Tests : `tests/Feature/Admin/AiCostReportTest.php` (totaux, coût vide, bornes de période autour du changement d'heure, filtres, jokers `%` et `_`, jours, modèles, comptes) et `AiCostPageTest.php` (accès, période, filtres, libellés de coût, pagination, aucun contenu de message, nombre de requêtes SQL).
 
-Limites : pas encore de graphique ni d'export (tâche 22.4) ; le regroupement par jour lit au plus ~8 800 lignes d'heures pour un an ; pas d'index sur `model` ni `status` (volume faible, à mesurer si la table grossit).
+Limites : le graphique et l'export sont décrits au § 28 ; le regroupement par jour lit au plus ~8 800 lignes d'heures pour un an ; pas d'index sur `model` ni `status` (volume faible, à mesurer si la table grossit).
+
+## 28. Graphique par jour et export CSV des coûts (tâche 22.4)
+
+Sur la page `/administration/couts-ia`. **Aucune migration, aucune variable d'environnement.**
+
+### Graphique
+
+- **`App\Support\AiCostChart`** calcule la géométrie à partir de `AiCostReport::byDay()` (tous les jours de la période, zéro compris, en jours de Paris) ; le composant `<x-admin.day-chart>` dessine un SVG côté serveur. Aucun JavaScript, aucun `style=""` : la CSP les bloque, et les couleurs viennent de classes (`fill-accent`, `stroke-line`…) qui suivent le thème clair ou sombre sans nouvelle variable `--mp-*`.
+- **Mesure** : « Coût » par défaut, ou « Requêtes » (boutons `aria-pressed`, paramètre d'adresse `mesure`, enum `CostChartMetric` ; toute autre valeur retombe sur le coût).
+- **Un jour sans coût connu n'est jamais dessiné comme 0** : barre en pointillés de hauteur fixe, avec la légende « Ce n'est pas un jour à 0 € ». Un jour dont le coût est estimé à partir du texte, ou partiel, porte un astérisque. Si aucun jour n'a de coût connu, l'axe ne montre aucun montant.
+- **Échelle** : repères ronds (1, 2 ou 5 fois une puissance de dix), quatre intervalles, montants en entiers (micro-euros) ; seules les positions sont des nombres à virgule.
+- **Alternative accessible** : le SVG est une image (`role="img"`) décrite par un résumé (période, total, jour le plus élevé) ; le tableau « Par jour » donne les mêmes valeurs et un lien y renvoie. Le cadre défile (focalisable) sous 40 rem de large au lieu de rétrécir le texte : à 375 px on voit d'abord les jours les plus anciens.
+- Mention permanente : génération seulement (embeddings non comptés), estimation et non facture.
+
+### Export CSV
+
+- **Route** `GET /administration/couts-ia/export` (`admin.ai-costs.export`, `AdminExportAiCostsController`) : groupe `can:access-admin`, Gate redemandé dans le contrôleur, limiteur nommé `ai-cost-export` (6 par minute et par administrateur).
+- **Mêmes critères que la page** : `App\Services\AiCostFilterReader` (extrait de `AiCostIndex`) lit `du`, `au`, `utilisateur`, `compte`, `modele`, `statut` pour la page et pour l'export ; le lien « Exporter en CSV » reprend les valeurs affichées. Une valeur invalide est ignorée comme sur la page, une valeur donnée en tableau (`?du[]=`) compte pour vide.
+- **Colonnes** : date (heure de Paris), identifiant du compte, email, modèle, statut, tokens en entrée, tokens en sortie, coût estimé (€), état du coût. **Pas de nom** (minimisation), jamais de question ni de réponse. Un coût ou des tokens inconnus : cellule vide, jamais 0.
+- **Format pour un tableur français** : marque d'ordre des octets UTF-8, séparateur « ; », virgule décimale avec six décimales fixes et sans séparateur de milliers (`MicroEuros::plain()`, exact depuis les micro-euros), fins de ligne CRLF. Ouvert dans LibreOffice (locale française) : 9 colonnes sur chaque ligne, coût reconnu comme nombre.
+- **`App\Support\CsvCell::text()`** : une cellule de texte qui commence par `=`, `+`, `-`, `@`, une tabulation ou un retour chariot reçoit une apostrophe devant (injection de formules) ; une cellule qui contient « ; », un guillemet ou un saut de ligne est entre guillemets, les guillemets internes doublés. Les nombres sont formatés par le code et ne passent pas par là. L'apostrophe reste visible dans le tableur (un email `+alice@…` s'affiche `'+alice@…`) : c'est le prix de la protection.
+- **Taille** : lecture par paquets de 500 (`AiCostReport::exportRows()`, `lazyById`), comptes chargés en une requête par paquet, mémoire constante ; au-delà de 100 000 lignes l'export est refusé (redirection vers la page avec un message, et la page remplace le bouton par l'explication) plutôt que tronqué en silence. Ordre : celui de l'enregistrement.
+- **Journal** : `admin.ai_costs_exported` (administrateur et IP, ni filtres ni nombre de lignes), écrit avant l'envoi des données ; rien n'est écrit pour un refus. Voir `docs/security.md` § 16.
+- Nom du fichier : `couts-ia_AAAA-MM-JJ_AAAA-MM-JJ.csv` (la période, aucune saisie libre). En-têtes : `text/csv; charset=UTF-8`, `Cache-Control: no-store`.
+
+Tests : `tests/Unit/CsvCellTest.php`, `tests/Unit/AiCostChartTest.php`, `tests/Feature/Admin/AiCostExportTest.php` (contenu, formules, modèle avec « ; » et « " », filtres, accès, limiteur, journal, plafond, nombre de requêtes), `tests/Feature/Admin/AiCostChartPageTest.php`.
+
+Limites : à 375 px le graphique s'ouvre sur les jours les plus anciens (il faut le faire défiler) ; pas d'export des regroupements (seulement les lignes) ; un fichier déjà téléchargé échappe à l'application (voir la sécurité).
