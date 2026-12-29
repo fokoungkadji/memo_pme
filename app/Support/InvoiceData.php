@@ -131,11 +131,14 @@ final readonly class InvoiceData
     }
 
     /**
-     * Période facturée d'un abonnement : elle finit à `expires_at` (fin de la période
-     * payée). Un renouvellement commence là où finissait la période précédente du compte,
-     * et non à l'heure où la tâche planifiée l'a payé (souvent après cette fin). Sans
-     * période précédente dans le mois qui précède le paiement (premier abonnement, ou
-     * reprise après une interruption), la période commence au paiement.
+     * Période facturée d'un abonnement, dernier jour inclus (EN 16931, BT-74) : elle finit la
+     * veille du jour où `expires_at` tombe à Paris, car la période suivante commence ce jour-là.
+     * La durée réelle de l'abonnement reste `expires_at`.
+     *
+     * Un renouvellement commence là où finissait la période précédente du compte, et non à
+     * l'heure où la tâche planifiée l'a payé (souvent après cette fin) : il se reconnaît à sa
+     * fin, une période exactement après la précédente. Un premier abonnement ou un
+     * réabonnement commence au paiement.
      *
      * @return array{CarbonImmutable, CarbonImmutable}|null
      */
@@ -146,18 +149,22 @@ final readonly class InvoiceData
         }
 
         $paidAt = CarbonImmutable::instance($purchase->paid_at);
+        $endsAt = CarbonImmutable::instance($purchase->expires_at);
+        $months = (int) config('billing.subscription.period_months');
         $previousEnd = $purchase->user_id === null ? null : Purchase::query()
             ->where('user_id', $purchase->user_id)
             ->where('type', PurchaseType::Subscription)
             ->where('status', PaymentStatus::Paid)
             ->whereKeyNot($purchase->getKey())
             ->where('expires_at', '<=', $paidAt)
-            ->where('expires_at', '>', $paidAt->subMonthsNoOverflow((int) config('billing.subscription.period_months')))
+            ->where('expires_at', '>', $paidAt->subMonthsNoOverflow($months))
             ->max('expires_at');
 
-        $start = is_string($previousEnd) ? CarbonImmutable::parse($previousEnd, 'UTC') : $paidAt;
+        $previousEnd = is_string($previousEnd) ? CarbonImmutable::parse($previousEnd, 'UTC') : null;
+        $isRenewal = $previousEnd !== null && $previousEnd->addMonthsNoOverflow($months)->getTimestamp() === $endsAt->getTimestamp();
+        $lastDay = $endsAt->setTimezone((string) config('app.display_timezone'))->subDay()->utc();
 
-        return [$start, CarbonImmutable::instance($purchase->expires_at)];
+        return [$isRenewal ? $previousEnd : $paidAt, $lastDay];
     }
 
     /**

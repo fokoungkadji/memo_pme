@@ -102,7 +102,7 @@
           <udt:DateTimeString format="102">20261229</udt:DateTimeString>
         </ram:StartDateTime>
         <ram:EndDateTime>
-          <udt:DateTimeString format="102">20270129</udt:DateTimeString>
+          <udt:DateTimeString format="102">20270128</udt:DateTimeString>
         </ram:EndDateTime>
       </ram:BillingSpecifiedPeriod>
       <ram:SpecifiedTradeSettlementHeaderMonetarySummation>
