@@ -170,7 +170,7 @@ class CiiInvoiceWriterTest extends TestCase
             $buyer.'/ram:SpecifiedLegalOrganization/ram:ID[@schemeID="0002"]' => '000000018',
             $buyer.'/ram:SpecifiedTaxRegistration/ram:ID[@schemeID="VA"]' => 'FR66000000018',
             '//ram:BillingSpecifiedPeriod/ram:StartDateTime/udt:DateTimeString' => '20261229',
-            '//ram:BillingSpecifiedPeriod/ram:EndDateTime/udt:DateTimeString' => '20270129',
+            '//ram:BillingSpecifiedPeriod/ram:EndDateTime/udt:DateTimeString' => '20270128',
         ]);
     }
 

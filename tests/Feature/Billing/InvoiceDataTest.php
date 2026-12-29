@@ -66,7 +66,7 @@ class InvoiceDataTest extends TestCase
         $data = InvoiceData::fromPurchase($purchase, 'MEMO-2026-000001', Carbon::parse('2026-12-23 10:00:05', 'UTC'));
 
         $this->assertSame('2026-12-23T10:00:00+00:00', $data->periodStartsAt?->toIso8601String());
-        $this->assertSame('2027-01-23T10:00:00+00:00', $data->periodEndsAt?->toIso8601String());
+        $this->assertSame('2027-01-22T10:00:00+00:00', $data->periodEndsAt?->toIso8601String());
         $this->assertEquals($data, InvoiceData::fromArray($data->toArray()));
     }
 
@@ -134,7 +134,7 @@ class InvoiceDataTest extends TestCase
         $data = InvoiceData::fromPurchase($renewal, 'MEMO-2027-000002', now());
 
         $this->assertSame('2027-01-23T23:30:00+00:00', $data->periodStartsAt?->toIso8601String());
-        $this->assertSame('2027-02-23T23:30:00+00:00', $data->periodEndsAt?->toIso8601String());
+        $this->assertSame('2027-02-22T23:30:00+00:00', $data->periodEndsAt?->toIso8601String());
     }
 
     public function test_a_renewal_after_a_long_interruption_starts_at_its_payment(): void

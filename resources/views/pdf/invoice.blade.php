@@ -7,7 +7,8 @@
     $soldOn = $invoice->soldAt->timezone($timezone)->format('d/m/Y');
     $money = fn (int $cents): string => Money::format($cents, $invoice->currency);
     // La police du PDF n'a pas d'emoji : ils deviennent « ? » (App\Support\PdfText).
-    $text = PdfText::clean(...);
+    // Le rendu du PDF fournit une version qui connaît aussi les caractères absents de la police.
+    $text ??= PdfText::clean(...);
     // Mention figée avec la facture ; les plus anciennes lisent la configuration.
     $notice = $invoice->note ?? config('billing.invoices.demo_notice');
 @endphp

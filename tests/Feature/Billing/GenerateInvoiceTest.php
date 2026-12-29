@@ -10,7 +10,6 @@ use App\Models\Purchase;
 use App\Models\User;
 use App\Services\InvoiceService;
 use App\Services\PurchaseService;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -101,7 +100,7 @@ class GenerateInvoiceTest extends TestCase
 
         $this->assertDatabaseCount('invoices', 1);
         $this->assertCount(1, $this->sentEmails());
-        $this->assertCount(1, Storage::disk((string) config('billing.invoices.disk'))->allFiles());
+        $this->assertCount(2, Storage::disk((string) config('billing.invoices.disk'))->allFiles(), 'Un PDF et son XML.');
     }
 
     public function test_a_subscription_renewal_gets_its_own_invoice(): void
@@ -134,7 +133,7 @@ class GenerateInvoiceTest extends TestCase
     public function test_a_pdf_failure_is_logged_and_does_not_undo_the_payment(): void
     {
         Log::spy();
-        Pdf::shouldReceive('loadView')->andThrow(new RuntimeException('Échec simulé du PDF'));
+        $this->app->bind('dompdf.wrapper', fn () => throw new RuntimeException('Échec simulé du PDF'));
         $purchase = $this->pendingPurchase();
 
         $paid = app(PurchaseService::class)->complete($purchase);

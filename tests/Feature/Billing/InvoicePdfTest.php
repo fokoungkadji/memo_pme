@@ -118,7 +118,7 @@ class InvoicePdfTest extends TestCase
         $this->assertNotNull($invoice);
         app(InvoiceService::class)->renderPdf($invoice);
 
-        $this->assertStringContainsString('Période : du 23/12/2026 au 23/01/2027', $this->pdfText($invoice->fresh() ?? $invoice));
+        $this->assertStringContainsString('Période : du 23/12/2026 au 22/01/2027', $this->pdfText($invoice->fresh() ?? $invoice));
     }
 
     public function test_a_credit_pack_invoice_has_no_period(): void

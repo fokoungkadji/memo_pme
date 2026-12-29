@@ -13,7 +13,7 @@ use Illuminate\Support\Carbon;
 /**
  * Facture émise pour un achat payé (tâche 16). Aucun champ n'est assignable en masse : le
  * serveur l'écrit en entier à la création (`InvoiceService::issue()`, `forceFill`), puis
- * seuls `pdf_path`, `xml_path` et `emailed_at` peuvent encore changer : une facture est immuable.
+ * seules les colonnes de `MUTABLE_COLUMNS` peuvent encore changer : une facture est immuable.
  *
  * @property string $number
  * @property Carbon $issued_at
@@ -25,6 +25,8 @@ use Illuminate\Support\Carbon;
  * @property array<string, mixed> $data
  * @property string|null $pdf_path
  * @property string|null $xml_path
+ * @property Carbon|null $xml_failed_at
+ * @property int $xml_attempts
  * @property Carbon|null $emailed_at
  * @property int $email_attempts
  *
@@ -36,12 +38,12 @@ class Invoice extends Model
     use HasFactory;
 
     /**
-     * Colonnes qui peuvent changer après l'émission (les fichiers produits ensuite, la date
-     * d'envoi de l'email et le nombre d'essais d'envoi), avec la date de dernière mise à jour.
+     * Colonnes qui peuvent changer après l'émission (les fichiers produits ensuite, l'échec
+     * et les essais du XML, la date d'envoi de l'email et le nombre d'essais d'envoi), avec la date de dernière mise à jour.
      *
      * @var list<string>
      */
-    private const array MUTABLE_COLUMNS = ['pdf_path', 'xml_path', 'emailed_at', 'email_attempts', 'updated_at'];
+    private const array MUTABLE_COLUMNS = ['pdf_path', 'xml_path', 'xml_failed_at', 'xml_attempts', 'emailed_at', 'email_attempts', 'updated_at'];
 
     protected static function booted(): void
     {
@@ -64,6 +66,8 @@ class Invoice extends Model
         return [
             'issued_at' => 'datetime',
             'emailed_at' => 'datetime',
+            'xml_failed_at' => 'datetime',
+            'xml_attempts' => 'integer',
             'data' => 'array',
         ];
     }

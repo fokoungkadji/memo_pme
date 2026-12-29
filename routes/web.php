@@ -77,6 +77,9 @@ Route::middleware(['throttle:60,1', 'auth', 'auth.session', 'active', 'no-store'
         Route::get('/credits/factures/{purchase}', DownloadInvoiceController::class)
             ->where('purchase', $documentId)
             ->name('credits.invoice');
+        Route::get('/credits/factures/{purchase}/xml', [DownloadInvoiceController::class, 'xml'])
+            ->where('purchase', $documentId)
+            ->name('credits.invoice.xml');
 
         // Assistant (tâche 21) : une conversation neuve, ou une conversation existante (404 si elle
         // n'appartient pas au compte). Le chat ne rend que les conversations de l'utilisateur connecté.
@@ -105,6 +108,9 @@ Route::middleware(['throttle:60,1', 'auth', 'auth.session', 'active', 'no-store'
             Route::get('/achats/{purchase}/facture', AdminDownloadInvoiceController::class)
                 ->where('purchase', $documentId)
                 ->name('purchases.invoice');
+            Route::get('/achats/{purchase}/facture/xml', [AdminDownloadInvoiceController::class, 'xml'])
+                ->where('purchase', $documentId)
+                ->name('purchases.invoice.xml');
             Route::get('/tarifs-ia', Admin\AiPricingIndex::class)->name('ai-pricing.index');
             Route::get('/couts-ia', Admin\AiCostIndex::class)->name('ai-costs.index');
             // Export CSV des coûts IA (tâche 22.4) : données personnelles, limite de débit propre et journal.

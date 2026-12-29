@@ -11,6 +11,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Tests\Feature\ChecksSchemaIsRestored;
 use Tests\Feature\TruncatesTablesAfterEach;
 use Tests\TestCase;
 
@@ -21,6 +22,7 @@ use Tests\TestCase;
  */
 class AiPricingMigrationTest extends TestCase
 {
+    use ChecksSchemaIsRestored;
     use DatabaseTruncation, TruncatesTablesAfterEach;
 
     private const MIGRATIONS = [

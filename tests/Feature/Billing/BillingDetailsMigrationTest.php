@@ -9,6 +9,7 @@ use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Tests\Feature\ChecksSchemaIsRestored;
 use Tests\Feature\TruncatesTablesAfterEach;
 use Tests\TestCase;
 
@@ -18,6 +19,7 @@ use Tests\TestCase;
  */
 class BillingDetailsMigrationTest extends TestCase
 {
+    use ChecksSchemaIsRestored;
     use DatabaseTruncation, TruncatesTablesAfterEach;
 
     private const MIGRATION = 'database/migrations/2026_12_29_180000_add_billing_details_to_users_and_purchases.php';

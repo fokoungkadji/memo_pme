@@ -8,7 +8,6 @@ use App\Models\Invoice;
 use App\Models\Purchase;
 use App\Models\User;
 use App\Services\InvoiceService;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
@@ -140,7 +139,7 @@ class GenerateMissingInvoicesCommandTest extends TestCase
     public function test_the_sync_option_reports_a_failure_and_goes_on_with_the_next_purchase(): void
     {
         $this->oldPaidPurchase();
-        Pdf::shouldReceive('loadView')->andThrow(new RuntimeException('Échec simulé du PDF'));
+        $this->app->bind('dompdf.wrapper', fn () => throw new RuntimeException('Échec simulé du PDF'));
 
         $this->artisan('billing:generate-missing-invoices', ['--sync' => true])
             ->expectsOutputToContain('1 facture en échec')

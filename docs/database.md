@@ -154,7 +154,9 @@ erDiagram
         char currency
         json data "copie figée : vendeur, client, ligne, totaux"
         string pdf_path "nullable, disque privé invoices"
-        string xml_path "nullable, tâche 23"
+        string xml_path "nullable, XML de la facture électronique"
+        timestamp xml_failed_at "nullable, échec du XML : le PDF remis est simple"
+        tinyint xml_attempts "essais du XML, abandon au maximum"
         timestamp emailed_at "nullable"
         tinyint email_attempts "essais d'envoi ratés, abandon au maximum"
     }

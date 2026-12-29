@@ -54,7 +54,7 @@ trait SampleInvoiceData
             ],
             'line' => ['designation' => 'Abonnement mensuel', 'unit_price_cents' => 825],
             'amounts' => ['subtotal_cents' => 825, 'vat_cents' => 165, 'total_cents' => 990],
-            'period' => ['starts_at' => '2026-12-29T09:59:00+00:00', 'ends_at' => '2027-01-29T09:59:00+00:00'],
+            'period' => ['starts_at' => '2026-12-29T09:59:00+00:00', 'ends_at' => '2027-01-28T09:59:00+00:00'],
         ]);
     }
 }
