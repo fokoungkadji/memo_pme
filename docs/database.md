@@ -111,7 +111,10 @@ erDiagram
         string model
         int input_tokens "nullable"
         int output_tokens "nullable"
-        decimal estimated_cost "nullable, tâche 22"
+        decimal estimated_cost "obsolète, toujours vide, retirée à la tâche 22.5"
+        bigint estimated_cost_micros "nullable, micro-euros, génération seulement"
+        string cost_status "computed, estimated, no_price, no_tokens"
+        bigint ai_pricing_id FK "nullable, prix appliqué"
         string status "issue de la réponse"
         int duration_ms "nullable"
         int first_token_ms "nullable"
@@ -119,9 +122,10 @@ erDiagram
     }
     ai_pricing {
         bigint id PK
-        string model UK
-        decimal input_price_per_million
-        decimal output_price_per_million
+        string model "un prix par date d'effet"
+        int input_price_micros "micro-euros par million de tokens"
+        int output_price_micros "micro-euros par million de tokens"
+        timestamp effective_from
     }
     purchases {
         bigint id PK

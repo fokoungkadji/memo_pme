@@ -960,3 +960,85 @@ Sous chaque réponse enregistrée, le chat montre les sources que le texte cite.
   les garder dans une constante AVANT l'attente (`showMore`, `submit`, `retry`, renommage, copie du jeton).
 - **Limites connues, non corrigées** : (f) une réponse arrêtée est enregistrée une vingtaine de secondes après que la personne a quitté la page, et son texte
   partiel peut être minuscule ; (g) le modèle ajoute parfois un « [1] » parasite en fin de réponse, ou la phrase de refus à une bonne réponse (§ 21).
+
+## 26. Coûts IA : grille tarifaire et calcul du coût (tâche 22.1)
+
+**Ce que c'est, et ce que ce n'est pas.** L'IA tourne entièrement sur la VM de l'application (Ollama) : il n'y a aucune facture par requête. Le coût affiché est donc une **estimation** :
+ce que coûterait le calcul si on le payait au tarif d'une VM louée de taille comparable. Il sert à comparer les comptes et les modèles entre eux, pas à facturer quelqu'un.
+**C'est le coût de la génération seulement** : les embeddings (la recherche et l'indexation) ne sont pas comptés (voir plus bas), et c'est ce que l'écran d'administration devra écrire.
+
+### La grille
+
+Table `ai_pricing` (modèle `AiPricing`) : une ligne par modèle et par date d'effet, avec un prix d'entrée et un prix de sortie.
+
+| Colonne | Contenu |
+|---|---|
+| `model` | nom du modèle, rangé sans casse ni étiquette `:latest` (`llama3.2:latest` et `llama3.2` sont le même modèle) |
+| `input_price_micros`, `output_price_micros` | **micro-euros pour un million de tokens**, en entiers (430 000 = 0,43 € le million) |
+| `effective_from` | date d'effet (UTC) : le prix s'applique aux requêtes enregistrées à partir de cet instant |
+
+- **Aucun nombre à virgule** : tout est en entiers (prix, tokens, coût en micro-euros). Le coût d'une requête est `(tokens d'entrée × prix d'entrée + tokens de sortie × prix de sortie) ÷ 1 000 000`,
+  **arrondi une seule fois, à la fin**, à l'entier le plus proche (la moitié vers le haut). Arrondir chaque terme fausserait la somme (0,4 + 0,4 µ€ = 0,8, soit 1 µ€ et non 0). Un dépassement de capacité est refusé (exception), jamais un nombre flottant.
+- **Une ligne ne se modifie ni ne se supprime jamais** (`ImmutableAiPricingException`) : modifier un prix ajoute une ligne avec une nouvelle date d'effet, l'ancienne reste. Le prix en vigueur à une date est la ligne
+  la plus récente dont la date d'effet est passée (`AiPriceList::priceFor()`, une requête) ; une ligne qui ne commence que plus tard n'est pas encore appliquée. À date égale, la dernière ajoutée gagne (une correction).
+- **Le coût est calculé et enregistré à l'écriture de la réponse** (`AnswerRecorder`), au prix en vigueur à ce moment, avec la ligne de la grille qui a servi (`ai_requests.ai_pricing_id`).
+  Modifier la grille ensuite ne change jamais un coût passé.
+- L'écran d'administration de la grille viendra à la tâche 22.2 ; d'ici là, une ligne se crée par une migration (la grille initiale est insérée par celle de la tâche 22.1, donc par le déploiement normal).
+
+### Les prix par défaut, et d'où ils viennent
+
+Hypothèse : une VM louée de taille comparable (4 vCPU, sans GPU) coûte de l'ordre de **20 € par mois**, soit 20 ÷ 2 592 000 s ≈ **7,7 µ€ par seconde**. La VM réelle est fournie par l'EPITA : ce chiffre n'est **pas une facture**,
+c'est un ordre de prix de marché. Il suppose une machine **occupée à 100 %** : c'est donc un coût *minimum* par seconde de calcul, réparti ici sur les seules secondes où la machine travaille réellement pour une question.
+Il se modifie dans la grille (tâche 22.2). On le divise par les débits mesurés sur la VM de production (tâches 18.1 et 20.8) :
+
+| Modèle | Entrée (lecture du prompt) | Sortie (écriture de la réponse) |
+|---|---|---|
+| `llama3.2` | 7,7 ÷ 18 tokens/s ≈ 0,43 µ€ par token, soit **430 000** µ€ le million (0,43 €) | 7,7 ÷ 5 tokens/s ≈ 1,54 µ€ par token, soit **1 540 000** µ€ le million (1,54 €) |
+| `qwen2.5:1.5b` (secours) | **215 000** (mesuré deux fois plus rapide) | **770 000** |
+
+Date d'effet de la grille initiale : le 1er janvier 2026, pour que les requêtes déjà enregistrées (tâche 22.5) trouvent un prix en vigueur à leur date.
+
+**Pourquoi pas le prix public d'un modèle cloud ?** Il n'a aucun lien avec ce que coûte *cette* installation, et je n'ai pas de tarif vérifiable à citer. Un coût tiré du temps de calcul se vérifie : on peut refaire la division.
+**Ordre de grandeur** : une question type (1 150 tokens en entrée, 45 en sortie) coûte 1 150 × 0,43 + 45 × 1,54 ≈ **564 µ€** (0,000564 €). Le temps réel de la machine pour cette même question (une cinquantaine de secondes) donnerait environ 420 µ€ :
+l'estimation est volontairement un peu au-dessus, parce que les tokens du début de prompt qu'Ollama réutilise d'une question à l'autre (§ 22, environ 400 tokens) sont comptés comme s'ils avaient été lus.
+
+### Les quatre états du coût (`ai_requests.cost_status`)
+
+| État | Quand | Coût (`estimated_cost_micros`) |
+|---|---|---|
+| `computed` | les deux compteurs de tokens ont été lus dans la réponse de l'API | calculé |
+| `estimated` | l'API n'a pas donné de compteurs (réponse arrêtée ou coupée) **mais du texte est arrivé** | estimé, marqué comme tel |
+| `no_tokens` | un prix existe, mais ni tokens lus ni texte (échec, arrêt avant le premier mot) | vide |
+| `no_price` | aucun prix en vigueur pour ce modèle à cette date | vide, signalé |
+| (vide) | ligne antérieure à cette tâche, ou calcul en panne | vide |
+
+- **Réponse arrêtée ou coupée avec du texte** : le modèle a forcément lu tout le prompt et écrit ce texte. Les tokens sont estimés avec `PromptTokenEstimator` (octets ÷ 2,5, volontairement pessimiste : 20 à 35 % de trop, § 16) pour le prompt envoyé et pour le texte reçu.
+  Les colonnes `input_tokens` et `output_tokens` restent **vides** : elles ne contiennent que ce que l'API a dit ; l'estimation ne sert qu'au coût, et `cost_status = estimated` le dit.
+- **Réponse sans aucun texte** : on ne sait pas si le modèle a travaillé (refus de connexion, disjoncteur ouvert, arrêt immédiat). Rien n'est inventé : coût vide.
+- **Modèle sans prix** : la réponse est enregistrée normalement, le coût reste vide avec `no_price`. L'utilisateur ne voit jamais d'erreur ; `php artisan ai:check` (même `--quick`) affiche `INFO Modèle sans prix` quand le modèle configuré n'a pas de prix.
+  Si les deux sont possibles, `no_price` l'emporte (sans prix, ni tokens lus ni estimés ne donnent un montant).
+- **Un seul compteur sur deux** (entrée sans sortie) n'est pas un compteur : coût estimé si du texte est arrivé, vide sinon. Mieux vaut vide que faux de moitié.
+- **Une panne du calcul** (base illisible, dépassement) est rapportée par `report()` et laisse le coût vide : elle ne fait jamais perdre la réponse ni échouer la question.
+
+### Les embeddings ne sont pas comptés
+
+Mesure faite en local (`nomic-embed-text`, corpus de démonstration, 29/12/2026) :
+
+- **Ollama donne bien leurs tokens** : `/api/embed` rend `prompt_eval_count`, et pour un lot c'est la somme (deux textes de 11 et 20 tokens : 31 pour le lot). L'adaptateur le lit déjà (`EmbeddingResult::$inputTokens`).
+- **Une question** : de 16 à 45 tokens (préfixe `search_query:` compris), 27 en moyenne, sur les 47 questions du corpus ; contre environ 1 150 tokens pour le prompt de génération, soit environ 2 % des tokens traités, et un temps de calcul bien plus court (moins d'une seconde, contre une cinquantaine de secondes).
+- **L'indexation** : 120 morceaux pour les 24 documents lisibles du corpus (le scan est refusé), **15 829 tokens** en tout, 132 par morceau (3,14 caractères par token). Elle se paie une seule fois par document (et à chaque réindexation).
+
+**Décision** : ne pas les compter. Ils ne représentent que quelques pour cent du coût d'une question ; l'indexation n'est pas une requête de l'utilisateur (aucune ligne `ai_requests` à laquelle la rattacher, et un document indexé sert à toutes ses questions) ;
+compter les embeddings demanderait une colonne de plus, un prix par modèle d'embedding et une règle d'imputation de l'indexation, pour un écart qui reste sous la précision de l'hypothèse de prix. Appliquer le prix de `llama3.2` aux embeddings serait faux (un modèle d'embedding est bien plus petit).
+**Partout où le coût est affiché (documentation, API, écran d'administration), il faut écrire que c'est le coût de la génération seulement.** Un test (`AnswerRecordingCostTest`) vérifie qu'une question ne crée qu'une ligne `ai_requests`, pour le modèle de génération.
+Si un jour il faut les compter, la colonne pourrait être `embedding_tokens` dans `ai_requests` pour la question ; l'indexation resterait un poste à part.
+
+### Limites
+
+- L'hypothèse de 20 € par mois et les débits sont des estimations : ils se règlent dans la grille.
+- Les tokens estimés d'une réponse arrêtée sont pessimistes (20 à 35 % de trop sur le texte), et ne distinguent pas la part du prompt réutilisée par Ollama.
+- Les lignes enregistrées avant cette tâche ont un coût vide (`cost_status` vide) tant que la commande de la tâche 22.5 ne les a pas calculées.
+- L'ancienne colonne décimale `ai_requests.estimated_cost` n'est plus lue ni écrite et reste vide : elle est gardée pour cette version, parce que le retour arrière du déploiement remet l'ancien code sans annuler les migrations, et que cet ancien code l'écrit. La tâche 22.5 la retire.
+- La colonne `currency` est `EUR` partout : la grille ne gère qu'une monnaie.
+- L'immuabilité d'une ligne de la grille est garantie par le modèle (événements Eloquent) : une requête SQL directe (`DB::table('ai_pricing')`, `AiPricing::query()->update()`) la contournerait. Aucune règle de la base ne l'impose ; la grille ne se modifie que par l'écran de la tâche 22.2 ou une migration.
+- Une panne du calcul laisse `cost_status` vide, comme une ligne d'avant la tâche : seule la ligne du journal d'erreurs (`report()`) la distingue. La commande de la tâche 22.5 recalculera les lignes vides.

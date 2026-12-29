@@ -17,6 +17,7 @@ use App\Ai\Ollama\OllamaLoadedModels;
 use App\Ai\Queue\GenerationQueue;
 use App\Ai\VectorColumnDimension;
 use App\Enums\AiProvider;
+use App\Services\AiPriceList;
 use App\Services\Rag\IndexingStatistics;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
@@ -47,7 +48,7 @@ class CheckAi extends Command
 
     private int $warningCount = 0;
 
-    public function handle(AiConfiguration $configuration, VectorColumnDimension $vectorColumn, IndexingStatistics $indexing): int
+    public function handle(AiConfiguration $configuration, VectorColumnDimension $vectorColumn, IndexingStatistics $indexing, AiPriceList $prices): int
     {
         $this->koCount = 0;
         $this->warningCount = 0;
@@ -57,6 +58,7 @@ class CheckAi extends Command
         $embeddingsProvider = $this->checkConfiguration('Configuration des embeddings', 'embeddings', fn (): AiProvider => $configuration->embeddingsProvider());
         $this->checkVectorColumn($vectorColumn, $embeddingsProvider !== null);
         $this->checkIndexing($indexing);
+        $this->checkPricing($prices);
         $this->reportIgnoredVariables();
 
         if (! $this->option('quick')) {
@@ -160,6 +162,33 @@ class CheckAi extends Command
 
         if ($summary['stalled'] > 0) {
             $this->warning('Indexation sans progrès', $summary['stalled'].' document(s) sans signe de vie depuis plus de '.intdiv(IndexingStatistics::STALL_WARNING_SECONDS, 60).' min (worker arrêté ? voir docs/deploy.md § 9)');
+        }
+    }
+
+    /**
+     * Le modèle de génération configuré a-t-il un prix en vigueur dans la grille (tâche 22.1) ? Sans prix,
+     * les réponses fonctionnent mais leur coût reste vide : une ligne d'information, jamais un échec.
+     * Lecture de la base seulement (aucun appel à l'IA, même sans --quick).
+     */
+    private function checkPricing(AiPriceList $prices): void
+    {
+        $model = (string) config('ai.llm.model');
+
+        if ($model === '') {
+            return;
+        }
+
+        try {
+            $price = $prices->priceFor($model, now());
+        } catch (Throwable $exception) {
+            report($exception);
+            $this->note('Grille tarifaire', 'illisible, base de données inaccessible (détail dans le journal)');
+
+            return;
+        }
+
+        if ($price === null) {
+            $this->note('Modèle sans prix', "{$model} n’a aucun prix en vigueur, le coût de ses requêtes restera vide (voir docs/ai.md § 26)");
         }
     }
 

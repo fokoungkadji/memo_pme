@@ -268,7 +268,7 @@ components:
           example: completed
         input_tokens: { type: [integer, 'null'], description: Vide si la réponse n'est pas allée au bout. }
         output_tokens: { type: [integer, 'null'], description: Vide si la réponse n'est pas allée au bout. }
-        estimated_cost: { type: [string, 'null'], description: Décimal à 6 chiffres après la virgule. Vide tant que le coût n'est pas calculé., example: '0.012345' }
+        estimated_cost: { type: [string, 'null'], description: "Estimation du coût de la génération en euros (les embeddings ne sont pas comptés), décimal à 6 chiffres après la virgule. Vide quand il n'est pas calculable.", example: '0.012345' }
         currency: { type: string, example: EUR }
         created_at: { type: string, format: date-time }
 

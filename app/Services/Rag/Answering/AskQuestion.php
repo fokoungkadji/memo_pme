@@ -176,6 +176,7 @@ class AskQuestion
 
             $context = $context->withPrompt($this->promptBuilder->build($context));
             $progress->sources = $context->sources;
+            $progress->promptTokens = $context->estimatedPromptTokens;
             // Seulement les morceaux transmis au modèle : jamais une source qu'il n'a pas lue.
             yield new SourcesFound($context->sources);
             yield new StageReached(AnswerStage::Generating);
