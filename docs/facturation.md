@@ -241,6 +241,10 @@ Précision du 29/12/2026 (23.3), à appliquer en 23.4 : si le générateur refus
 
 Un renouvellement d’un abonné sans adresse de facturation n’a **pas de XML** : sa facture est un PDF simple. Aucun pays n’est supposé. Dès que l’adresse est saisie, les renouvellements **suivants** en ont un, car chacun fige l’adresse du jour. Les factures déjà émises ne changent pas.
 
+### 8.5 Question ouverte avant la 23.4 : fin de la période d’abonnement
+
+Le XML écrit la fin de période payée dans BT-74, comme le PDF (« du 29/12 au 29/01 »), et la période suivante commence ce même jour. EN 16931 lit BT-74 comme le dernier jour inclus : un logiciel comptable verrait ce jour facturé deux fois. Soit on garde cette écriture, soit le XML et le PDF indiquent la veille. Non tranché.
+
 ## 9. La réforme française
 
 Sources officielles consultées le 29/12/2026 :

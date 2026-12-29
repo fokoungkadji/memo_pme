@@ -46,6 +46,10 @@ class CiiInvoiceWriter
 
     private DOMDocument $document;
 
+    /**
+     * Données obligatoires présentes. Les montants ne sont vérifiés que par `write()`, qui peut
+     * donc encore refuser la facture.
+     */
     public function canGenerate(InvoiceData $invoice): bool
     {
         return $this->missingData($invoice) === [];
