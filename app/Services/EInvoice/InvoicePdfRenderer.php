@@ -12,7 +12,7 @@ use RuntimeException;
  * CII joint). Les deux viennent de la même vue et s'affichent de la même façon.
  *
  * Le mode PDF/A de dompdf est « expérimental » : après toute mise à jour de dompdf, repasser veraPDF
- * et Mustang sur les cas types (docs/facturation.md, § 11).
+ * et Mustang sur les cas types (docs/facturation.md, § 12).
  */
 class InvoicePdfRenderer
 {

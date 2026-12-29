@@ -130,18 +130,20 @@ Quatre niveaux :
    cible (`activity_logs.subject_type`, `subject_id`). L'administrateur ne peut ni
    modifier un document ni télécharger le fichier d'origine.
 
-5. **Factures** (tâche 16) : le PDF est sur le disque privé `invoices` (jamais servi par HTTP ;
+5. **Factures** (tâches 16 et 23.4) : le PDF et le XML sont sur le disque privé `invoices` (jamais servi par HTTP ;
    `EnsureSafeProductionConfig` refuse en production un disque public, servi ou inconnu), sous un
-   nom généré par le serveur (`<année>/<uuid>.pdf`). Un client ne le télécharge que par
-   `credits.invoice`, qui charge l'achat par `$user->purchases()->findOrFail()` (404 pour celui d'un
-   autre compte, administrateur compris) puis contrôle la `PurchasePolicy`. L'administrateur passe
-   par `admin.purchases.invoice` (`can:access-admin`, Gate redemandé), et chaque téléchargement abouti
+   nom généré par le serveur (`<année>/<uuid>.pdf` ou `.xml`). Un client ne les télécharge que par
+   `credits.invoice` et `credits.invoice.xml`, qui chargent l'achat par `$user->purchases()->findOrFail()` (404 pour celui d'un
+   autre compte, administrateur compris) puis contrôlent la `PurchasePolicy`. L'administrateur passe
+   par `admin.purchases.invoice` et `admin.purchases.invoice.xml` (`can:access-admin`, Gate redemandé), et chaque téléchargement abouti
    est journalisé (`admin.invoice_downloaded`, cible = la facture). Une facture est immuable
-   (`Invoice::booted()` refuse toute modification hors `pdf_path`, `xml_path`, `emailed_at`, `email_attempts`) et
+   (`Invoice::booted()` refuse toute modification hors fichiers, essais du XML et envoi de l'email) et
    garde une copie des données : un changement de nom, d'email ou de prix ne la modifie pas. Elle
    survit à la suppression du compte (conservation légale : `purchases.user_id` passe à `NULL`).
    Le texte du PDF et de l'email n'affiche les saisies de l'utilisateur (son nom) que par `{{ }}`.
-   Tests : `DownloadInvoiceTest`, `InvoiceServiceTest`, `ProductionConfigTest`.
+   Un échec de la facture électronique est journalisé avec des identifiants et un code de règle, jamais
+   avec le message d'une erreur inattendue, qui pourrait citer une donnée du client.
+   Tests : `DownloadInvoiceTest`, `FacturXGenerationTest`, `InvoiceServiceTest`, `ProductionConfigTest`.
 
 6. **Lien de validation de l'email** (`verification.verify`, correctif du 23/12/2026) : la route
    ne demande plus d'être connecté. Avant, un lien ouvert depuis un téléphone ou une fenêtre de

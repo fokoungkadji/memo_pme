@@ -23,14 +23,14 @@ Ces décisions ont été validées le 29/12/2026 : voir la [section 10](#10-déc
 | Émission | `app/Services/InvoiceService.php` | Une facture par achat payé, numéro `MEMO-AAAA-000001` continu par année (table `invoice_sequences`) |
 | Copie figée | `app/Support/InvoiceData.php`, colonne `invoices.data` | Vendeur, client, ligne, montants, devise, mode de paiement, période d'abonnement |
 | Montants | `app/Support/InvoiceAmounts.php` | Centimes entiers ; HT tiré du TTC, TVA par différence ; taux en points de base |
-| Immuabilité | `app/Models/Invoice.php` | Seuls `pdf_path`, `xml_path`, `emailed_at` et `email_attempts` peuvent changer |
+| Immuabilité | `app/Models/Invoice.php` | Seuls les fichiers, les essais du XML et l'envoi de l'email peuvent changer |
 | PDF | `resources/views/pdf/invoice.blade.php`, dompdf 3.1.6 | Disque privé `invoices` |
 | Tâches de fond | job `GenerateInvoice`, commande `billing:generate-missing-invoices` | Facture, PDF puis email ; rattrapage toutes les 10 minutes |
 | Téléchargements | `credits.invoice`, `admin.purchases.invoice` | Propriétaire seul (404 sinon) ; admin, avec une ligne au journal |
 | Configuration | `config/billing.php` | Vendeur fictif, TVA 20 %, prix TTC, mode de paiement |
 | Tests | `tests/Feature/Billing/`, `tests/Unit/InvoiceAmountsTest.php` | Émission, numérotation concurrente, PDF, email, droits, migration |
 
-La colonne `invoices.xml_path` existe déjà et reste vide. Aucun flux de remboursement n'existe : le statut `refunded` est prévu dans `PaymentStatus`, mais aucun code de l'application ne l'écrit.
+La colonne `invoices.xml_path` existait déjà ; la 23.4 la remplit. Aucun flux de remboursement n'existe : le statut `refunded` est prévu dans `PaymentStatus`, mais aucun code de l'application ne l'écrit.
 
 ## 3. Champs d'EN 16931
 
@@ -241,9 +241,13 @@ Précision du 29/12/2026 (23.3), à appliquer en 23.4 : si le générateur refus
 
 Un renouvellement d’un abonné sans adresse de facturation n’a **pas de XML** : sa facture est un PDF simple. Aucun pays n’est supposé. Dès que l’adresse est saisie, les renouvellements **suivants** en ont un, car chacun fige l’adresse du jour. Les factures déjà émises ne changent pas.
 
-### 8.5 Question ouverte avant la 23.4 : fin de la période d’abonnement
+### 8.5 Fin de la période d’abonnement : la veille
 
-Le XML écrit la fin de période payée dans BT-74, comme le PDF (« du 29/12 au 29/01 »), et la période suivante commence ce même jour. EN 16931 lit BT-74 comme le dernier jour inclus : un logiciel comptable verrait ce jour facturé deux fois. Soit on garde cette écriture, soit le XML et le PDF indiquent la veille. Non tranché.
+Décidé le 29/12/2026, fait en 23.4. EN 16931 lit BT-74 comme le dernier jour inclus : la facture d’un abonnement du 29/12 au 29/01 indique « du 29/12 au 28/01 », dans le XML et dans le PDF, et la suivante commence le 29/01. Un abonnement du 31/01 au 28/02 indique « du 31/01 au 27/02 ».
+
+- Seule la période écrite sur la facture change, calculée en heure de Paris. L’abonnement et l’accès durent jusqu’à la même heure qu’avant.
+- Un réabonnement commence au paiement, même si l’ancien abonnement a fini dans le mois. Avant, la facture affichait l’ancienne fin comme début ; l’accès, lui, était déjà d’un mois complet.
+- Les factures déjà émises gardent leur période. La facture `MEMO-2026-000003` indique donc encore le 24/01/2027, jour où commencera le renouvellement suivant.
 
 ## 9. La réforme française
 
@@ -286,3 +290,38 @@ Le vendeur garde les identifiants de démonstration de la section 7 (`FR00 00000
 - La spécification Factur-X 1.10 (derrière un formulaire) n'a pas été lue : les métadonnées XMP du prototype suivent la structure connue du format et sont acceptées par le validateur.
 - Le prototype n'a essayé que l'abonnement à 9,90 € et le cas d'arrondi à 9,99 €, sans période d'abonnement ; UBL n'a pas été prototypé.
 - Le PDF/A n'a été vérifié qu'avec le veraPDF embarqué dans Mustang.
+
+## 12. Mise en œuvre et validation (23.4)
+
+### 12.1 Fonctionnement
+
+1. Le job `GenerateInvoice`, lancé après le paiement ou le renouvellement, écrit le XML (`CiiInvoiceWriter`), puis le PDF Factur-X qui le contient (`InvoicePdfRenderer::facturX`).
+2. Si le générateur refuse ou si une erreur survient, le PDF simple est produit et envoyé.
+
+| Cas | PDF | XML | Nouvel essai |
+|---|---|---|---|
+| Facture complète | Factur-X | oui | sans objet |
+| Donnée manquante (abonné sans adresse) | simple | non | non : la copie figée ne changera pas |
+| Montant refusé ou erreur technique | simple | rejoué | oui, par `billing:generate-missing-invoices`, 5 essais au plus |
+| Seul le PDF/A échoue | simple | oui | non : le PDF déjà remis ne change pas |
+| Facture émise avant la 23.4 | inchangé | non | jamais (`xml_failed_at` vide) |
+
+### 12.2 Ce que dompdf 3.1.6 sait faire
+
+Lu dans son code, sans le modifier : polices intégrées (une police non intégrable lève une erreur), profil sRGB, métadonnées supplémentaires (`setAdditionalXmpRdf`), fichier joint avec `/AFRelationship` (`addEmbeddedFile`). Son mode PDF/A reste « expérimental ».
+
+**Après toute mise à jour de dompdf ou de la vue `pdf.invoice`, repasser les deux validateurs.** Les tests vérifient les marqueurs du fichier, pas sa conformité.
+
+### 12.3 Validation du 29/12/2026, hors application
+
+- [veraPDF](https://software.verapdf.org/rel/verapdf-installer.zip) 1.30.4, archive SHA-256 `04415ef3f149526a3048b9889723e81320ddf013bd891bcc7f0f297f3eadcc23` (calculée au téléchargement ; aucune empreinte officielle trouvée à côté de l’archive) : `verapdf -f 3b --format text facture.pdf` ;
+- Mustang CLI 2.27.0 (voir § 5.2) : `java -jar Mustang-CLI-2.27.0.jar --action validate --source facture.pdf`.
+
+| PDF produit par l’application | veraPDF (PDF/A-3b) | Mustang (Factur-X, EN 16931) |
+|---|---|---|
+| Particulier, pack | conforme | valide |
+| Professionnel, abonnement avec période | conforme | valide |
+| Nom avec `&`, `<`, `]]>`, emoji, lettres accentuées | conforme | valide |
+| Montant de 9,98 € | conforme | valide |
+| Nom très long | conforme | valide |
+| Témoin : PDF simple | refusé | refusé |

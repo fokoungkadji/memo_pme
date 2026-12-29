@@ -270,6 +270,8 @@ CREATE TABLE `invoices` (
   `data` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL CHECK (json_valid(`data`)),
   `pdf_path` varchar(255) DEFAULT NULL,
   `xml_path` varchar(255) DEFAULT NULL,
+  `xml_failed_at` timestamp NULL DEFAULT NULL,
+  `xml_attempts` tinyint(3) unsigned NOT NULL DEFAULT 0,
   `emailed_at` timestamp NULL DEFAULT NULL,
   `email_attempts` tinyint(3) unsigned NOT NULL DEFAULT 0,
   `created_at` timestamp NULL DEFAULT NULL,
@@ -541,6 +543,7 @@ INSERT INTO `migrations` VALUES
 (38,'2026_12_28_002820_add_cost_to_ai_requests_table',1),
 (39,'2026_12_29_150000_allow_ai_pricing_subjects_in_activity_logs',1),
 (40,'2026_12_29_160000_drop_estimated_cost_from_ai_requests_table',1),
-(41,'2026_12_29_180000_add_billing_details_to_users_and_purchases',1);
+(41,'2026_12_29_180000_add_billing_details_to_users_and_purchases',1),
+(42,'2026_12_29_220000_add_xml_retry_to_invoices_table',1);
 COMMIT;
 SET AUTOCOMMIT=@OLD_AUTOCOMMIT;
