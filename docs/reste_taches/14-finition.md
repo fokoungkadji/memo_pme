@@ -45,9 +45,9 @@ Quand toutes les sous-tâches sont cochées, passe la tâche 14 à « Terminé �
 
 ---
 
-## - [ ] 14.1 Vraie page d'accueil
+## - [x] 14.1 Vraie page d'accueil
 
-État : à faire · Difficulté : moyenne
+État : terminée le 30/12/2026, PR #88 · Difficulté : moyenne
 
 - Remplacer la page d'accueil de Laravel par une page d'accueil Mémo_PME en français, cohérente avec le reste de l'application (mêmes couleurs, polices et composants, clair et sombre).
 - Contenu : ce que fait Mémo_PME (déposer ses documents, poser des questions en langage naturel, réponses avec sources), comment ça marche en quelques étapes, ce qui protège les données (IA locale, données privées par compte), les offres, et des boutons d'inscription et de connexion.
