@@ -1046,3 +1046,20 @@ Si un jour il faut les compter, la colonne pourrait être `embedding_tokens` dan
 - La colonne `currency` est `EUR` partout : la grille ne gère qu'une monnaie.
 - L'immuabilité d'une ligne de la grille est garantie par le modèle (événements Eloquent) : une requête SQL directe (`DB::table('ai_pricing')`, `AiPricing::query()->update()`) la contournerait. Aucune règle de la base ne l'impose ; la grille ne se modifie que par la page « Tarifs IA » (tâche 22.2) ou une migration.
 - Une panne du calcul laisse `cost_status` vide, comme une ligne d'avant la tâche : seule la ligne du journal d'erreurs (`report()`) la distingue. La commande de la tâche 22.5 recalculera les lignes vides.
+
+## 27. Page admin « Coûts IA » (tâche 22.3)
+
+Page `/administration/couts-ia` (route `admin.ai-costs.index`, composant `Livewire\Admin\AiCostIndex`, onglet « Coûts IA », icône `ChartBar`). Réservée aux administrateurs actifs comme les autres pages admin (Gate `access-admin` redemandé à chaque requête). **Aucune migration, aucune variable d'environnement.**
+
+- **Contenu** : totaux de la période (requêtes, tokens en entrée et en sortie, coût), regroupements par jour, par compte (dix plus coûteux + « Autres ») et par modèle, puis la liste paginée par 20 (date, compte, modèle, tokens, coût, statut). Elle ne lit que des nombres et l'identité du compte : jamais la table `messages` (test avec des messages réels en base).
+- **Filtres** (URL `du`, `au`, `utilisateur`, `compte`, `modele`, `statut`) : période en jours d'Europe/Paris, **30 derniers jours par défaut, un an au plus** (au-delà : période ramenée à un an, avec avertissement) ; compte par nom ou email (`LikePattern`) ou identifiant exact (`?compte=`) ; modèle ; statut (`AnswerOutcome`). Valeur invalide : ignorée, et la page le dit.
+- **`App\Services\AiCostReport`** porte tous les calculs (`requests`, `totals`, `byDay`, `byUser`, `byModel`, `models`) à partir d'un `AiCostFilters` immuable. Une requête par regroupement : le nombre de requêtes SQL ne dépend pas du nombre de lignes (test).
+- **Par jour sans fuseau MariaDB** : on groupe par heure UTC avec `DATE_FORMAT(created_at, '%Y-%m-%d %H')`, puis on replie les heures sur les jours d'Europe/Paris en PHP (une journée de changement d'heure dure 23 ou 25 h). `UNIX_TIMESTAMP` est écarté : il dépend du fuseau de la session MariaDB (décalage d'une heure constaté en local, où la session est en heure de Paris alors que Laravel écrit en UTC).
+- **Un coût vide n'est jamais 0** : `costMicros` ne somme que les coûts connus, `withoutCost` compte les requêtes sans coût (« Hors N requêtes sans coût »), un groupe sans aucun coût connu affiche « — » (`AiCostTotals::hasKnownCost()`), un groupe partiel porte un astérisque lu par les lecteurs d'écran. Dans la liste : « Estimé », « Sans prix », « Sans tokens », « Non calculé » selon `cost_status`.
+- **Mention permanente** : coût de la génération seulement (embeddings non comptés), estimation et non facture, lien vers la grille.
+- Top des comptes : `COUNT(*) OVER ()` donne le nombre de groupes dans la même requête ; « Autres » = totaux de la période moins le haut du classement. Les comptes supprimés (`user_id` NULL) forment un seul groupe.
+- Petits écrans : les tableaux récapitulatifs perdent la colonne « Tokens » sous 640 px (le coût reste visible sans défilement) ; la liste passe en cartes sous `xl`.
+
+Tests : `tests/Feature/Admin/AiCostReportTest.php` (totaux, coût vide, bornes de période autour du changement d'heure, filtres, jokers `%` et `_`, jours, modèles, comptes) et `AiCostPageTest.php` (accès, période, filtres, libellés de coût, pagination, aucun contenu de message, nombre de requêtes SQL).
+
+Limites : pas encore de graphique ni d'export (tâche 22.4) ; le regroupement par jour lit au plus ~8 800 lignes d'heures pour un an ; pas d'index sur `model` ni `status` (volume faible, à mesurer si la table grossit).

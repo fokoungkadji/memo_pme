@@ -2,9 +2,9 @@
 
 {{--
     Onglets de l'espace d'administration. `current` : dashboard, users, documents,
-    purchases, ai-pricing ou activity. L'onglet actif est passé par la page, pas lu dans la route : les requêtes
+    purchases, ai-pricing, ai-costs ou activity. L'onglet actif est passé par la page, pas lu dans la route : les requêtes
     Livewire (route livewire.update) recalculent aussi cette vue.
-    Sur petit écran, les six onglets passent sur deux lignes (grille à deux colonnes) plutôt
+    Sur petit écran, les sept onglets passent sur deux lignes (grille à deux colonnes) plutôt
     que de défiler : l'onglet actif reste toujours visible.
 --}}
 @php
@@ -14,6 +14,7 @@
         'documents' => ['route' => 'admin.documents.index', 'label' => 'Documents', 'icon' => 'document-text'],
         'purchases' => ['route' => 'admin.purchases.index', 'label' => 'Achats', 'icon' => 'credit-card'],
         'ai-pricing' => ['route' => 'admin.ai-pricing.index', 'label' => 'Tarifs IA', 'icon' => 'currency-euro'],
+        'ai-costs' => ['route' => 'admin.ai-costs.index', 'label' => 'Coûts IA', 'icon' => 'chart-bar'],
         'activity' => ['route' => 'admin.activity.index', 'label' => 'Journal', 'icon' => 'clock'],
     ];
 @endphp
