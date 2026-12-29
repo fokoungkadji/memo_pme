@@ -42,7 +42,7 @@
             <span>
                 Documents de
                 @if ($ownerFilter !== null)
-                    <a href="{{ route('admin.users.show', $ownerFilter->id) }}" class="link break-words">{{ $ownerFilter->name }}</a>
+                    <a href="{{ route('admin.users.show', $ownerFilter->id) }}" class="link wrap-anywhere">{{ $ownerFilter->name }}</a>
                 @else
                     compte n° {{ $ownerId }} (supprimé)
                 @endif
@@ -65,7 +65,7 @@
     @else
         <div wire:loading.class="opacity-60" wire:target="search,type,status,indexing,owner,clearOwner,gotoPage,nextPage,previousPage">
             {{-- Ordinateur : tableau. --}}
-            <div class="mt-3 hidden overflow-x-auto rounded-card border border-line bg-surface md:block">
+            <div class="relative mt-3 hidden overflow-x-auto rounded-card border border-line bg-surface md:block">
                 <table class="w-full text-left text-sm">
                     <thead class="border-b border-line bg-surface-muted text-xs font-medium text-muted">
                         <tr>
@@ -82,10 +82,10 @@
                         @foreach ($documents as $document)
                             <tr wire:key="document-row-{{ $document->id }}" class="hover:bg-surface-muted">
                                 <td class="px-4 py-3 font-medium">
-                                    <a href="{{ route('admin.documents.show', $document) }}" class="link break-words">{{ $document->title }}</a>
+                                    <a href="{{ route('admin.documents.show', $document) }}" class="link wrap-anywhere">{{ $document->title }}</a>
                                 </td>
                                 <td class="px-4 py-3">
-                                    <span class="block break-words text-ink">{{ $document->user?->name }}</span>
+                                    <span class="block wrap-anywhere text-ink">{{ $document->user?->name }}</span>
                                     @if ($document->user !== null)
                                         <x-email-address :address="$document->user->email" class="block text-xs text-muted" />
                                     @endif
@@ -109,10 +109,10 @@
                     <li wire:key="document-card-{{ $document->id }}">
                         <a href="{{ route('admin.documents.show', $document) }}" class="group block rounded-card border border-line bg-surface p-4 transition-colors hover:border-accent">
                             <div class="flex items-start justify-between gap-3">
-                                <p class="min-w-0 break-words font-medium text-ink group-hover:text-accent">{{ $document->title }}</p>
+                                <p class="min-w-0 wrap-anywhere font-medium text-ink group-hover:text-accent">{{ $document->title }}</p>
                                 <x-badge :dot="false">{{ __('documents.types.'.$document->type->value) }}</x-badge>
                             </div>
-                            <p class="mt-1 break-words text-sm text-ink-soft">{{ $document->user?->name }}</p>
+                            <p class="mt-1 wrap-anywhere text-sm text-ink-soft">{{ $document->user?->name }}</p>
                             <div class="mt-2 flex flex-wrap items-center gap-2">
                                 <x-extraction-status :status="$document->extraction_status" />
                                 <x-indexing-status :status="$document->indexing_status" />

@@ -54,7 +54,7 @@
     @else
         <div wire:loading.class="opacity-60" wire:target="search,role,status,verification,sort,gotoPage,nextPage,previousPage">
             {{-- Ordinateur : tableau. --}}
-            <div class="mt-3 hidden overflow-x-auto rounded-card border border-line bg-surface md:block">
+            <div class="relative mt-3 hidden overflow-x-auto rounded-card border border-line bg-surface md:block">
                 <table class="w-full text-left text-sm">
                     <thead class="border-b border-line bg-surface-muted text-xs font-medium text-muted">
                         <tr>
@@ -69,7 +69,7 @@
                         @foreach ($users as $user)
                             <tr wire:key="user-row-{{ $user->id }}" class="hover:bg-surface-muted">
                                 <td class="px-4 py-3 font-medium">
-                                    <a href="{{ route('admin.users.show', $user) }}" class="link break-words">{{ $user->name }}</a>
+                                    <a href="{{ route('admin.users.show', $user) }}" class="link wrap-anywhere">{{ $user->name }}</a>
                                 </td>
                                 <td class="px-4 py-3 text-ink-soft"><x-email-address :address="$user->email" /></td>
                                 <td class="px-4 py-3"><x-admin.user-status :user="$user" /></td>
@@ -88,7 +88,7 @@
                 @foreach ($users as $user)
                     <li wire:key="user-card-{{ $user->id }}">
                         <a href="{{ route('admin.users.show', $user) }}" class="group block rounded-card border border-line bg-surface p-4 transition-colors hover:border-accent">
-                            <p class="break-words font-medium text-ink group-hover:text-accent">{{ $user->name }}</p>
+                            <p class="wrap-anywhere font-medium text-ink group-hover:text-accent">{{ $user->name }}</p>
                             <p class="mt-0.5 text-sm text-ink-soft"><x-email-address :address="$user->email" /></p>
                             <x-admin.user-status :user="$user" class="mt-2" />
                             <p class="mt-2 text-xs tabular-nums text-muted">

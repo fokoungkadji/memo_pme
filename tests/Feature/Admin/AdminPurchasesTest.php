@@ -181,4 +181,24 @@ class AdminPurchasesTest extends TestCase
             ->assertSee('hidden overflow-x-auto rounded-card border border-line bg-surface xl:block', false)
             ->assertSee('space-y-3 xl:hidden', false);
     }
+
+    public function test_a_very_long_name_cannot_widen_the_table(): void
+    {
+        $buyer = User::factory()->create(['name' => str_repeat('a', 250)]);
+        Purchase::factory()->for($buyer)->create();
+
+        $html = (string) $this->actingAs(User::factory()->admin()->create())->get(route('admin.purchases.index'))->getContent();
+
+        $this->assertStringContainsString('class="link block wrap-anywhere"', $html);
+        $this->assertStringContainsString('relative mt-3 hidden overflow-x-auto', $html);
+    }
+
+    public function test_no_admin_table_breaks_long_words_with_break_words(): void
+    {
+        foreach (['user-index', 'document-index', 'purchase-index'] as $view) {
+            $source = (string) file_get_contents(resource_path("views/livewire/admin/{$view}.blade.php"));
+
+            $this->assertStringNotContainsString('break-words', $source, $view);
+        }
+    }
 }
