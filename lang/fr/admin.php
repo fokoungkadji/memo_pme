@@ -17,6 +17,27 @@ return [
         'inverted_dates' => 'La date de début (:from) est après la date de fin (:to) : aucune action ne peut correspondre. Inversez les deux dates.',
     ],
 
+    // Page de la grille tarifaire de l'IA (tâche 22.2).
+    'ai_pricing' => [
+        'errors' => [
+            'model_required' => 'Indiquez le nom du modèle.',
+            'model_max' => 'Le nom du modèle ne peut pas dépasser 255 caractères.',
+            'model_format' => 'Le nom du modèle ne peut contenir que des lettres, des chiffres, le point, le tiret, le tiret bas, les deux-points et la barre oblique.',
+            'embedding_model' => 'Les embeddings ne sont pas comptés : ce modèle n’a pas de prix.',
+            'price_required' => 'Indiquez le :attribute, en euros par million de tokens.',
+            'price_format' => 'Le :attribute doit être un montant en euros, par exemple 0,43 (six décimales au plus).',
+            'price_zero' => 'Le :attribute doit être supérieur à zéro.',
+            'price_max' => 'Le :attribute ne peut pas dépasser 1 000 € le million de tokens.',
+            'date_invalid' => 'La date d’effet n’est pas valide.',
+            'date_past' => 'La date d’effet ne peut pas être dans le passé.',
+            'date_far' => 'La date d’effet ne peut pas dépasser un an.',
+            'unchanged' => 'Ces prix sont déjà ceux en vigueur à cette date : rien à changer.',
+        ],
+        'saved' => 'Prix enregistré pour :model : entrée :input, sortie :output, à partir du :date. L’ancien prix reste dans l’historique.',
+        'loaded' => 'Prix en vigueur de :model chargé dans le formulaire. Modifiez-le puis enregistrez.',
+        'missing_loaded' => ':model est prêt à recevoir un prix : renseignez les deux montants.',
+    ],
+
     // Libellés des actions du journal (clé : nom du cas de App\Enums\ActivityAction).
     'actions' => [
         'Login' => 'Connexion',
@@ -52,6 +73,7 @@ return [
         'AdminDocumentDeleted' => 'Admin : document supprimé',
         'AdminDocumentReindexed' => 'Admin : indexation relancée',
         'AdminInvoiceDownloaded' => 'Admin : facture téléchargée',
+        'AdminAiPriceAdded' => 'Admin : prix de l’IA ajouté',
         'InvoiceEmailAbandoned' => 'Facture : email abandonné',
         'AdminUserPromoted' => 'Rôle administrateur donné',
     ],

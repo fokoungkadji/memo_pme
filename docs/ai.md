@@ -983,13 +983,17 @@ Table `ai_pricing` (modèle `AiPricing`) : une ligne par modèle et par date d'
   la plus récente dont la date d'effet est passée (`AiPriceList::priceFor()`, une requête) ; une ligne qui ne commence que plus tard n'est pas encore appliquée. À date égale, la dernière ajoutée gagne (une correction).
 - **Le coût est calculé et enregistré à l'écriture de la réponse** (`AnswerRecorder`), au prix en vigueur à ce moment, avec la ligne de la grille qui a servi (`ai_requests.ai_pricing_id`).
   Modifier la grille ensuite ne change jamais un coût passé.
-- L'écran d'administration de la grille viendra à la tâche 22.2 ; d'ici là, une ligne se crée par une migration (la grille initiale est insérée par celle de la tâche 22.1, donc par le déploiement normal).
+- **Page d'administration « Tarifs IA » (tâche 22.2)** : `/administration/tarifs-ia` (`Admin\AiPricingIndex`, accès administrateur actif, comme les autres pages admin). Elle liste les prix en vigueur (une requête, `NOT EXISTS`), l'historique paginé (20 par page, états En vigueur / Remplacé / À venir) et un formulaire.
+  Le formulaire **ajoute toujours une ligne** : modèle (suggestions, saisie libre rangée par `AiPricing::normalizeModel()`), prix en euros par million de tokens (lus par `App\Support\MicroEuros::parse()`, sans flottant : « 0,43 » donne 430 000, six décimales au plus, strictement positifs, 1 000 € au plus), date d'effet.
+  Règles : **prix nul refusé** (un coût de 0 se confondrait avec « pas de prix », et une IA locale n'est jamais gratuite) ; **la date d'effet n'est jamais dans le passé** (« La date d'effet ne peut pas être dans le passé. » : sinon la grille dirait qu'un prix s'appliquait déjà quand des coûts ont été calculés avec l'ancien), vide = tout de suite, un an au plus dans le futur ; un écart de 5 minutes avec l'heure préremplie est toléré et la ligne prend alors « maintenant » ;
+  le modèle des embeddings est refusé (ils ne sont pas comptés) ; des prix identiques à ceux en vigueur à cette date sont refusés. Un modèle de génération configuré sans prix en vigueur déclenche une alerte avec un bouton « Définir un prix ». La page écrit « génération seulement » et explique les quatre états du coût.
+  Journal : `admin.ai_price_added`, sujet `ai_pricing` (l'identifiant de la ligne seulement : ni modèle ni montant dans le journal). 30 actions par minute et par administrateur.
 
 ### Les prix par défaut, et d'où ils viennent
 
 Hypothèse : une VM louée de taille comparable (4 vCPU, sans GPU) coûte de l'ordre de **20 € par mois**, soit 20 ÷ 2 592 000 s ≈ **7,7 µ€ par seconde**. La VM réelle est fournie par l'EPITA : ce chiffre n'est **pas une facture**,
 c'est un ordre de prix de marché. Il suppose une machine **occupée à 100 %** : c'est donc un coût *minimum* par seconde de calcul, réparti ici sur les seules secondes où la machine travaille réellement pour une question.
-Il se modifie dans la grille (tâche 22.2). On le divise par les débits mesurés sur la VM de production (tâches 18.1 et 20.8) :
+Il se modifie dans la grille (page « Tarifs IA », tâche 22.2). On le divise par les débits mesurés sur la VM de production (tâches 18.1 et 20.8) :
 
 | Modèle | Entrée (lecture du prompt) | Sortie (écriture de la réponse) |
 |---|---|---|
@@ -1040,5 +1044,5 @@ Si un jour il faut les compter, la colonne pourrait être `embedding_tokens` dan
 - Les lignes enregistrées avant cette tâche ont un coût vide (`cost_status` vide) tant que la commande de la tâche 22.5 ne les a pas calculées.
 - L'ancienne colonne décimale `ai_requests.estimated_cost` n'est plus lue ni écrite et reste vide : elle est gardée pour cette version, parce que le retour arrière du déploiement remet l'ancien code sans annuler les migrations, et que cet ancien code l'écrit. La tâche 22.5 la retire.
 - La colonne `currency` est `EUR` partout : la grille ne gère qu'une monnaie.
-- L'immuabilité d'une ligne de la grille est garantie par le modèle (événements Eloquent) : une requête SQL directe (`DB::table('ai_pricing')`, `AiPricing::query()->update()`) la contournerait. Aucune règle de la base ne l'impose ; la grille ne se modifie que par l'écran de la tâche 22.2 ou une migration.
+- L'immuabilité d'une ligne de la grille est garantie par le modèle (événements Eloquent) : une requête SQL directe (`DB::table('ai_pricing')`, `AiPricing::query()->update()`) la contournerait. Aucune règle de la base ne l'impose ; la grille ne se modifie que par la page « Tarifs IA » (tâche 22.2) ou une migration.
 - Une panne du calcul laisse `cost_status` vide, comme une ligne d'avant la tâche : seule la ligne du journal d'erreurs (`report()`) la distingue. La commande de la tâche 22.5 recalculera les lignes vides.

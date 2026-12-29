@@ -208,8 +208,8 @@ class ActivityLogIndex extends Component
         $idsByType = ['user' => [], 'document' => [], 'invoice' => []];
 
         foreach ($logs->items() as $log) {
-            // Une conversation supprimée n'a rien à charger : la vue n'affiche que son numéro.
-            if ($log->subject_type !== null && $log->subject_type !== ActivitySubject::Conversation && $log->subject_id !== null) {
+            // Une conversation supprimée ou une ligne de la grille n'a rien à charger : la vue n'affiche que son numéro.
+            if ($log->subject_type !== null && ! in_array($log->subject_type, [ActivitySubject::Conversation, ActivitySubject::AiPricing], true) && $log->subject_id !== null) {
                 $idsByType[$log->subject_type->value][] = $log->subject_id;
             }
         }

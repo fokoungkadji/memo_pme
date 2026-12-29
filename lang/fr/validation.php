@@ -191,5 +191,10 @@ return [
         'page' => 'page',
         'per_page' => 'nombre par page',
         'search' => 'recherche',
+        // Grille tarifaire de l'IA (administration).
+        'model' => 'modèle',
+        'inputPrice' => 'prix d’entrée',
+        'outputPrice' => 'prix de sortie',
+        'effectiveFrom' => 'date d’effet',
     ],
 ];

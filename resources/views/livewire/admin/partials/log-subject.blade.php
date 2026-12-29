@@ -29,6 +29,9 @@
 @elseif ($log->subject_type === \App\Enums\ActivitySubject::Conversation)
     {{-- Jamais de titre : l'identifiant seulement (la conversation n'existe plus). --}}
     <span class="text-muted">Conversation n° {{ $log->subject_id }} (supprimée)</span>
+@elseif ($log->subject_type === \App\Enums\ActivitySubject::AiPricing)
+    {{-- Jamais le modèle ni les montants : le numéro de la ligne, qui se lit dans l'historique de la grille. --}}
+    <a href="{{ route('admin.ai-pricing.index') }}" class="link">Ligne n° {{ $log->subject_id }} de la grille</a>
 @else
     <span class="text-muted">—</span>
 @endif
