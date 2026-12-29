@@ -196,5 +196,13 @@ return [
         'inputPrice' => 'prix d’entrée',
         'outputPrice' => 'prix de sortie',
         'effectiveFrom' => 'date d’effet',
+        // Adresse de facturation.
+        'street' => 'adresse',
+        'postalCode' => 'code postal',
+        'city' => 'ville',
+        'country' => 'pays',
+        'companyName' => 'raison sociale',
+        'siren' => 'numéro SIREN',
+        'vatNumber' => 'numéro de TVA',
     ],
 ];

@@ -8,6 +8,8 @@
     $money = fn (int $cents): string => Money::format($cents, $invoice->currency);
     // La police du PDF n'a pas d'emoji : ils deviennent « ? » (App\Support\PdfText).
     $text = PdfText::clean(...);
+    // Mention figée avec la facture ; les plus anciennes lisent la configuration.
+    $notice = $invoice->note ?? config('billing.invoices.demo_notice');
 @endphp
 <!DOCTYPE html>
 <html lang="fr">
@@ -39,7 +41,7 @@
     </style>
 </head>
 <body>
-    <div class="notice">{{ config('billing.invoices.demo_notice') }}</div>
+    <div class="notice">{{ $notice }}</div>
 
     <table>
         <tr>
@@ -68,6 +70,18 @@
             <td>
                 <h2>Client</h2>
                 <strong>{{ $text($invoice->customerName) }}</strong><br>
+                @if ($invoice->customerContactName !== null)
+                    {{ $text($invoice->customerContactName) }}<br>
+                @endif
+                @foreach ($invoice->customerAddress?->lines() ?? [] as $line)
+                    {{ $text($line) }}<br>
+                @endforeach
+                @if ($invoice->customerSiren !== null)
+                    SIREN : {{ $invoice->customerSiren }}<br>
+                @endif
+                @if ($invoice->customerVatNumber !== null)
+                    TVA : {{ $invoice->customerVatNumber }}<br>
+                @endif
                 {{ $text($invoice->customerEmail) }}
             </td>
         </tr>
@@ -122,7 +136,7 @@
 
     <div class="footer">
         {{ $text($invoice->sellerName) }} · {{ $text($invoice->sellerEmail) }}<br>
-        {{ config('billing.invoices.demo_notice') }}
+        {{ $notice }}
     </div>
 </body>
 </html>

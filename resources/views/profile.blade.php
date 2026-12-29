@@ -6,6 +6,11 @@
             <livewire:profile.update-profile />
         </x-card>
 
+        <x-card title="Adresse de facturation" heading-id="billing-title">
+            <p class="mt-1 text-sm text-muted">Elle figure sur vos prochaines factures et elle est demandée avant un achat. Les factures déjà émises ne changent pas.</p>
+            <livewire:billing.billing-address-form />
+        </x-card>
+
         <x-card title="Changer le mot de passe" heading-id="password-title">
             <livewire:profile.update-password />
         </x-card>

@@ -3,15 +3,18 @@
 namespace App\Livewire\Credits;
 
 use App\Enums\PaymentStatus;
+use App\Exceptions\MissingBillingAddressException;
 use App\Exceptions\SubscriptionAlreadyActiveException;
 use App\Livewire\Concerns\LimitsAttempts;
 use App\Models\Purchase;
 use App\Models\User;
 use App\Services\PurchaseService;
+use App\Support\BuyerSnapshot;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
@@ -34,6 +37,16 @@ class Checkout extends Component
     #[Locked]
     public int $purchaseId;
 
+    /** L'adresse vient d'être saisie sur cette page : un message le confirme et prend le focus. */
+    #[Locked]
+    public bool $addressJustSaved = false;
+
+    #[On('billing-address-saved')]
+    public function showSavedAddress(): void
+    {
+        $this->addressJustSaved = true;
+    }
+
     public function mount(int $purchase): void
     {
         $this->purchaseId = $purchase;
@@ -48,7 +61,7 @@ class Checkout extends Component
 
         try {
             $completed = $purchases->complete($purchase);
-        } catch (SubscriptionAlreadyActiveException $exception) {
+        } catch (SubscriptionAlreadyActiveException|MissingBillingAddressException $exception) {
             $this->addError('payment', $exception->getMessage());
 
             return;
@@ -73,8 +86,11 @@ class Checkout extends Component
     public function render(): View
     {
         $purchase = $this->purchase();
+        /** @var User $user */
+        $user = Auth::user();
 
         return view('livewire.credits.checkout', [
+            'buyer' => $user->hasBillingAddress() ? BuyerSnapshot::fromUser($user) : null,
             'purchase' => $purchase,
             'isPending' => $purchase->status === PaymentStatus::Pending,
         ]);

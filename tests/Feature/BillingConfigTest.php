@@ -6,6 +6,7 @@ use App\Contracts\PaymentGateway;
 use App\Enums\PurchaseType;
 use App\Services\OfferCatalog;
 use App\Services\Payment\SimulatedGateway;
+use App\Support\InvoiceAmounts;
 use InvalidArgumentException;
 use Tests\TestCase;
 
@@ -21,6 +22,43 @@ class BillingConfigTest extends TestCase
 
         $this->assertGreaterThan(0, config('billing.free_requests'));
         $this->assertGreaterThan(0, config('billing.subscription.period_months'));
+    }
+
+    /**
+     * EN 16931 calcule la TVA sur le HT : HT + arrondi(HT × taux) doit redonner le prix TTC,
+     * sinon la facture électronique ne tomberait pas juste (docs/facturation.md, § 6).
+     */
+    public function test_every_price_falls_on_an_exact_total_at_the_configured_vat_rate(): void
+    {
+        foreach (app(OfferCatalog::class)->all() as $offer) {
+            $this->assertTrue($this->fallsExactly($offer->priceCents), "{$offer->id}\u{00A0}: {$offer->priceCents} centimes");
+        }
+    }
+
+    public function test_the_rounding_check_detects_a_price_that_does_not_fall_exactly(): void
+    {
+        config(['billing.vat_rate_bp' => 2000]);
+
+        $this->assertFalse($this->fallsExactly(999));
+        $this->assertTrue($this->fallsExactly(990));
+    }
+
+    public function test_the_seller_address_lines_match_the_structured_address(): void
+    {
+        $seller = config('billing.seller');
+
+        $this->assertSame(
+            [$seller['street'], $seller['postal_code'].' '.$seller['city'], config('billing.countries.'.$seller['country_code'])],
+            $seller['address_lines'],
+        );
+    }
+
+    private function fallsExactly(int $priceCents): bool
+    {
+        $rate = (int) config('billing.vat_rate_bp');
+        $subtotal = InvoiceAmounts::fromGross($priceCents, $rate)->subtotalCents;
+
+        return $subtotal + intdiv($subtotal * $rate + 5000, 10000) === $priceCents;
     }
 
     public function test_offer_ids_are_unique(): void

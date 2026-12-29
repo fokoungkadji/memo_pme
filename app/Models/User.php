@@ -22,6 +22,13 @@ use Laravel\Sanctum\HasApiTokens;
  * @property UserRole $role
  * @property Theme $theme Écrit seulement par ThemePreference::save() (hors #[Fillable]).
  * @property Carbon|null $email_verified_at
+ * @property string|null $billing_street Adresse de facturation (hors #[Fillable], écrite par BillingAddressForm).
+ * @property string|null $billing_postal_code
+ * @property string|null $billing_city
+ * @property string|null $billing_country
+ * @property string|null $billing_company_name
+ * @property string|null $billing_siren
+ * @property string|null $billing_vat_number
  */
 #[Fillable(['name', 'email', 'password'])]
 #[Hidden(['password', 'remember_token'])]
@@ -108,6 +115,15 @@ class User extends Authenticatable implements MustVerifyEmail
     public function isActiveAdmin(): bool
     {
         return $this->role === UserRole::Admin && $this->is_active;
+    }
+
+    /**
+     * Une adresse de facturation complète est exigée avant un paiement.
+     */
+    public function hasBillingAddress(): bool
+    {
+        return filled($this->billing_street) && filled($this->billing_postal_code)
+            && filled($this->billing_city) && filled($this->billing_country);
     }
 
     /**

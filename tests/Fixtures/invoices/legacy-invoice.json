@@ -1,0 +1,18 @@
+{
+    "number": "MEMO-2026-000042",
+    "issued_at": "2026-12-23T10:00:05+00:00",
+    "sold_at": "2026-12-23T10:00:00+00:00",
+    "seller": {
+        "name": "Mémo_PME",
+        "address_lines": ["12 rue de l’Exemple", "75000 Paris", "France"],
+        "siren": "000 000 000",
+        "vat_number": "FR00 000000000",
+        "email": "facturation@example.test"
+    },
+    "customer": { "name": "Alice Martin", "email": "alice@example.test" },
+    "line": { "designation": "Abonnement mensuel", "quantity": 1, "unit_price_cents": 825 },
+    "amounts": { "subtotal_cents": 825, "vat_cents": 165, "total_cents": 990, "vat_rate_bp": 2000 },
+    "currency": "EUR",
+    "payment_method": "Paiement simulé (démonstration)",
+    "period": { "starts_at": "2026-12-23T10:00:00+00:00", "ends_at": "2027-01-23T10:00:00+00:00" }
+}

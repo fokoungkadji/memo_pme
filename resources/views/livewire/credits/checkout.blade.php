@@ -28,11 +28,33 @@
         @enderror
 
         @if ($isPending)
+            <div class="mt-4 border-t border-line pt-4" wire:key="billing-{{ $buyer === null ? 'form' : 'summary' }}">
+                <h3 class="text-sm font-semibold text-ink">Adresse de facturation</h3>
+
+                @if ($buyer === null)
+                    <p class="mt-1 text-sm text-muted">Elle est nécessaire pour établir votre facture. Elle est enregistrée dans votre profil et ne vous sera plus demandée.</p>
+                    <livewire:billing.billing-address-form />
+                @else
+                    @if ($addressJustSaved)
+                        <x-focus-notice class="mt-2"><x-alert type="success">{{ __('credits.billing_address.saved') }}</x-alert></x-focus-notice>
+                    @endif
+                    <address class="mt-1 text-sm not-italic text-ink wrap-anywhere">
+                        {{ $buyer->companyName ?? $buyer->name }}<br>
+                        @foreach ($buyer->address?->lines() ?? [] as $line)
+                            {{ $line }}<br>
+                        @endforeach
+                    </address>
+                    <p class="mt-1"><a href="{{ route('profile') }}" class="link text-sm">Modifier dans mon profil</a></p>
+                @endif
+            </div>
+
             <div class="mt-6 flex flex-col gap-3 sm:flex-row">
-                <x-button class="w-full sm:w-auto" wire:click="succeed" wire:loading.attr="disabled" wire:target="succeed,fail">
-                    <x-icon name="check" />
-                    Simuler un paiement réussi
-                </x-button>
+                @if ($buyer !== null)
+                    <x-button class="w-full sm:w-auto" wire:click="succeed" wire:loading.attr="disabled" wire:target="succeed,fail">
+                        <x-icon name="check" />
+                        Simuler un paiement réussi
+                    </x-button>
+                @endif
                 <x-button variant="secondary" class="w-full sm:w-auto" wire:click="fail" wire:loading.attr="disabled" wire:target="succeed,fail">
                     <x-icon name="x-mark" />
                     Simuler un échec

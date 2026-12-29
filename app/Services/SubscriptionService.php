@@ -12,6 +12,7 @@ use App\Exceptions\SubscriptionAlreadyActiveException;
 use App\Models\Purchase;
 use App\Models\Subscription;
 use App\Models\User;
+use App\Support\BuyerSnapshot;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -177,6 +178,9 @@ class SubscriptionService
                 'credits' => $subscription->requests_per_period,
                 'amount_cents' => $offer->priceCents,
                 'status' => PaymentStatus::Pending,
+                // Adresse du jour du renouvellement ; sans adresse, l'abonnement continue
+                // et la facture reste un PDF simple.
+                'billing_snapshot' => BuyerSnapshot::fromUser($user)->toArray(),
             ]);
 
             if (! $this->gateway->charge($purchase)) {

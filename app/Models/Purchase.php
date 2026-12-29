@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\PaymentStatus;
 use App\Enums\PurchaseType;
+use App\Support\BuyerSnapshot;
 use Database\Factories\PurchaseFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -19,6 +20,9 @@ use Illuminate\Support\Carbon;
  * @property int $amount_cents
  * @property Carbon|null $paid_at
  * @property Carbon|null $expires_at
+ * @property StoredBuyer|null $billing_snapshot Acheteur figé au paiement (hors #[Fillable]).
+ *
+ * @phpstan-import-type StoredBuyer from BuyerSnapshot
  *
  * Le montant, les crédits, le statut et la date de paiement ne sont pas assignables
  * en masse : seul le code serveur les écrit (`forceFill`), d'après le pack choisi
@@ -42,6 +46,7 @@ class Purchase extends Model
             'status' => PaymentStatus::class,
             'paid_at' => 'datetime',
             'expires_at' => 'datetime',
+            'billing_snapshot' => 'array',
         ];
     }
 

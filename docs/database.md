@@ -260,6 +260,15 @@ Ce qu'il reste d'une source quand son document change (`MessageSource::availabil
 La règle de confidentialité (pourquoi le titre est gardé ici et pas dans le journal) est dans `docs/security.md`
 § 10. Le parcours complet d'une réponse (citations, statuts, règle des crédits) est dans `docs/ai.md` § 17.
 
+## Adresse de facturation (tâche 23.2)
+
+`users.billing_street|billing_postal_code|billing_city|billing_country` (exigées avant un
+paiement) et `billing_company_name|billing_siren|billing_vat_number` (client professionnel,
+facultatives). `purchases.billing_snapshot` (JSON) fige l'acheteur au paiement ou au
+renouvellement ; la facture est construite depuis cette copie, jamais depuis le compte du jour,
+et elle est effacée à la suppression du compte. Toutes ces colonnes sont facultatives : les
+comptes, achats et factures existants ne sont pas réécrits.
+
 ## Suppression en cascade
 
 | Quand on supprime… | …la base supprime aussi | …et conserve |
