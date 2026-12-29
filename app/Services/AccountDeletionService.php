@@ -71,6 +71,9 @@ class AccountDeletionService
             /** @var list<string> $filePaths */
             $filePaths = $account->documents()->pluck('file_path')->all();
             $this->anonymizeDocumentTitles($account);
+            // La copie de l'acheteur sur les achats ne sert qu'à émettre la facture : les
+            // factures émises ont la leur, conservée par obligation (docs/security.md, § 10).
+            $account->purchases()->update(['billing_snapshot' => null]);
             $account->delete();
 
             return $filePaths;

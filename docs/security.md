@@ -392,6 +392,26 @@ L'en-tête `X-Powered-By` (version de PHP) est retiré. En développement, quand
 - **Journal** : `api_token.created`, `api_token.revoked` (sans le nom ni la valeur du jeton) ;
   un dépôt ou une suppression par l'API garde l'action du site, avec `channel = api`.
 
+### Adresse de facturation et factures à la suppression d'un compte (tâche 23.2)
+
+À la suppression d'un compte, l'adresse de facturation, la raison sociale, le SIREN et le
+numéro de TVA disparaissent avec le compte, et la copie de l'acheteur posée sur chaque achat
+(`purchases.billing_snapshot`) est effacée. **Les factures déjà émises gardent leurs données**
+(nom, email, adresse de l'acheteur) et leur PDF : ce n'est pas un oubli du RGPD.
+
+- Une facture est une pièce justificative comptable : l'article
+  [L123-22 du code de commerce](https://www.legifrance.gouv.fr/codes/article_lc/LEGIARTI000006219327/)
+  impose de conserver les documents comptables et les pièces justificatives pendant **10 ans**
+  (le délai fiscal de l'article L102 B du livre des procédures fiscales est de 6 ans :
+  [BOFiP](https://bofip.impots.gouv.fr/bofip/556-PGP.html/identifiant=BOI-CF-CPF-10-20131021)).
+  Sources consultées le 29/12/2026.
+- Le droit à l'effacement ne s'applique pas à un traitement nécessaire au respect d'une
+  obligation légale (article 17, paragraphe 3, point b du RGPD).
+- Les factures de ce projet sont des factures de démonstration, sans valeur comptable : la
+  règle est appliquée comme elle le serait pour de vraies factures.
+
+La suppression automatique au bout de 10 ans n'est pas développée.
+
 ## 11. Dépendances et intégration continue
 
 La CI (`.github/workflows/ci.yml`) lance à chaque push et chaque pull request :

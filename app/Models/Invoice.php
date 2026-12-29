@@ -27,6 +27,8 @@ use Illuminate\Support\Carbon;
  * @property string|null $xml_path
  * @property Carbon|null $emailed_at
  * @property int $email_attempts
+ *
+ * @phpstan-import-type StoredInvoiceData from InvoiceData
  */
 class Invoice extends Model
 {
@@ -72,7 +74,7 @@ class Invoice extends Model
      */
     public function invoiceData(): InvoiceData
     {
-        /** @var array{number: string, issued_at: string, sold_at: string, seller: array{name: string, address_lines: list<string>, siren: string, vat_number: string, email: string}, customer: array{name: string, email: string}, line: array{designation: string, quantity: int, unit_price_cents: int}, amounts: array{subtotal_cents: int, vat_cents: int, total_cents: int, vat_rate_bp: int}, currency: string, payment_method: string} $stored */
+        /** @var StoredInvoiceData $stored */
         $stored = $this->data;
 
         return InvoiceData::fromArray($stored);

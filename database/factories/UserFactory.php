@@ -33,7 +33,25 @@ class UserFactory extends Factory
             'remember_token' => Str::random(10),
             'role' => UserRole::User,
             'is_active' => true,
+            // Fictive : un paiement demande une adresse de facturation.
+            'billing_street' => '3 rue des Essais',
+            'billing_postal_code' => '69000',
+            'billing_city' => 'Lyon',
+            'billing_country' => 'FR',
         ];
+    }
+
+    /**
+     * Compte qui n'a jamais saisi d'adresse de facturation.
+     */
+    public function withoutBillingAddress(): static
+    {
+        return $this->state(fn (array $attributes) => [
+            'billing_street' => null,
+            'billing_postal_code' => null,
+            'billing_city' => null,
+            'billing_country' => null,
+        ]);
     }
 
     /**

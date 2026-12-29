@@ -58,12 +58,23 @@ return [
     | ni aucun identifiant réel. Une facture en garde une copie à sa création.
     */
     'seller' => [
-        'name' => 'Mémo_PME',
+        'name' => 'Mémo_PME Démonstration (société fictive)',
+        // Adresse structurée (facture électronique), puis les mêmes lignes telles qu'affichées.
+        'street' => '12 rue de l’Exemple',
+        'postal_code' => '75000',
+        'city' => 'Paris',
+        'country_code' => 'FR',
         'address_lines' => ['12 rue de l’Exemple', '75000 Paris', 'France'],
         'siren' => '000 000 000',
         'vat_number' => 'FR00 000000000',
         'email' => 'facturation@example.test',
     ],
+
+    /*
+    | Pays acceptés pour l'adresse de facturation (code ISO => nom affiché). France seule :
+    | la TVA appliquée est la TVA française. La liste peut être étendue.
+    */
+    'countries' => ['FR' => 'France'],
 
     /*
     | Factures : préfixe du numéro (MEMO-2026-000001), disque privé des PDF, mention imprimée
@@ -74,6 +85,8 @@ return [
         'disk' => 'invoices',
         'demo_notice' => 'Document de démonstration, paiement simulé, sans valeur comptable',
         'payment_method' => 'Paiement simulé (démonstration)',
+        // Code du mode de paiement de la facture électronique (68 : paiement en ligne).
+        'payment_means_code' => '68',
 
         // La commande de rattrapage ne reprend un achat que cinq minutes après son paiement : le
         // job normal (trois essais espacés de 10 et 60 s) a eu le temps de finir.

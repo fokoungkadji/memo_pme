@@ -405,6 +405,7 @@ CREATE TABLE `purchases` (
   `expires_at` timestamp NULL DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `billing_snapshot` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL CHECK (json_valid(`billing_snapshot`)),
   PRIMARY KEY (`id`),
   UNIQUE KEY `purchases_payment_reference_unique` (`payment_reference`),
   KEY `purchases_user_id_created_at_index` (`user_id`,`created_at`),
@@ -464,6 +465,13 @@ CREATE TABLE `users` (
   `remember_token` varchar(100) DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT NULL,
   `updated_at` timestamp NULL DEFAULT NULL,
+  `billing_street` varchar(255) DEFAULT NULL,
+  `billing_postal_code` varchar(10) DEFAULT NULL,
+  `billing_city` varchar(100) DEFAULT NULL,
+  `billing_country` char(2) DEFAULT NULL,
+  `billing_company_name` varchar(255) DEFAULT NULL,
+  `billing_siren` char(9) DEFAULT NULL,
+  `billing_vat_number` varchar(15) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `users_email_unique` (`email`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -531,6 +539,8 @@ INSERT INTO `migrations` VALUES
 (36,'2026_12_27_164559_allow_conversation_subjects_in_activity_logs',1),
 (37,'2026_12_28_002819_rebuild_ai_pricing_table',1),
 (38,'2026_12_28_002820_add_cost_to_ai_requests_table',1),
-(39,'2026_12_29_150000_allow_ai_pricing_subjects_in_activity_logs',1);
+(39,'2026_12_29_150000_allow_ai_pricing_subjects_in_activity_logs',1),
+(40,'2026_12_29_160000_drop_estimated_cost_from_ai_requests_table',1),
+(41,'2026_12_29_180000_add_billing_details_to_users_and_purchases',1);
 COMMIT;
 SET AUTOCOMMIT=@OLD_AUTOCOMMIT;

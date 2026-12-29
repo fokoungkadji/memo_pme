@@ -8,10 +8,12 @@ use App\Enums\PaymentStatus;
 use App\Enums\PurchaseType;
 use App\Events\PurchaseCompleted;
 use App\Exceptions\InvalidOfferException;
+use App\Exceptions\MissingBillingAddressException;
 use App\Exceptions\SubscriptionAlreadyActiveException;
 use App\Models\Purchase;
 use App\Models\Subscription;
 use App\Models\User;
+use App\Support\BuyerSnapshot;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -86,6 +88,7 @@ class PurchaseService
      * sont accordés, une seule fois. Retourne false si l'achat n'était plus en attente.
      *
      * @throws SubscriptionAlreadyActiveException un abonnement est déjà en cours : l'achat reste en attente
+     * @throws MissingBillingAddressException pas d'adresse de facturation : l'achat reste en attente
      */
     public function complete(Purchase $purchase): bool
     {
@@ -98,6 +101,10 @@ class PurchaseService
 
             $user = User::query()->whereKey($locked->user_id)->lockForUpdate()->firstOrFail();
 
+            if (! $user->hasBillingAddress()) {
+                throw new MissingBillingAddressException;
+            }
+
             if ($locked->type === PurchaseType::Subscription) {
                 $subscription = $this->subscriptions->start($locked);
                 $locked->expires_at = $subscription->current_period_ends_at;
@@ -105,7 +112,11 @@ class PurchaseService
                 $this->credits->addCredits($user, $locked->credits);
             }
 
-            $locked->forceFill(['status' => PaymentStatus::Paid, 'paid_at' => now()])->save();
+            $locked->forceFill([
+                'status' => PaymentStatus::Paid,
+                'paid_at' => now(),
+                'billing_snapshot' => BuyerSnapshot::fromUser($user)->toArray(),
+            ])->save();
 
             return $locked;
         });

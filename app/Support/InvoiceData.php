@@ -18,17 +18,26 @@ use InvalidArgumentException;
  * configuration du jour. Les montants sont en centimes (entiers). Un abonnement porte en plus
  * la période facturée ; les factures émises avant son ajout n'ont pas la clé `period`.
  *
+ * Les données de la facture électronique (adresses structurées, identifiants de l'acheteur, note,
+ * code de paiement) sont facultatives : une facture qui ne les a pas est relue et réécrite telle
+ * quelle. Pour un client professionnel, la raison sociale est le nom de l'acheteur et la personne
+ * devient le contact.
+ *
+ * @phpstan-import-type StoredAddress from PostalAddress
+ *
  * @phpstan-type StoredInvoiceData array{
  *     number: string,
  *     issued_at: string,
  *     sold_at: string,
- *     seller: array{name: string, address_lines: list<string>, siren: string, vat_number: string, email: string},
- *     customer: array{name: string, email: string},
+ *     seller: array{name: string, address_lines: list<string>, siren: string, vat_number: string, email: string, address?: StoredAddress},
+ *     customer: array{name: string, email: string, contact_name?: string, address?: StoredAddress, siren?: string, vat_number?: string},
  *     line: array{designation: string, quantity: int, unit_price_cents: int},
  *     amounts: array{subtotal_cents: int, vat_cents: int, total_cents: int, vat_rate_bp: int},
  *     currency: string,
  *     payment_method: string,
  *     period?: array{starts_at: string, ends_at: string}|null,
+ *     note?: string,
+ *     payment_means_code?: string,
  * }
  */
 final readonly class InvoiceData
@@ -55,11 +64,19 @@ final readonly class InvoiceData
         public string $paymentMethod,
         public ?CarbonImmutable $periodStartsAt = null,
         public ?CarbonImmutable $periodEndsAt = null,
+        public ?PostalAddress $sellerAddress = null,
+        public ?string $note = null,
+        public ?string $paymentMeansCode = null,
+        public ?string $customerContactName = null,
+        public ?PostalAddress $customerAddress = null,
+        public ?string $customerSiren = null,
+        public ?string $customerVatNumber = null,
     ) {}
 
     /**
-     * Copie, à l'instant de la facture, des informations du moment : la configuration
-     * (vendeur, TVA), le compte du client et l'achat payé.
+     * Copie, à l'instant de la facture, de la configuration (vendeur, TVA) et de l'achat
+     * payé. L'acheteur vient de la copie figée à l'achat ; un achat plus ancien n'en a pas
+     * et ne prend que le nom et l'email du compte, jamais son adresse d'aujourd'hui.
      */
     public static function fromPurchase(Purchase $purchase, string $number, CarbonInterface $issuedAt): self
     {
@@ -75,6 +92,10 @@ final readonly class InvoiceData
         /** @var list<string> $addressLines */
         $addressLines = array_values(array_map(strval(...), (array) config('billing.seller.address_lines')));
 
+        $buyer = $purchase->billing_snapshot !== null
+            ? BuyerSnapshot::fromArray($purchase->billing_snapshot)
+            : new BuyerSnapshot($user->name, $user->email);
+
         return new self(
             number: $number,
             issuedAt: CarbonImmutable::instance($issuedAt),
@@ -84,8 +105,8 @@ final readonly class InvoiceData
             sellerSiren: (string) config('billing.seller.siren'),
             sellerVatNumber: (string) config('billing.seller.vat_number'),
             sellerEmail: (string) config('billing.seller.email'),
-            customerName: $user->name,
-            customerEmail: $user->email,
+            customerName: $buyer->companyName ?? $buyer->name,
+            customerEmail: $buyer->email,
             designation: $purchase->label,
             quantity: 1,
             unitPriceCents: $amounts->subtotalCents,
@@ -94,6 +115,18 @@ final readonly class InvoiceData
             paymentMethod: (string) config('billing.invoices.payment_method'),
             periodStartsAt: $period[0] ?? null,
             periodEndsAt: $period[1] ?? null,
+            sellerAddress: new PostalAddress(
+                (string) config('billing.seller.street'),
+                (string) config('billing.seller.postal_code'),
+                (string) config('billing.seller.city'),
+                (string) config('billing.seller.country_code'),
+            ),
+            note: (string) config('billing.invoices.demo_notice'),
+            paymentMeansCode: (string) config('billing.invoices.payment_means_code'),
+            customerContactName: $buyer->companyName === null ? null : $buyer->name,
+            customerAddress: $buyer->address,
+            customerSiren: $buyer->siren,
+            customerVatNumber: $buyer->vatNumber,
         );
     }
 
@@ -156,6 +189,13 @@ final readonly class InvoiceData
             paymentMethod: $stored['payment_method'],
             periodStartsAt: isset($stored['period']) ? CarbonImmutable::parse($stored['period']['starts_at']) : null,
             periodEndsAt: isset($stored['period']) ? CarbonImmutable::parse($stored['period']['ends_at']) : null,
+            sellerAddress: isset($stored['seller']['address']) ? PostalAddress::fromArray($stored['seller']['address']) : null,
+            note: $stored['note'] ?? null,
+            paymentMeansCode: $stored['payment_means_code'] ?? null,
+            customerContactName: $stored['customer']['contact_name'] ?? null,
+            customerAddress: isset($stored['customer']['address']) ? PostalAddress::fromArray($stored['customer']['address']) : null,
+            customerSiren: $stored['customer']['siren'] ?? null,
+            customerVatNumber: $stored['customer']['vat_number'] ?? null,
         );
     }
 
@@ -164,6 +204,18 @@ final readonly class InvoiceData
      */
     public function toArray(): array
     {
+        $sellerExtras = array_filter(['address' => $this->sellerAddress?->toArray()], fn (mixed $value): bool => $value !== null);
+        $customerExtras = array_filter([
+            'contact_name' => $this->customerContactName,
+            'address' => $this->customerAddress?->toArray(),
+            'siren' => $this->customerSiren,
+            'vat_number' => $this->customerVatNumber,
+        ], fn (mixed $value): bool => $value !== null);
+        $extras = array_filter(
+            ['note' => $this->note, 'payment_means_code' => $this->paymentMeansCode],
+            fn (mixed $value): bool => $value !== null,
+        );
+
         return [
             'number' => $this->number,
             'issued_at' => $this->issuedAt->toIso8601String(),
@@ -174,8 +226,9 @@ final readonly class InvoiceData
                 'siren' => $this->sellerSiren,
                 'vat_number' => $this->sellerVatNumber,
                 'email' => $this->sellerEmail,
+                ...$sellerExtras,
             ],
-            'customer' => ['name' => $this->customerName, 'email' => $this->customerEmail],
+            'customer' => ['name' => $this->customerName, 'email' => $this->customerEmail, ...$customerExtras],
             'line' => [
                 'designation' => $this->designation,
                 'quantity' => $this->quantity,
@@ -193,6 +246,7 @@ final readonly class InvoiceData
                 'starts_at' => $this->periodStartsAt->toIso8601String(),
                 'ends_at' => $this->periodEndsAt->toIso8601String(),
             ],
+            ...$extras,
         ];
     }
 }

@@ -34,7 +34,7 @@ class InvoiceDataTest extends TestCase
         $data = InvoiceData::fromPurchase($this->purchase(), 'MEMO-2026-000001', Carbon::parse('2026-12-23 10:00:05', 'UTC'));
 
         $this->assertSame('MEMO-2026-000001', $data->number);
-        $this->assertSame('Mémo_PME', $data->sellerName);
+        $this->assertSame('Mémo_PME Démonstration (société fictive)', $data->sellerName);
         $this->assertSame(['12 rue de l’Exemple', '75000 Paris', 'France'], $data->sellerAddressLines);
         $this->assertSame('Alice Martin', $data->customerName);
         $this->assertSame('alice@example.test', $data->customerEmail);
@@ -120,7 +120,7 @@ class InvoiceDataTest extends TestCase
 
         $copy = InvoiceData::fromArray($stored);
 
-        $this->assertSame('Mémo_PME', $copy->sellerName);
+        $this->assertSame('Mémo_PME Démonstration (société fictive)', $copy->sellerName);
         $this->assertSame(2000, $copy->amounts->vatRateBasisPoints);
     }
 

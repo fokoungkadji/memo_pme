@@ -2,9 +2,9 @@
 
 Document de décision, rédigé le 29/12/2026. Aucun code applicatif n'est modifié par cette sous-tâche.
 
-## 1. Décision proposée
+## 1. Décision retenue
 
-| Question | Proposition |
+| Question | Décision |
 |---|---|
 | Format | **Factur-X, profil EN 16931** : le PDF actuel passé en PDF/A-3, avec le XML CII intégré (`factur-x.xml`) |
 | XML seul | Le même fichier CII, rangé dans `invoices.xml_path` et téléchargeable à part |
@@ -14,7 +14,7 @@ Document de décision, rédigé le 29/12/2026. Aucun code applicatif n'est modif
 | Factures déjà émises | Pas de génération rétroactive |
 | Arrondis | Le calcul actuel est conservé ; un test interdit un prix qui ne tombe pas juste |
 
-Les questions à trancher avant la 23.2 sont à la [section 10](#10-questions-à-trancher-avant-la-232).
+Ces décisions ont été validées le 29/12/2026 : voir la [section 10](#10-décisions-du-29122026). La 23.2 (données de l'acheteur et du vendeur) les applique.
 
 ## 2. L'existant
 
@@ -244,9 +244,11 @@ Sources officielles consultées le 29/12/2026 :
 
 **Ce que fait Mémo_PME, et ce qu'elle ne fait pas.** La tâche produit un fichier au format Factur-X EN 16931. Elle ne transmet rien à une plateforme agréée, ne fait pas d'e-reporting et n'applique pas les règles françaises complémentaires (`BR-FR`, publiées par la [FNFE-MPE](https://github.com/fnfempe/France_RFE)). Le fichier ne rend donc pas, à lui seul, un vendeur conforme à la réforme.
 
-## 10. Questions à trancher avant la 23.2
+## 10. Décisions du 29/12/2026
 
-| n° | Question | Proposition |
+Les sections précédentes gardent l'analyse telle qu'elle a été rédigée ; là où elles disent « proposition », la décision ci-dessous fait foi.
+
+| n° | Question | Décision |
 |---|---|---|
 | 1 | Factur-X EN 16931 ? | Oui |
 | 2 | Comment saisir l'adresse de l'acheteur ? | Adresse de facturation au profil (adresse, code postal, ville, pays), exigée avant un achat ; les renouvellements d'abonnement la réutilisent |
@@ -255,6 +257,17 @@ Sources officielles consultées le 29/12/2026 :
 | 5 | Arrondis : option A ou B ? | A |
 | 6 | Nouveau nom du vendeur ? | « Mémo_PME Démonstration (société fictive) » |
 | 7 | Génération rétroactive ? | Non |
+
+Précisions décidées avant la 23.2 :
+
+| n° | Question | Décision |
+|---|---|---|
+| 8 | Quels pays pour l'acheteur ? | France seule (`FR`), dans une liste extensible (`billing.countries`) : la TVA appliquée est la TVA française |
+| 9 | Client professionnel : quel nom d'acheteur ? | La raison sociale (`BT-44`) ; le nom de la personne en dessous, comme contact |
+| 10 | Que vérifier sur le SIREN et le n° de TVA ? | Format et clé de contrôle, sans service externe ; la clé de TVA vaut (12 + 3 × (SIREN mod 97)) mod 97 et le numéro doit reprendre le SIREN saisi. Les clés à lettres ne sont pas reconnues |
+| 11 | Quand tester les arrondis ? | Dès la 23.2 (`BillingConfigTest`) |
+
+Le vendeur garde les identifiants de démonstration de la section 7 (`FR00 000000000` ne respecte pas la formule, à dessein : ce numéro ne peut pas exister). La vérification ne porte que sur la saisie de l'acheteur. Le 29/12/2026, l'annuaire des entreprises ne donnait aucun résultat pour « Mémo PME » et « Memo PME Demonstration », et la base adresse nationale aucun pour l'adresse de démonstration.
 
 ## 11. Limites de cette analyse
 

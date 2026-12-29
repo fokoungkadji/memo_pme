@@ -156,7 +156,7 @@ class InvoiceServiceTest extends TestCase
 
         $this->assertSame('Alice Martin', $data->customerName);
         $this->assertSame('alice@example.test', $data->customerEmail);
-        $this->assertSame('Mémo_PME', $data->sellerName);
+        $this->assertSame('Mémo_PME Démonstration (société fictive)', $data->sellerName);
         $this->assertSame(1490, $data->amounts->totalCents);
         $this->assertSame(2000, $data->amounts->vatRateBasisPoints);
         $this->assertSame(1490, $reloaded->total_cents);
