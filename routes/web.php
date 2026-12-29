@@ -104,6 +104,7 @@ Route::middleware(['throttle:60,1', 'auth', 'auth.session', 'active', 'no-store'
             Route::get('/achats/{purchase}/facture', AdminDownloadInvoiceController::class)
                 ->where('purchase', $documentId)
                 ->name('purchases.invoice');
+            Route::get('/tarifs-ia', Admin\AiPricingIndex::class)->name('ai-pricing.index');
             Route::get('/journal', Admin\ActivityLogIndex::class)->name('activity.index');
         });
     });

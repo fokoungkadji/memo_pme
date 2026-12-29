@@ -6,6 +6,7 @@ use App\Enums\ActivityAction;
 use App\Enums\ActivityChannel;
 use App\Enums\ActivitySubject;
 use App\Models\ActivityLog;
+use App\Models\AiPricing;
 use App\Models\Conversation;
 use App\Models\Document;
 use App\Models\Invoice;
@@ -30,9 +31,9 @@ class ActivityLogger
      * du journal ne doit jamais bloquer la connexion ou l'action de l'utilisateur.
      *
      * @param  ?Authenticatable  $user  auteur de l'action
-     * @param  User|Document|Invoice|null  $subject  cible de l'action (compte, document, facture ou conversation)
+     * @param  User|Document|Invoice|Conversation|AiPricing|null  $subject  cible de l'action (compte, document, facture, conversation ou ligne de la grille tarifaire)
      */
-    public function record(ActivityAction $action, ?Authenticatable $user = null, User|Document|Invoice|Conversation|null $subject = null): ?ActivityLog
+    public function record(ActivityAction $action, ?Authenticatable $user = null, User|Document|Invoice|Conversation|AiPricing|null $subject = null): ?ActivityLog
     {
         try {
             $log = new ActivityLog([
@@ -48,6 +49,7 @@ class ActivityLogger
                 $subject instanceof Document => ActivitySubject::Document,
                 $subject instanceof Invoice => ActivitySubject::Invoice,
                 $subject instanceof Conversation => ActivitySubject::Conversation,
+                $subject instanceof AiPricing => ActivitySubject::AiPricing,
                 default => null,
             };
             $log->subject_id = $subject?->getKey();

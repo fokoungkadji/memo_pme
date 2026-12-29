@@ -22,7 +22,7 @@ CREATE TABLE `activity_logs` (
   `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   `user_id` bigint(20) unsigned DEFAULT NULL,
   `action` varchar(255) NOT NULL,
-  `subject_type` enum('user','document','invoice','conversation') DEFAULT NULL,
+  `subject_type` enum('user','document','invoice','conversation','ai_pricing') DEFAULT NULL,
   `subject_id` bigint(20) unsigned DEFAULT NULL,
   `subject_label` varchar(255) DEFAULT NULL,
   `channel` enum('web','api') DEFAULT NULL,
@@ -531,6 +531,7 @@ INSERT INTO `migrations` VALUES
 (35,'2026_12_25_120000_add_not_found_status_to_messages_table',1),
 (36,'2026_12_27_164559_allow_conversation_subjects_in_activity_logs',1),
 (37,'2026_12_28_002819_rebuild_ai_pricing_table',1),
-(38,'2026_12_28_002820_add_cost_to_ai_requests_table',1);
+(38,'2026_12_28_002820_add_cost_to_ai_requests_table',1),
+(39,'2026_12_29_150000_allow_ai_pricing_subjects_in_activity_logs',1);
 COMMIT;
 SET AUTOCOMMIT=@OLD_AUTOCOMMIT;

@@ -167,7 +167,7 @@ erDiagram
         bigint id PK
         bigint user_id FK "nullable"
         string action
-        enum subject_type "user, document, invoice, conversation, nullable"
+        enum subject_type "user, document, invoice, conversation, ai_pricing, nullable"
         bigint subject_id "nullable, sans clé étrangère"
         string subject_label "titre du document visé, nullable"
         enum channel "web, api, nullable"
