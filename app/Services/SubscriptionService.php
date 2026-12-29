@@ -15,6 +15,8 @@ use App\Models\User;
 use App\Support\BuyerSnapshot;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * Cycle de vie des abonnements : début (à la confirmation du paiement), résiliation,
@@ -95,7 +97,8 @@ class SubscriptionService
     /**
      * Renouvelle les abonnements actifs dont la période est terminée et expire les
      * autres (résiliés, ou dont le débit est refusé). Peut tourner plusieurs fois :
-     * un abonnement déjà renouvelé n'est plus échu.
+     * un abonnement déjà renouvelé n'est plus échu. L'échec d'un renouvellement n'arrête
+     * pas les autres : il sera retenté au prochain passage.
      *
      * @return int nombre d'abonnements renouvelés
      */
@@ -110,8 +113,19 @@ class SubscriptionService
             ->orderBy('id')
             ->pluck('id')
             ->each(function (int $id) use (&$renewed): void {
-                if ($this->renew($id)) {
-                    $renewed++;
+                try {
+                    if ($this->renew($id)) {
+                        $renewed++;
+                    }
+                } catch (Throwable $exception) {
+                    // Sans le message : une erreur SQL cite les valeurs liées, dont l'adresse.
+                    Log::error('Renouvellement d’abonnement en échec.', [
+                        'subscription_id' => $id,
+                        'exception' => $exception::class,
+                        'code' => $exception->getCode(),
+                        'file' => $exception->getFile(),
+                        'line' => $exception->getLine(),
+                    ]);
                 }
             });
 

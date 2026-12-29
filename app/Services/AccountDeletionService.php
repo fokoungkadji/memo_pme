@@ -68,6 +68,9 @@ class AccountDeletionService
     private function deleteUser(User $account): array
     {
         return DB::transaction(function () use ($account): array {
+            // Le compte d'abord, puis ses achats : même ordre que le paiement et le renouvellement.
+            User::query()->whereKey($account->getKey())->lockForUpdate()->first();
+
             /** @var list<string> $filePaths */
             $filePaths = $account->documents()->pluck('file_path')->all();
             $this->anonymizeDocumentTitles($account);

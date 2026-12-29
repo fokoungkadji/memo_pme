@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Billing;
 
+use App\Contracts\PaymentGateway;
 use App\Enums\ActivityAction;
 use App\Enums\PaymentStatus;
 use App\Enums\PurchaseType;
@@ -14,8 +15,11 @@ use App\Models\Subscription;
 use App\Models\User;
 use App\Services\PurchaseService;
 use App\Services\SubscriptionService;
+use App\Support\Offer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Event;
+use RuntimeException;
 use Tests\TestCase;
 
 class SubscriptionServiceTest extends TestCase
@@ -192,5 +196,51 @@ class SubscriptionServiceTest extends TestCase
             ->assertSuccessful();
 
         $this->assertSame(2, Purchase::query()->count());
+    }
+
+    public function test_one_failing_renewal_does_not_stop_the_others(): void
+    {
+        $subscriptions = collect(range(1, 3))->map(
+            fn (): Subscription => Subscription::factory()->due()->create(['requests_left' => 12]),
+        );
+        $failingUserId = $subscriptions[1]->user_id;
+        $this->app->instance(PaymentGateway::class, new class($failingUserId) implements PaymentGateway
+        {
+            public function __construct(private int $failingUserId) {}
+
+            public function createPayment(User $user, Offer $offer): string
+            {
+                return 'ref-'.$user->id;
+            }
+
+            public function charge(Purchase $purchase): bool
+            {
+                if ($purchase->user_id === $this->failingUserId) {
+                    throw new RuntimeException('secret@example.test 3 rue des Essais');
+                }
+
+                return true;
+            }
+        });
+        $logged = [];
+        Event::listen(MessageLogged::class, function (MessageLogged $message) use (&$logged): void {
+            $logged[] = $message;
+        });
+
+        $this->assertSame(2, $this->service()->renewDue());
+
+        $this->assertSame(300, $subscriptions[0]->fresh()->requests_left);
+        $this->assertSame(12, $subscriptions[1]->fresh()->requests_left);
+        $this->assertSame(SubscriptionStatus::Active, $subscriptions[1]->fresh()->status);
+        $this->assertSame(300, $subscriptions[2]->fresh()->requests_left);
+        $this->assertSame(0, Purchase::query()->where('user_id', $failingUserId)->count());
+        $this->assertCount(1, $logged);
+        $this->assertSame('error', $logged[0]->level);
+        $context = $logged[0]->context;
+        $this->assertSame(['subscription_id', 'exception', 'code', 'file', 'line'], array_keys($context));
+        $this->assertSame($subscriptions[1]->id, $context['subscription_id']);
+        $this->assertSame(RuntimeException::class, $context['exception']);
+        $this->assertSame(__FILE__, $context['file']);
+        $this->assertStringNotContainsString('secret', $logged[0]->message);
     }
 }

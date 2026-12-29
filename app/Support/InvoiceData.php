@@ -94,7 +94,7 @@ final readonly class InvoiceData
 
         $buyer = $purchase->billing_snapshot !== null
             ? BuyerSnapshot::fromArray($purchase->billing_snapshot)
-            : new BuyerSnapshot($user->name, $user->email);
+            : BuyerSnapshot::nameOnly($user);
 
         return new self(
             number: $number,

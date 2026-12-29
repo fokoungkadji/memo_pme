@@ -200,6 +200,32 @@ class BuyerSnapshotTest extends TestCase
         $this->assertNull($data->customerContactName);
     }
 
+    public function test_control_characters_are_removed_from_the_frozen_name_and_address(): void
+    {
+        $user = $this->buyer([
+            'billing_street' => "3 rue\u{0007} des\nEssais\u{0000}",
+            'billing_city' => "  Ly\u{001B}on ",
+            'billing_company_name' => "Atelier\u{200B}\t\tFictif",
+        ]);
+        $user->forceFill(['name' => "Alice\u{0007}\r\n  Martin\u{0008}"])->save();
+
+        $data = $this->issue($this->paidPurchase($user))->invoiceData();
+
+        $this->assertSame('Atelier Fictif', $data->customerName);
+        $this->assertSame('Alice Martin', $data->customerContactName);
+        $this->assertSame(['3 rue des Essais', '69000 Lyon', 'France'], $data->customerAddress?->lines());
+    }
+
+    public function test_the_name_of_an_old_purchase_without_snapshot_is_cleaned_too(): void
+    {
+        $user = $this->buyer();
+        $user->forceFill(['name' => "Alice\u{0007} Martin"])->save();
+
+        $data = $this->issue(Purchase::factory()->for($user)->create())->invoiceData();
+
+        $this->assertSame('Alice Martin', $data->customerName);
+    }
+
     public function test_deleting_the_account_erases_the_snapshots_but_keeps_the_invoices(): void
     {
         $user = $this->buyer();

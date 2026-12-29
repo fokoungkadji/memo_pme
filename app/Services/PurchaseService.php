@@ -92,14 +92,21 @@ class PurchaseService
      */
     public function complete(Purchase $purchase): bool
     {
-        $completed = DB::transaction(function () use ($purchase): ?Purchase {
+        // Lu hors transaction, pour verrouiller le compte avant l'achat (même ordre partout).
+        $userId = Purchase::query()->whereKey($purchase->getKey())->value('user_id');
+
+        if ($userId === null) {
+            return false;
+        }
+
+        $completed = DB::transaction(function () use ($purchase, $userId): ?Purchase {
+            $user = User::query()->whereKey($userId)->lockForUpdate()->first();
             $locked = Purchase::query()->whereKey($purchase->getKey())->lockForUpdate()->firstOrFail();
 
-            if ($locked->status !== PaymentStatus::Pending || $locked->user_id === null) {
+            // Relecture sous verrou : le compte a pu être supprimé entre-temps.
+            if ($user === null || $locked->status !== PaymentStatus::Pending || $locked->user_id === null) {
                 return null;
             }
-
-            $user = User::query()->whereKey($locked->user_id)->lockForUpdate()->firstOrFail();
 
             if (! $user->hasBillingAddress()) {
                 throw new MissingBillingAddressException;

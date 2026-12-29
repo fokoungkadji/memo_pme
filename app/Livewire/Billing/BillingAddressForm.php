@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Rules\FrenchVatNumber;
 use App\Rules\Siren;
 use App\Services\ActivityLogger;
+use App\Support\SingleLine;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
@@ -108,12 +109,11 @@ class BillingAddressForm extends Component
      */
     private function normalize(): void
     {
-        $line = fn (string $value): string => Str::squish((string) preg_replace('/(?!\s)\p{C}/u', '', $value));
         $compact = fn (string $value): string => (string) preg_replace('/[\s\p{Z}\p{C}]+/u', '', $value);
 
-        $this->street = $line($this->street);
-        $this->city = $line($this->city);
-        $this->companyName = $line($this->companyName);
+        $this->street = SingleLine::clean($this->street);
+        $this->city = SingleLine::clean($this->city);
+        $this->companyName = SingleLine::clean($this->companyName);
         $this->postalCode = $compact($this->postalCode);
         $this->siren = $compact($this->siren);
         $this->vatNumber = Str::upper($compact($this->vatNumber));
