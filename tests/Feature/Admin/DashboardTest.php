@@ -3,12 +3,15 @@
 namespace Tests\Feature\Admin;
 
 use App\Enums\ActivityAction;
+use App\Enums\AiCostStatus;
 use App\Enums\DocumentType;
 use App\Livewire\Admin\Dashboard;
 use App\Models\ActivityLog;
+use App\Models\AiRequest;
 use App\Models\Document;
 use App\Models\User;
 use App\Services\AdminStatistics;
+use App\Support\MicroEuros;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -92,7 +95,32 @@ class DashboardTest extends TestCase
             ->assertSee("1,5\u{00A0}Mo")
             ->assertSee('Requêtes IA et coûts')
             ->assertSee('Achats')
-            ->assertSee('Disponible bientôt')
+            ->assertDontSee('Disponible bientôt')
+            ->assertSee(route('admin.ai-costs.index'), false)
             ->assertSee(route('admin.documents.index', ['statut' => 'failed']), false);
+    }
+
+    public function test_it_shows_the_ai_cost_of_the_last_30_days(): void
+    {
+        $this->travelTo('2026-12-29 10:00:00');
+        AiRequest::factory()->create(['estimated_cost_micros' => 1_500_000]);
+        AiRequest::factory()->create(['estimated_cost_micros' => null, 'cost_status' => AiCostStatus::NoPrice]);
+        AiRequest::factory()->create(['estimated_cost_micros' => 9_000_000, 'created_at' => now()->subDays(40)]);
+
+        Livewire::actingAs(User::factory()->admin()->create())
+            ->test(Dashboard::class)
+            ->assertSee(MicroEuros::format(1_500_000))
+            ->assertDontSee(MicroEuros::format(10_500_000))
+            ->assertSee('génération seulement')
+            ->assertSee('1 requête sans coût');
+    }
+
+    public function test_an_unknown_ai_cost_is_never_shown_as_zero(): void
+    {
+        AiRequest::factory()->create(['estimated_cost_micros' => null, 'cost_status' => AiCostStatus::NoTokens]);
+
+        Livewire::actingAs(User::factory()->admin()->create())
+            ->test(Dashboard::class)
+            ->assertSeeInOrder(['Coût IA (30 jours)', '—', 'dont 1 requête sans coût']);
     }
 }

@@ -75,12 +75,15 @@
             </div>
         </section>
 
-        <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <x-card title="Requêtes IA et coûts" heading-id="ai-costs-title">
-                <x-badge class="mt-2" :dot="false">Disponible bientôt</x-badge>
-                <p class="mt-3 text-sm text-muted">Nombre de requêtes, tokens consommés et coût estimé par modèle et par utilisateur, dès que l’assistant sera en service.</p>
-            </x-card>
-
-        </div>
+        <section aria-labelledby="ai-costs-title">
+            <h2 id="ai-costs-title" class="text-lg font-semibold text-ink">Requêtes IA et coûts</h2>
+            <div class="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <x-stat label="Requêtes IA (30 jours)" :value="$count($aiCosts->requests)" :href="route('admin.ai-costs.index')" />
+                <x-stat label="Coût IA (30 jours)" :value="$aiCosts->hasKnownCost() ? \App\Support\MicroEuros::format($aiCosts->costMicros) : '—'"
+                        :href="route('admin.ai-costs.index')">
+                    génération seulement{{ $aiCosts->withoutCost > 0 ? ', dont '.$count($aiCosts->withoutCost).($aiCosts->withoutCost > 1 ? ' requêtes' : ' requête').' sans coût' : '' }}
+                </x-stat>
+            </div>
+        </section>
     </div>
 </div>
