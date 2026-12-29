@@ -1074,7 +1074,7 @@ Sur la page `/administration/couts-ia`. **Aucune migration, aucune variable d'en
 - **Mesure** : « Coût » par défaut, ou « Requêtes » (boutons `aria-pressed`, paramètre d'adresse `mesure`, enum `CostChartMetric` ; toute autre valeur retombe sur le coût).
 - **Un jour sans coût connu n'est jamais dessiné comme 0** : barre en pointillés de hauteur fixe, avec la légende « Ce n'est pas un jour à 0 € ». Un jour dont le coût est estimé à partir du texte, ou partiel, porte un astérisque. Si aucun jour n'a de coût connu, l'axe ne montre aucun montant.
 - **Échelle** : repères ronds (1, 2 ou 5 fois une puissance de dix), quatre intervalles, montants en entiers (micro-euros) ; seules les positions sont des nombres à virgule.
-- **Alternative accessible** : le SVG est une image (`role="img"`) décrite par un résumé (période, total, jour le plus élevé) ; le tableau « Par jour » donne les mêmes valeurs et un lien y renvoie. Le cadre défile (focalisable) sous 40 rem de large au lieu de rétrécir le texte : à 375 px on voit d'abord les jours les plus anciens.
+- **Alternative accessible** : le SVG est une image (`role="img"`) décrite par un résumé (période, total, jour le plus élevé) ; le tableau « Par jour » donne les mêmes valeurs et un lien y renvoie. Le cadre défile (focalisable) sous 40 rem de large au lieu de rétrécir le texte : à 375 px il s'ouvre sur les jours les plus récents (cadre en `direction: rtl`, contenu en `ltr`).
 - Mention permanente : génération seulement (embeddings non comptés), estimation et non facture.
 
 ### Export CSV
