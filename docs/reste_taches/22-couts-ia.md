@@ -60,9 +60,9 @@ Compte rendu : `docs/comptes-rendus/22.1.md`
 
 ---
 
-## - [ ] 22.2 Page admin de la grille tarifaire
+## - [x] 22.2 Page admin de la grille tarifaire
 
-État : à faire · Difficulté : facile · Dépend de : 22.1
+État : terminée le 29/12/2026, PR #67 · Difficulté : facile · Dépend de : 22.1
 
 - Page admin listant les prix en vigueur et leur historique.
 - Ajout ou modification d'un prix : validation (nombre positif, modèle connu ou libre, date d'effet), message d'erreur clair en français.
