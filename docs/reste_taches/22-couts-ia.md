@@ -43,9 +43,9 @@ Pour chaque requête IA : l'utilisateur, la date, le modèle, les tokens lus dan
 
 ---
 
-## - [ ] 22.1 Grille tarifaire et calcul du coût
+## - [x] 22.1 Grille tarifaire et calcul du coût
 
-État : code livré le 29/12/2026, PR #64 ouverte, CI bloquée par l'audit des dépendances ; à cocher après fusion et déploiement · Difficulté : moyenne
+État : terminée le 29/12/2026, PR #64 · Difficulté : moyenne
 
 - Table des prix : un prix par modèle, en entrée et en sortie (par exemple pour 1 million de tokens), avec une date d'effet. Modifier un prix crée une nouvelle ligne, l'ancienne reste.
 - Le coût est calculé et enregistré **au moment de la requête** (dans l'enregistrement de la réponse), avec le prix en vigueur à cette date. Modifier la grille ne change jamais les coûts passés.
