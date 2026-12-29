@@ -356,7 +356,8 @@ enregistrée avant l'existence des statuts.
 
 `estimated_cost` est une chaîne (décimal exact, six chiffres après la virgule). `input_tokens`,
 `output_tokens` et `estimated_cost` valent `null` quand la valeur n'est pas connue : les tokens
-manquent si la réponse n'est pas allée au bout, et le coût n'est pas encore calculé.
+manquent si la réponse n'est pas allée au bout ; le coût manque aussi quand il n'est pas calculable (modèle sans prix, réponse sans texte, ligne enregistrée avant le calcul des coûts).
+C'est une estimation du coût de la génération seulement (les embeddings ne sont pas comptés), voir `docs/ai.md` § 26.
 
 ## 6. Journal d'activité
 
