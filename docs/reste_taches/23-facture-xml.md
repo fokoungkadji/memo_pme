@@ -68,9 +68,9 @@ Compte rendu : `docs/comptes-rendus/23.1.md`
 
 ---
 
-## - [ ] 23.2 Données manquantes de la facture
+## - [x] 23.2 Données manquantes de la facture
 
-État : à faire · Difficulté : moyenne · Dépend de : 23.1
+État : terminée le 29/12/2026, PR #79 · Difficulté : moyenne · Dépend de : 23.1
 
 - Ajouter les données manquantes relevées en 23.1 : informations légales du vendeur en configuration (valeurs de démonstration fictives par défaut), données de l'acheteur nécessaires à EN 16931, figées dans la facture au moment de l'achat.
 - Saisie par l'utilisateur si une donnée de l'acheteur est nécessaire (par exemple une adresse de facturation), avec validation et messages en français.
