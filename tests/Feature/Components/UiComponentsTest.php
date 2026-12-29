@@ -300,8 +300,8 @@ class UiComponentsTest extends TestCase
     {
         $html = (string) $this->blade('<x-admin-nav current="users" />');
 
-        $this->assertSame(6, substr_count($html, 'min-h-11'));
-        $this->assertSame(6, substr_count($html, 'lg:min-h-10'));
+        $this->assertSame(7, substr_count($html, 'min-h-11'));
+        $this->assertSame(7, substr_count($html, 'lg:min-h-10'));
     }
 
     public function test_an_email_address_can_break_only_before_its_dots_and_at_sign(): void

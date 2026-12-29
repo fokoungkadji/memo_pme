@@ -29,6 +29,7 @@ class AdminAccessTest extends TestCase
             'documents' => ['admin.documents.index', 'Tous les documents'],
             'détail document' => ['admin.documents.show', 'Document'],
             'tarifs IA' => ['admin.ai-pricing.index', 'Tarifs de l’IA'],
+            'coûts IA' => ['admin.ai-costs.index', 'Coûts de l’IA'],
             'journal' => ['admin.activity.index', 'Journal d’activité'],
         ];
     }

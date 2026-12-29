@@ -77,4 +77,30 @@ return [
         'InvoiceEmailAbandoned' => 'Facture : email abandonné',
         'AdminUserPromoted' => 'Rôle administrateur donné',
     ],
+
+    // Page « Coûts IA » (tâche 22.3).
+    'ai_costs' => [
+        'statuses' => [
+            'answered' => 'Répondue',
+            'empty_answer' => 'Réponse vide',
+            'failed' => 'Échec',
+            'interrupted' => 'Interrompue',
+            'stopped_before_text' => 'Arrêtée avant le premier mot',
+            'stopped_after_text' => 'Arrêtée',
+            'not_found' => 'Introuvable',
+            'no_sources' => 'Aucun extrait',
+        ],
+        'cost' => [
+            'estimated' => 'Estimé',
+            'no_price' => 'Sans prix',
+            'no_tokens' => 'Sans tokens',
+            'not_computed' => 'Non calculé',
+        ],
+        'warnings' => [
+            'invalid_status' => 'Statut inconnu : ce filtre est ignoré.',
+            'invalid_account' => 'Numéro de compte non valide : ce filtre est ignoré.',
+            'inverted_period' => 'La date de début (:from) est après la date de fin (:to) : aucune requête ne peut correspondre. Inversez les deux dates.',
+            'period_capped' => 'La période est limitée à un an : elle est affichée du :from au :to.',
+        ],
+    ],
 ];
