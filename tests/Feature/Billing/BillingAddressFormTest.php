@@ -92,6 +92,16 @@ class BillingAddressFormTest extends TestCase
         $this->assertNull($user->fresh()->billing_street);
     }
 
+    public function test_a_siren_of_nine_zeros_is_refused_alone_or_inside_a_vat_number(): void
+    {
+        $user = User::factory()->create();
+
+        $this->save($user, ['siren' => '000000000'])->assertHasErrors('siren');
+        $this->save($user, ['vatNumber' => 'FR12000000000'])->assertHasErrors('vatNumber');
+        $this->assertNull($user->fresh()->billing_siren);
+        $this->assertNull($user->fresh()->billing_vat_number);
+    }
+
     public function test_the_vat_number_must_match_the_siren_entered_next_to_it(): void
     {
         $user = User::factory()->withoutBillingAddress()->create();

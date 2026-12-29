@@ -32,27 +32,36 @@ final readonly class BuyerSnapshot
 
     /**
      * Sans adresse complète (abonné qui n'en a jamais saisi), seuls le nom et l'email sont
-     * figés : la facture reste un PDF simple.
+     * figés : la facture reste un PDF simple. Les textes sont nettoyés ici, avant d'être
+     * figés pour de bon : le nom du compte n'a pas été filtré à la saisie.
      */
     public static function fromUser(User $user): self
     {
         if (! $user->hasBillingAddress()) {
-            return new self($user->name, $user->email);
+            return self::nameOnly($user);
         }
 
         return new self(
-            name: $user->name,
+            name: SingleLine::clean($user->name),
             email: $user->email,
-            companyName: $user->billing_company_name,
+            companyName: SingleLine::clean((string) $user->billing_company_name) ?: null,
             siren: $user->billing_siren,
             vatNumber: $user->billing_vat_number,
             address: new PostalAddress(
-                (string) $user->billing_street,
-                (string) $user->billing_postal_code,
-                (string) $user->billing_city,
+                SingleLine::clean((string) $user->billing_street),
+                SingleLine::clean((string) $user->billing_postal_code),
+                SingleLine::clean((string) $user->billing_city),
                 (string) $user->billing_country,
             ),
         );
+    }
+
+    /**
+     * Sans adresse ni identifiants : aussi pour un achat d'avant la copie figée.
+     */
+    public static function nameOnly(User $user): self
+    {
+        return new self(SingleLine::clean($user->name), $user->email);
     }
 
     /**

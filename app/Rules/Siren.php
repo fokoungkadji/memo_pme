@@ -26,10 +26,15 @@ class Siren implements ValidationRule
 
     /**
      * Luhn : en partant de la droite, un chiffre sur deux est doublé (et réduit de 9 s'il
-     * dépasse 9) ; la somme doit être un multiple de 10.
+     * dépasse 9) ; la somme doit être un multiple de 10. Neuf zéros passent ce calcul mais
+     * ne désignent aucune entreprise.
      */
     public static function hasValidKey(string $digits): bool
     {
+        if ((int) $digits === 0) {
+            return false;
+        }
+
         $sum = 0;
 
         foreach (str_split(strrev($digits)) as $position => $digit) {

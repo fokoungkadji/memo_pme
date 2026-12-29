@@ -325,7 +325,8 @@ L'en-tête `X-Powered-By` (version de PHP) est retiré. En développement, quand
   n'existe pas (panne du journal au moment du dépôt), rien ne le relie plus au compte ; son
   titre disparaît avec la purge des 12 mois.
 - **Factures : 10 ans.** Les achats et les factures (base et PDF) sont gardés après la
-  suppression du compte, avec le nom et l'email du client figés dans la facture : le Code de
+  suppression du compte, avec les données du client figées dans la facture (nom, email et, selon le
+  cas, adresse de facturation, raison sociale, SIREN et n° de TVA) : le Code de
   commerce (article L123-22) impose de conserver les pièces comptables 10 ans. Ils ne sont plus
   rattachés au compte (`user_id` vide). Aucune suppression automatique n'est en place : les
   factures de plus de 10 ans seront à retirer à la main (procédure à écrire avant 2036).
