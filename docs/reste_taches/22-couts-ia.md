@@ -76,9 +76,9 @@ Compte rendu : `docs/comptes-rendus/22.2.md`
 
 ---
 
-## - [ ] 22.3 Page admin « Coûts IA » : liste, filtres et totaux
+## - [x] 22.3 Page admin « Coûts IA » : liste, filtres et totaux
 
-État : à faire · Difficulté : moyenne · Dépend de : 22.1
+État : terminée le 29/12/2026, PR #69 · Difficulté : moyenne · Dépend de : 22.1
 
 - Liste paginée des requêtes : date, utilisateur, modèle, tokens en entrée et en sortie, coût, statut.
 - Filtres : période, utilisateur, modèle, statut.
