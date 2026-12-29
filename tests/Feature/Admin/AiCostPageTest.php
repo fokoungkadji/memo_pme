@@ -5,6 +5,7 @@ namespace Tests\Feature\Admin;
 use App\Enums\AiCostStatus;
 use App\Enums\AnswerOutcome;
 use App\Livewire\Admin\AiCostIndex;
+use App\Models\AiPricing;
 use App\Models\AiRequest;
 use App\Models\Conversation;
 use App\Models\Message;
@@ -179,6 +180,37 @@ class AiCostPageTest extends TestCase
         $this->request(attributes: ['user_id' => $user->id]);
 
         $this->page()->set('status', 'inconnu')->assertSee('Statut inconnu')->assertSee('Compte-Visible');
+    }
+
+    public function test_an_unknown_model_is_ignored_and_reported_like_an_unknown_status(): void
+    {
+        $user = User::factory()->create(['name' => 'Compte-Visible']);
+        $this->request(attributes: ['user_id' => $user->id]);
+
+        $this->page()->set('model', 'modele-jamais-vu')->assertSee('Modèle inconnu')->assertSee('Compte-Visible');
+    }
+
+    public function test_a_model_with_requests_outside_the_period_or_only_in_the_price_grid_is_not_reported(): void
+    {
+        $this->request('2026-01-10 10:00:00', ['model' => 'modele-ancien']);
+        AiPricing::factory()->create(['model' => 'modele-grille-seule', 'effective_from' => '2026-01-01 00:00:00']);
+
+        $this->page()
+            ->set('model', 'modele-ancien')->assertDontSee('Modèle inconnu')
+            ->set('model', 'modele-grille-seule')->assertDontSee('Modèle inconnu');
+    }
+
+    public function test_the_account_links_of_the_user_table_are_at_least_24_pixels_high_and_44_on_a_phone(): void
+    {
+        $user = User::factory()->create(['name' => 'Compte-Lien']);
+        $this->request(attributes: ['user_id' => $user->id]);
+
+        $html = (string) $this->page()->html();
+
+        $this->assertSame(1, preg_match('/<a href="[^"]*\/'.$user->id.'"([^>]*)>Compte-Lien<\/a>/', $html, $link));
+        $this->assertStringContainsString('min-h-11', $link[1]);
+        $this->assertStringContainsString('lg:min-h-6', $link[1]);
+        $this->assertStringContainsString('items-center', $link[1]);
     }
 
     public function test_an_invalid_account_number_is_ignored_and_reported(): void

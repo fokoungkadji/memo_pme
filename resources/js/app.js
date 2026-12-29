@@ -384,6 +384,38 @@ const paginationLinks = () => ({
     },
 });
 
+/**
+ * Formulaire Livewire dont une soumission refusée par le serveur place le focus sur le premier champ en
+ * erreur (`aria-invalid="true"`). Sans cela, le bouton de soumission perdait le focus quand Livewire
+ * remplaçait le formulaire : il retombait sur <body> et un clavier devait retabuler depuis le haut de la page.
+ * Le crochet n'écoute que la requête de cette soumission, puis s'arrête (tâche 22.6).
+ */
+const focusFirstInvalid = () => ({
+    watchSubmit() {
+        const form = this.$el;
+        const componentRoot = form.closest('[wire\\:id]');
+
+        if (!componentRoot) {
+            return;
+        }
+
+        const stopListening = Livewire.hook('commit', ({ component, succeed }) => {
+            if (component.el !== componentRoot) {
+                return;
+            }
+
+            stopListening();
+            succeed(() =>
+                requestAnimationFrame(() => {
+                    if (form.isConnected) {
+                        form.querySelector('[aria-invalid="true"]')?.focus();
+                    }
+                }),
+            );
+        });
+    },
+});
+
 /** Focus sur un titre (rendu focusable par programme seulement, hors de l'ordre de tabulation). */
 const focusHeading = (heading) => {
     if (!heading.isConnected) {
@@ -1479,6 +1511,7 @@ document.addEventListener('alpine:init', () => {
     Alpine.data('themePicker', themePicker);
     Alpine.data('themeMenu', themeMenu);
     Alpine.data('paginationLinks', paginationLinks);
+    Alpine.data('focusFirstInvalid', focusFirstInvalid);
     Alpine.data('passwordFields', passwordFields);
     Alpine.data('deleteAccount', deleteAccount);
     Alpine.data('adminDeleteAccount', adminDeleteAccount);

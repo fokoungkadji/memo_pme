@@ -106,7 +106,7 @@
             <x-alert type="error" class="mt-4">{{ $message }}</x-alert>
         @enderror
 
-        <form wire:submit="save" class="mt-4 space-y-5" novalidate>
+        <form wire:submit="save" x-data="focusFirstInvalid" x-on:submit="watchSubmit" class="mt-4 space-y-5" novalidate>
             <x-field for="pricing_model" label="Modèle" error="model"
                      help="Le nom que donne Ollama, par exemple llama3.2. Un modèle déjà dans la grille remplit ses prix. Les embeddings n’ont pas de prix.">
                 <x-input type="text" wire:model.blur="model" list="pricing-models" maxlength="255" required

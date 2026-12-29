@@ -11,7 +11,8 @@ use Throwable;
  * y passent avec les mêmes paramètres d'adresse, donc le fichier contient exactement ce que la page montre.
  *
  * La période se saisit en jours du fuseau d'affichage (Europe/Paris), les 30 derniers jours par défaut,
- * un an au plus. Une valeur invalide est ignorée et le dit dans `warnings`.
+ * un an au plus. Une valeur invalide est ignorée et le dit dans `warnings` : date illisible, statut, compte
+ * ou modèle inconnu (un modèle qui n'est ni dans une requête enregistrée ni dans la grille tarifaire).
  */
 final class AiCostFilterReader
 {
@@ -24,6 +25,8 @@ final class AiCostFilterReader
     private const int ID_MAX_DIGITS = 18;
 
     private const string DATE_PATTERN = '/^\d{4}-\d{2}-\d{2}$/';
+
+    public function __construct(private readonly AiCostReport $report) {}
 
     /**
      * @return array{filters: AiCostFilters, warnings: list<string>, accountId: int|null}
@@ -68,6 +71,11 @@ final class AiCostFilterReader
 
         $userSearch = mb_substr(trim($user), 0, self::TEXT_MAX_LENGTH);
         $modelName = mb_substr(trim($model), 0, self::TEXT_MAX_LENGTH);
+
+        if ($modelName !== '' && ! $this->report->isKnownModel($modelName)) {
+            $warnings[] = __('admin.ai_costs.warnings.invalid_model');
+            $modelName = '';
+        }
 
         $filters = new AiCostFilters(
             // Début à minuit dans le fuseau d'affichage ; fin = minuit du lendemain (une journée de changement d'heure dure 23 ou 25 h).
