@@ -9,3 +9,6 @@
 /.github export-ignore
 CHANGELOG.md export-ignore
 .styleci.yml export-ignore
+
+# Schémas UN/CEFACT : leur licence interdit de les modifier, fins de ligne comprises.
+resources/xsd/**/*.xsd -text
