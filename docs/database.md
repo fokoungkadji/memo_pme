@@ -111,7 +111,6 @@ erDiagram
         string model
         int input_tokens "nullable"
         int output_tokens "nullable"
-        decimal estimated_cost "obsolète, toujours vide, retirée à la tâche 22.5"
         bigint estimated_cost_micros "nullable, micro-euros, génération seulement"
         string cost_status "computed, estimated, no_price, no_tokens"
         bigint ai_pricing_id FK "nullable, prix appliqué"
@@ -248,7 +247,7 @@ Une question enregistre, dans une même logique (`App\Services\Rag\Answering\Ans
   inclus, `end_offset` exclu, en caractères) et la distance (`score`, plus petit = plus proche).
 - `ai_requests` : une ligne par réponse (échecs et arrêts compris) : modèle, tokens lus dans la réponse
   d'Ollama (vides si elle n'est pas allée au bout), durée, délai avant le premier mot, issue (`status`, valeur de
-  `AnswerOutcome`) et lien vers le message. `estimated_cost` est vide : la tâche 22 le calcule.
+  `AnswerOutcome`) et lien vers le message. Le coût de la génération est un entier en micro-euros (`estimated_cost_micros`), avec son état (`cost_status`) et la ligne de grille appliquée (`ai_pricing_id`) ; l'ancienne colonne décimale `estimated_cost` a été retirée à la tâche 22.5.
 
 Ce qu'il reste d'une source quand son document change (`MessageSource::availability()`) :
 

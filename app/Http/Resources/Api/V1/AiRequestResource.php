@@ -12,6 +12,9 @@ use Illuminate\Http\Request;
  * passer par un nombre flottant. Les tokens sont vides si la réponse n'est pas allée au bout, et le coût
  * l'est quand il n'est pas calculable : ces trois champs valent alors null.
  *
+ * `cost_status` : computed (tokens lus dans la réponse), estimated (tokens estimés à partir du texte),
+ * no_price (aucun prix pour ce modèle), no_tokens (aucun token connu) ; null tant que le coût n'est pas calculé.
+ *
  * `status` : completed, interrupted, failed, stopped ou not_found (« je ne trouve pas », tâche 20.5), le même
  * vocabulaire que le statut d'une réponse du chat ; null pour une ligne antérieure aux statuts.
  *
@@ -31,6 +34,7 @@ class AiRequestResource extends ApiResource
             'input_tokens' => $this->input_tokens,
             'output_tokens' => $this->output_tokens,
             'estimated_cost' => $this->estimated_cost_micros === null ? null : $this->eurosFrom($this->estimated_cost_micros),
+            'cost_status' => $this->cost_status?->value,
             'currency' => $this->currency,
             'created_at' => $this->created_at?->toIso8601ZuluString(),
         ];

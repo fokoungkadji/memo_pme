@@ -78,7 +78,6 @@ CREATE TABLE `ai_requests` (
   `estimated_cost_micros` bigint(20) unsigned DEFAULT NULL,
   `cost_status` varchar(16) DEFAULT NULL,
   `ai_pricing_id` bigint(20) unsigned DEFAULT NULL,
-  `estimated_cost` decimal(12,6) DEFAULT NULL,
   `currency` char(3) NOT NULL DEFAULT 'EUR',
   `status` varchar(32) DEFAULT NULL,
   `duration_ms` int(10) unsigned DEFAULT NULL,

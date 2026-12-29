@@ -330,3 +330,16 @@ Retour arrière : remettre la copie `.bak-20261225`, `apache2ctl configtest`, m�
 
 Vérification après un changement d'Apache ou de PHP-FPM : poser une question dans le chat et noter l'heure d'arrivée des morceaux (MutationObserver sur `[wire:stream=answer]`, ou onglet Réseau) : des blocs de 30 à 50 morceaux arrivant d'un coup signalent un tampon.
 
+## 13. Calcul des coûts des anciennes requêtes IA (`ai:compute-costs`, tâche 22.5)
+
+Après le premier déploiement de la 22.5, les lignes de `ai_requests` enregistrées avant la 22.1 n'ont pas de coût. Deux temps, le second seulement avec l'accord du propriétaire :
+
+1. Simulation, sans aucune écriture (à montrer avant de continuer) :
+
+       ssh memo-vm "cd /var/www/memo_pme/current && sudo -u www-data php artisan ai:compute-costs --dry-run"
+
+2. Calcul réel (écrit en base de production) :
+
+       ssh memo-vm "cd /var/www/memo_pme/current && sudo -u www-data php artisan ai:compute-costs"
+
+La commande est sûre à relancer (une ligne déjà calculée n'est jamais modifiée). Détail des règles, dont le prix de départ appliqué aux requêtes plus anciennes que la grille : `docs/ai.md` § 29.

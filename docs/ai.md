@@ -1041,11 +1041,11 @@ Si un jour il faut les compter, la colonne pourrait être `embedding_tokens` dan
 
 - L'hypothèse de 20 € par mois et les débits sont des estimations : ils se règlent dans la grille.
 - Les tokens estimés d'une réponse arrêtée sont pessimistes (20 à 35 % de trop sur le texte), et ne distinguent pas la part du prompt réutilisée par Ollama.
-- Les lignes enregistrées avant cette tâche ont un coût vide (`cost_status` vide) tant que la commande de la tâche 22.5 ne les a pas calculées.
-- L'ancienne colonne décimale `ai_requests.estimated_cost` n'est plus lue ni écrite et reste vide : elle est gardée pour cette version, parce que le retour arrière du déploiement remet l'ancien code sans annuler les migrations, et que cet ancien code l'écrit. La tâche 22.5 la retire.
+- Les lignes enregistrées avant cette tâche ont un coût vide (`cost_status` vide) tant que la commande `ai:compute-costs` (tâche 22.5, § 29) ne les a pas calculées.
+- L'ancienne colonne décimale `ai_requests.estimated_cost` a été retirée à la tâche 22.5 (§ 29), une fois la release précédente sans aucun accès à cette colonne.
 - La colonne `currency` est `EUR` partout : la grille ne gère qu'une monnaie.
 - L'immuabilité d'une ligne de la grille est garantie par le modèle (événements Eloquent) : une requête SQL directe (`DB::table('ai_pricing')`, `AiPricing::query()->update()`) la contournerait. Aucune règle de la base ne l'impose ; la grille ne se modifie que par la page « Tarifs IA » (tâche 22.2) ou une migration.
-- Une panne du calcul laisse `cost_status` vide, comme une ligne d'avant la tâche : seule la ligne du journal d'erreurs (`report()`) la distingue. La commande de la tâche 22.5 recalculera les lignes vides.
+- Une panne du calcul laisse `cost_status` vide, comme une ligne d'avant la tâche : seule la ligne du journal d'erreurs (`report()`) la distingue. La commande `ai:compute-costs` (tâche 22.5, § 29) recalcule les lignes vides.
 
 ## 27. Page admin « Coûts IA » (tâche 22.3)
 
@@ -1091,3 +1091,23 @@ Sur la page `/administration/couts-ia`. **Aucune migration, aucune variable d'en
 Tests : `tests/Unit/CsvCellTest.php`, `tests/Unit/AiCostChartTest.php`, `tests/Feature/Admin/AiCostExportTest.php` (contenu, formules, modèle avec « ; » et « " », filtres, accès, limiteur, journal, plafond, nombre de requêtes), `tests/Feature/Admin/AiCostChartPageTest.php`.
 
 Limites : à 375 px le graphique s'ouvre sur les jours les plus anciens (il faut le faire défiler) ; pas d'export des regroupements (seulement les lignes) ; un fichier déjà téléchargé échappe à l'application (voir la sécurité).
+
+## 29. API du coût et calcul des anciennes lignes (tâche 22.5)
+
+### API
+
+`GET /api/v1/ai/history` renvoyait déjà `estimated_cost` (euros, six décimales, construit depuis les micro-euros). Il renvoie maintenant aussi `cost_status` (`computed`, `estimated`, `no_price`, `no_tokens`, ou `null` quand le coût n'est pas calculé) : un client sait pourquoi un coût est vide au lieu de le prendre pour zéro. `docs/api.md` et `docs/openapi.yaml` sont à jour (`OpenApiSpecTest`).
+
+### Commande `ai:compute-costs`
+
+`php artisan ai:compute-costs [--dry-run] [--chunk=500]` calcule le coût des lignes de `ai_requests` dont `cost_status` est vide (enregistrées avant la 22.1, ou dont le calcul a été en panne).
+
+- **Prix à la date de la requête** : la ligne de la grille la plus récente dont la date d'effet est passée (`AiPriceList::priceFor`), comme à l'enregistrement.
+- **Requêtes plus anciennes que la grille** : la grille commence au déploiement de la 22.1. Une requête antérieure à la première ligne de son modèle n'a aucun prix « en vigueur à sa date » : elle reçoit la **première ligne du modèle** (la grille de départ, `AiPriceList::earliestFor` : date d'effet la plus ancienne, puis première ajoutée). C'est une approximation assumée : le prix de départ est une hypothèse d'ordre de grandeur (§ 26), pas un tarif d'époque. Le résumé les compte à part (« Avant le début de la grille : N »), y compris celles qui n'ont pas de tokens. `ai_pricing_id` pointe vers la ligne utilisée.
+- **Tokens** : seuls les compteurs lus dans la réponse de l'API comptent. La requête n'a gardé ni le prompt ni le texte : aucune estimation, donc une ligne sans les deux compteurs devient `no_tokens` (coût vide, jamais 0). Un modèle sans aucune ligne de grille donne `no_price`.
+- **Sûre à relancer** : l'écriture est conditionnelle (`WHERE cost_status IS NULL`) ; une ligne déjà calculée, y compris pendant l'exécution, n'est jamais modifiée. Lecture par `lazyById` (mémoire constante).
+- **`--dry-run`** : aucune écriture ; affiche le nombre de lignes par état (Calculé, Estimé, Sans prix, Sans tokens) et le nombre de lignes qui utiliseraient la grille de départ. Le résumé ne contient ni compte, ni nom de modèle, ni montant.
+
+### Retrait de la colonne `estimated_cost`
+
+La migration `2026_12_29_160000_drop_estimated_cost_from_ai_requests_table` retire l'ancienne colonne décimale. Avant de l'écrire, on a vérifié que la release vers laquelle `memo-deploy rollback` reviendrait (la 22.4) ne lit ni n'écrit la colonne : ni `AnswerRecorder`, ni `AiRequestResource` (le mot n'y est que le nom du champ JSON), ni le modèle ni la factory ; vérifié dans les trois dernières releases de la VM. Un retour arrière ne remonte que d'une release : les releases d'avant la 22.1, qui écrivaient encore la colonne, ne sont plus couvertes. `down()` recrée la colonne, facultative.
