@@ -98,10 +98,33 @@ class BilledPeriodTest extends TestCase
 
     public function test_the_change_to_summer_time_does_not_shift_the_last_day(): void
     {
-        // Heure d'été le 28/03/2027 : l'accès finit le 29/03 à 0 h 30 (Paris), le dernier jour facturé est le 28.
+        // Heure d'été le 28/03/2027 : payé le 28/02 à 23 h 30 (Paris), l'accès finit le 28/03 à 23 h 30.
         $purchase = $this->subscribe('2027-02-28 22:30:00');
 
-        $this->assertSame(['2027-02-28', '2027-03-28'], $this->billedDays($purchase));
+        $this->assertFullAccess($purchase, '2027-03-28 21:30:00');
+        $this->assertSame(['2027-02-28', '2027-03-27'], $this->billedDays($purchase));
+    }
+
+    public function test_a_winter_payment_just_after_midnight_in_paris_gives_a_full_month(): void
+    {
+        // Le 01/03 à 0 h 30 (Paris) est encore le 28/02 en UTC.
+        $first = $this->subscribe('2027-02-28 23:30:00');
+
+        $this->assertFullAccess($first, '2027-03-31 22:30:00');
+        $this->assertSame(['2027-03-01', '2027-03-31'], $this->billedDays($first));
+
+        $second = $this->renewAt('2027-03-31 23:00:00');
+
+        $this->assertSame(['2027-04-01', '2027-04-30'], $this->billedDays($second));
+    }
+
+    public function test_a_summer_payment_just_after_midnight_in_paris_gives_a_full_month(): void
+    {
+        // Le 01/07 à 0 h 30 (Paris) est encore le 30/06 en UTC.
+        $first = $this->subscribe('2027-06-30 22:30:00');
+
+        $this->assertFullAccess($first, '2027-07-31 22:30:00');
+        $this->assertSame(['2027-07-01', '2027-07-31'], $this->billedDays($first));
     }
 
     public function test_subscribing_again_before_the_end_of_the_period_is_refused_and_charges_nothing(): void

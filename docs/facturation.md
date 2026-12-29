@@ -245,7 +245,7 @@ Un renouvellement d’un abonné sans adresse de facturation n’a **pas de XML*
 
 Décidé le 29/12/2026, fait en 23.4. EN 16931 lit BT-74 comme le dernier jour inclus : la facture d’un abonnement du 29/12 au 29/01 indique « du 29/12 au 28/01 », dans le XML et dans le PDF, et la suivante commence le 29/01. Un abonnement du 31/01 au 28/02 indique « du 31/01 au 27/02 ».
 
-- Seule la période écrite sur la facture change, calculée en heure de Paris. L’abonnement et l’accès durent jusqu’à la même heure qu’avant.
+- La veille ne concerne que la période écrite sur la facture. L’abonnement, lui, dure un mois compté sur la date de Paris (`App\Support\SubscriptionPeriod`, recette 23.5) : un paiement le 01/03 à 0 h 30 donne l’accès jusqu’au 01/04 à 0 h 30, et non jusqu’au 29/03 comme avec un calcul en UTC.
 - Un réabonnement commence au paiement, même si l’ancien abonnement a fini dans le mois. Avant, la facture affichait l’ancienne fin comme début ; l’accès, lui, était déjà d’un mois complet.
 - Les factures déjà émises gardent leur période. La facture `MEMO-2026-000003` indique donc encore le 24/01/2027, jour où commencera le renouvellement suivant.
 
@@ -306,7 +306,9 @@ Le vendeur garde les identifiants de démonstration de la section 7 (`FR00 00000
 | Seul le PDF/A échoue | simple | oui | non : le PDF déjà remis ne change pas |
 | Facture émise avant la 23.4 | inchangé | non | jamais (`xml_failed_at` vide) |
 
-- Un PDF perdu est refait depuis la copie figée, avec son XML (refait lui aussi s’il a disparu). Si le Factur-X échoue alors, un PDF simple le remplace et l’erreur est journalisée.
+- Un PDF perdu est refait depuis la copie figée, avec son XML (refait lui aussi s’il a disparu). Si le Factur-X échoue alors, un PDF simple le remplace et l’erreur est journalisée. La commande `billing:generate-missing-invoices` repère les fichiers disparus et les refait aux mêmes chemins, sans second email, même si le compte a été supprimé.
+- Un mot très long (nom, rue, email sans espace) passe à la ligne dans les colonnes Vendeur et Client.
+- Quand la génération échoue, le journal et `failed_jobs` ne reçoivent que l’identifiant de la facture, la classe de l’erreur et son code, jamais le message.
 - Un essai qui échoue ne laisse aucun fichier sur le disque.
 - Un caractère que DejaVu Sans ne dessine pas (idéogramme, thaï, hindi, ⭐) devient « ? » dans le PDF : dompdf prendrait sinon une police non intégrable, que PDF/A refuse. Le XML garde le vrai nom.
 

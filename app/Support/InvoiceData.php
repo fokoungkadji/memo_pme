@@ -161,7 +161,7 @@ final readonly class InvoiceData
             ->max('expires_at');
 
         $previousEnd = is_string($previousEnd) ? CarbonImmutable::parse($previousEnd, 'UTC') : null;
-        $isRenewal = $previousEnd !== null && $previousEnd->addMonthsNoOverflow($months)->getTimestamp() === $endsAt->getTimestamp();
+        $isRenewal = $previousEnd !== null && SubscriptionPeriod::endFrom($previousEnd)->getTimestamp() === $endsAt->getTimestamp();
         $lastDay = $endsAt->setTimezone((string) config('app.display_timezone'))->subDay()->utc();
 
         return [$isRenewal ? $previousEnd : $paidAt, $lastDay];

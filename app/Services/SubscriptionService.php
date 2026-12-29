@@ -13,6 +13,7 @@ use App\Models\Purchase;
 use App\Models\Subscription;
 use App\Models\User;
 use App\Support\BuyerSnapshot;
+use App\Support\SubscriptionPeriod;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -232,6 +233,6 @@ class SubscriptionService
 
     private function endOfPeriodFrom(Carbon $start): Carbon
     {
-        return $start->copy()->addMonthsNoOverflow((int) config('billing.subscription.period_months'));
+        return Carbon::instance(SubscriptionPeriod::endFrom($start));
     }
 }

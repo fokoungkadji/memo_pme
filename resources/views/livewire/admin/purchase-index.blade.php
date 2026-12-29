@@ -34,7 +34,7 @@
             <span>
                 Achats de
                 @if ($accountFilter !== null)
-                    <a href="{{ route('admin.users.show', $accountFilter->id) }}" class="link break-words">{{ $accountFilter->name }}</a>
+                    <a href="{{ route('admin.users.show', $accountFilter->id) }}" class="link wrap-anywhere">{{ $accountFilter->name }}</a>
                 @else
                     compte n° {{ $accountId }} (supprimé)
                 @endif
@@ -57,7 +57,7 @@
     @else
         <div wire:loading.class="opacity-60" wire:target="search,status,type,account,clearAccount,gotoPage,nextPage,previousPage">
             {{-- Grand écran : tableau. En dessous de xl, ses six colonnes ne tiennent pas (facture coupée à 768 px) : cartes. --}}
-            <div class="mt-3 hidden overflow-x-auto rounded-card border border-line bg-surface xl:block">
+            <div class="relative mt-3 hidden overflow-x-auto rounded-card border border-line bg-surface xl:block">
                 <table class="w-full text-left text-sm">
                     <thead class="border-b border-line bg-surface-muted text-xs font-medium text-muted">
                         <tr>
@@ -73,12 +73,12 @@
                         @foreach ($purchases as $purchase)
                             <tr wire:key="purchase-row-{{ $purchase->id }}" class="hover:bg-surface-muted">
                                 <td class="px-4 py-3 font-medium">
-                                    <span class="block break-words text-ink">{{ $purchase->label }}</span>
+                                    <span class="block wrap-anywhere text-ink">{{ $purchase->label }}</span>
                                     <span class="block text-xs font-normal tabular-nums text-muted">{{ \App\Support\NumberFormat::integer($purchase->credits) }} {{ $purchase->credits > 1 ? 'requêtes' : 'requête' }}</span>
                                 </td>
                                 <td class="px-4 py-3">
                                     @if ($purchase->user !== null)
-                                        <a href="{{ route('admin.users.show', $purchase->user) }}" class="link block break-words">{{ $purchase->user->name }}</a>
+                                        <a href="{{ route('admin.users.show', $purchase->user) }}" class="link block wrap-anywhere">{{ $purchase->user->name }}</a>
                                         <x-email-address :address="$purchase->user->email" class="block text-xs text-muted" />
                                     @else
                                         <span class="text-muted">Compte supprimé</span>
@@ -106,10 +106,10 @@
                 @foreach ($purchases as $purchase)
                     <li wire:key="purchase-card-{{ $purchase->id }}" class="rounded-card border border-line bg-surface p-4">
                         <div class="flex items-start justify-between gap-3">
-                            <p class="min-w-0 break-words font-medium text-ink">{{ $purchase->label }}</p>
+                            <p class="min-w-0 wrap-anywhere font-medium text-ink">{{ $purchase->label }}</p>
                             <x-badge :tone="$statusTones[$purchase->status->value]">{{ __('credits.status.'.$purchase->status->value) }}</x-badge>
                         </div>
-                        <p class="mt-1 break-words text-sm text-ink-soft">
+                        <p class="mt-1 wrap-anywhere text-sm text-ink-soft">
                             @if ($purchase->user !== null)
                                 <a href="{{ route('admin.users.show', $purchase->user) }}" class="link">{{ $purchase->user->name }}</a>
                             @else

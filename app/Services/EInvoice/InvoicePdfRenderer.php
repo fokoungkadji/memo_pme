@@ -108,6 +108,7 @@ class InvoicePdfRenderer
 
         return $pdf->loadView('pdf.invoice', [
             'invoice' => $invoice,
+            'wrapLongWords' => true,
             'text' => fn (string $text): string => PdfText::clean($text, $isDrawable),
         ]);
     }

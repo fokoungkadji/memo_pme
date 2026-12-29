@@ -135,6 +135,27 @@ class InvoiceService
     }
 
     /**
+     * Refait les fichiers d'une facture disparus du disque, aux mêmes chemins et depuis la copie
+     * figée. Aucun email n'est renvoyé. Retourne false si rien ne manquait.
+     */
+    public function restoreLostFiles(Invoice $invoice): bool
+    {
+        $isPdfLost = $invoice->pdf_path !== null && ! $this->disk()->exists($invoice->pdf_path);
+        $isXmlLost = $invoice->xml_path !== null && ! $this->disk()->exists($invoice->xml_path);
+
+        // Le PDF d'abord : si le XML ne peut pas être refait, un PDF simple le remplace quand même.
+        if ($isPdfLost) {
+            $this->renderPdf($invoice);
+        }
+
+        if ($isXmlLost) {
+            $this->existingXml($invoice, (string) $invoice->xml_path);
+        }
+
+        return $isPdfLost || $isXmlLost;
+    }
+
+    /**
      * Rejoue le XML d'une facture dont la génération a échoué, jusqu'à `billing.invoices.xml_max_attempts`
      * essais. Le PDF, déjà remis au client, ne change pas. Un nouvel échec est journalisé, sans exception.
      */
@@ -337,7 +358,8 @@ class InvoiceService
             'invoice_id' => $invoice->id,
             'purchase_id' => $invoice->purchase_id,
             'attempts' => $invoice->email_attempts,
-            'error' => $exception->getMessage(),
+            'exception' => $exception::class,
+            'code' => (string) $exception->getCode(),
         ]);
 
         app(ActivityLogger::class)->record(ActivityAction::InvoiceEmailAbandoned, $invoice->purchase?->user, $invoice);
