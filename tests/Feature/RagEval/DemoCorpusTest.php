@@ -4,6 +4,7 @@ namespace Tests\Feature\RagEval;
 
 use App\Enums\DocumentType;
 use App\Enums\ExtractionFailure;
+use App\Services\Rag\TextChunker;
 use App\Services\TextExtraction\ExtractionException;
 use App\Services\TextExtraction\TextExtractionService;
 use Scripts\RagEval\AnswerMatcher;
@@ -23,6 +24,9 @@ class DemoCorpusTest extends TestCase
 
     private const string SCAN = '24-courrier-scanne-reclamation.pdf';
 
+    /** 55 pages à 2 500 caractères extraits (tâche 25) : la marge sur les 50 pages exigées. */
+    private const int MINIMUM_CHARACTERS = 137_500;
+
     /** Noms inventés : chaque mention doit être suivie de « (fictif) » ou « (fictive) ». */
     private const array COMPANIES = [
         'Ébénisterie Marnavelle',
@@ -31,6 +35,7 @@ class DemoCorpusTest extends TestCase
         'Transports Calvéran',
         'SCI Vallombrelle',
         'Maintech Orvalis',
+        'Fournil d\'Orvelune',
     ];
 
     /**
@@ -59,6 +64,19 @@ class DemoCorpusTest extends TestCase
 
         $this->assertGreaterThanOrEqual(20, count($files));
         $this->assertSame(['docx', 'pdf', 'txt'], $extensions);
+    }
+
+    public function test_the_extracted_text_of_the_corpus_fills_at_least_fifty_five_pages(): void
+    {
+        $characters = 0;
+
+        foreach ($this->documentFiles() as $path) {
+            if (basename($path) !== self::SCAN) {
+                $characters += mb_strlen($this->extract($path));
+            }
+        }
+
+        $this->assertGreaterThanOrEqual(self::MINIMUM_CHARACTERS, $characters);
     }
 
     public function test_every_readable_document_extracts_and_says_it_is_fictional(): void
@@ -173,6 +191,47 @@ class DemoCorpusTest extends TestCase
         }
 
         $this->assertSame([], $missing);
+    }
+
+    /**
+     * Une ancre coupée par le découpage (réglages de production : 500, 1 000 au plus, chevauchement 80) ne
+     * pourrait jamais être retrouvée par la recherche.
+     */
+    /**
+     * json_decode garde seulement la dernière clé répétée, sans erreur.
+     */
+    public function test_no_object_of_the_question_file_repeats_a_key(): void
+    {
+        $json = (string) file_get_contents(self::FOLDER.'questions.json');
+        $object = '/\{(?:[^{}"]|"(?:[^"\\\\]|\\\\.)*")*\}/';
+
+        while (preg_match($object, $json, $found) === 1) {
+            preg_match_all('/"((?:[^"\\\\]|\\\\.)*)"\s*:/', $found[0], $keys);
+            $this->assertSame([], array_values(array_diff_key($keys[1], array_unique($keys[1]))), mb_substr($found[0], 0, 120));
+            $json = substr_replace($json, '0', (int) strpos($json, $found[0]), strlen($found[0]));
+        }
+    }
+
+    public function test_every_expected_anchor_is_whole_inside_one_chunk(): void
+    {
+        $set = QuestionSet::load(self::FOLDER.'questions.json');
+        $chunker = new TextChunker(500, 1000, 80);
+        $chunks = [];
+        $cut = [];
+
+        foreach ($set->answerable() as $question) {
+            foreach ($question->expected as $passage) {
+                $document = $passage['document'];
+                $chunks[$document] ??= $chunker->chunk($this->extract(self::FOLDER.'documents/'.$document));
+                $whole = array_filter($chunks[$document], fn ($chunk): bool => Question::chunkMatches($passage, $document, $chunk->content));
+
+                if ($whole === []) {
+                    $cut[] = "{$question->id} : « {$passage['anchor']} » dans {$document}";
+                }
+            }
+        }
+
+        $this->assertSame([], $cut);
     }
 
     public function test_the_key_phrase_of_each_unanswerable_question_is_not_in_the_corpus(): void

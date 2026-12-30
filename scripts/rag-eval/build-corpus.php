@@ -16,6 +16,14 @@
  *   - puce            1. liste numérotée        | a | b |  (tableau : 1re ligne = en-têtes)
  *   texte courant, **gras** pris en charge
  *
+ * Options des documents ajoutés à la tâche 25.2 (sans elles, le rendu reste celui d'avant) :
+ *   mise-en-page: soignee        PDF : ni paragraphe, ni puce, ni tableau coupé entre deux pages (une
+ *                                phrase coupée se retrouverait coupée dans le texte extrait) et un titre
+ *                                reste avec le bloc suivant ; DOCX : chaque liste numérotée repart à 1.
+ *   entete: texte                DOCX : en-tête de page Word (non lu par l'extracteur). Les PDF n'ont
+ *                                volontairement aucun en-tête répété : il serait extrait à chaque page.
+ *   ::saut::                     saut de page (avant une annexe).
+ *
  * Les fichiers TXT du corpus s'écrivent directement dans demo/corpus/documents/.
  *
  * Usage : php scripts/rag-eval/build-corpus.php [--only=01-procedure]
@@ -54,7 +62,7 @@ foreach ($files as $file) {
     $target = $root.'/documents/'.$name.'.'.($format === 'docx' ? 'docx' : 'pdf');
 
     match ($format) {
-        'docx' => writeDocx($target, $blocks),
+        'docx' => writeDocx($target, $blocks, $meta),
         'scan' => writeScan($target, $blocks),
         default => writePdf($target, $blocks, $meta),
     };
@@ -70,7 +78,7 @@ function parseSource(string $source): array
     $meta = [];
     $lines = preg_split('/\R/', trim($source)) ?: [];
 
-    while ($lines !== [] && preg_match('/^(format|title|date):\s*(.+)$/', $lines[0], $found) === 1) {
+    while ($lines !== [] && preg_match('/^(format|title|date|mise-en-page|entete):\s*(.+)$/', $lines[0], $found) === 1) {
         $meta[$found[1]] = trim($found[2]);
         array_shift($lines);
     }
@@ -95,7 +103,10 @@ function parseSource(string $source): array
             continue;
         }
 
-        if (preg_match('/^(#{1,3})\s+(.+)$/', $line, $found) === 1) {
+        if ($line === '::saut::') {
+            $flush();
+            $blocks[] = ['type' => 'break'];
+        } elseif (preg_match('/^(#{1,3})\s+(.+)$/', $line, $found) === 1) {
             $flush();
             $blocks[] = ['type' => 'h', 'level' => strlen($found[1]), 'text' => $found[2]];
         } elseif (preg_match('/^[-*]\s+(.+)$/', $line, $found) === 1) {
@@ -145,38 +156,60 @@ function writePdf(string $target, array $blocks, array $meta): void
 {
     $html = '';
     $list = null;
+    $careful = ($meta['mise-en-page'] ?? '') === 'soignee';
+    $pendingHeadings = '';
+    $listIsKept = false;
 
     foreach ($blocks as $block) {
         $isItem = $block['type'] === 'li';
         $tag = $isItem ? ($block['ordered'] ? 'ol' : 'ul') : null;
 
         if ($list !== null && $list !== $tag) {
-            $html .= "</$list>";
+            $html .= "</$list>".($listIsKept ? '</div>' : '');
             $list = null;
         }
 
         if ($isItem && $list === null) {
-            $html .= "<$tag>";
+            // Un titre suivi d'une liste est enfermé avec elle.
+            $listIsKept = $pendingHeadings !== '';
+            $html .= ($listIsKept ? '<div class="keep">' : '').$pendingHeadings."<$tag>";
+            $pendingHeadings = '';
             $list = $tag;
         }
 
-        $html .= match ($block['type']) {
+        $rendered = match ($block['type']) {
             'h' => '<h'.$block['level'].'>'.inlineHtml($block['text']).'</h'.$block['level'].'>',
             'li' => '<li>'.inlineHtml($block['text']).'</li>',
             'table' => tableHtml($block['rows']),
+            'break' => '<div style="page-break-before: always"></div>',
             default => '<p>'.inlineHtml($block['text']).'</p>',
         };
+
+        // dompdf ignore « page-break-after: avoid » : les titres sont gardés de côté, puis enfermés
+        // avec le bloc suivant dans un bloc insécable.
+        if ($careful && $block['type'] === 'h') {
+            $pendingHeadings .= $rendered;
+        } elseif ($pendingHeadings !== '' && ! $isItem) {
+            $html .= '<div class="keep">'.$pendingHeadings.$rendered.'</div>';
+            $pendingHeadings = '';
+        } else {
+            $html .= $pendingHeadings.$rendered;
+            $pendingHeadings = '';
+        }
     }
 
     if ($list !== null) {
-        $html .= "</$list>";
+        $html .= "</$list>".($listIsKept ? '</div>' : '');
     }
+
+    $html .= $pendingHeadings;
 
     $css = '@page { margin: 2cm 2cm 2.2cm 2cm; } body { font-family: "DejaVu Sans", sans-serif; font-size: 9.5pt; line-height: 1.45; color: #111; }'
         .' h1 { font-size: 16pt; margin: 0 0 8pt; } h2 { font-size: 12pt; margin: 14pt 0 4pt; } h3 { font-size: 10.5pt; margin: 10pt 0 3pt; }'
         .' p { margin: 0 0 6pt; } ul, ol { margin: 0 0 6pt 16pt; padding: 0; } li { margin-bottom: 2pt; }'
         .' table { border-collapse: collapse; width: 100%; margin: 4pt 0 8pt; } th, td { padding: 3pt 5pt; text-align: left; vertical-align: top; }'
-        .' table.ruled th, table.ruled td { border: 0.6pt solid #555; } table.ruled th { background: #e8e8e8; }';
+        .' table.ruled th, table.ruled td { border: 0.6pt solid #555; } table.ruled th { background: #e8e8e8; }'
+        .($careful ? ' p, li, table, .keep { page-break-inside: avoid; }' : '');
 
     $options = new Options;
     $options->set('isFontSubsettingEnabled', true);
@@ -218,22 +251,43 @@ function tableHtml(array $rows): string
 
 /**
  * @param  list<array<string, mixed>>  $blocks
+ * @param  array<string, string>  $meta
  */
-function writeDocx(string $target, array $blocks): void
+function writeDocx(string $target, array $blocks, array $meta): void
 {
     $body = '';
+    $careful = ($meta['mise-en-page'] ?? '') === 'soignee';
+    $header = $meta['entete'] ?? '';
+    $orderedLists = 0;
+    $previousOrdered = false;
 
     foreach ($blocks as $block) {
+        $isOrdered = $block['type'] === 'li' && $block['ordered'];
+        $orderedLists += $isOrdered && ! $previousOrdered ? 1 : 0;
+        $previousOrdered = $isOrdered;
+        // Sans « mise-en-page », toutes les listes numérotées partagent le même compteur (comme avant).
+        $orderedNumber = $careful ? $orderedLists + 2 : 2;
+
         $body .= match ($block['type']) {
             'h' => '<w:p><w:pPr><w:pStyle w:val="Heading'.$block['level'].'"/></w:pPr>'.runs($block['text']).'</w:p>',
-            'li' => '<w:p><w:pPr><w:pStyle w:val="ListParagraph"/><w:numPr><w:ilvl w:val="0"/><w:numId w:val="'.($block['ordered'] ? 2 : 1).'"/></w:numPr></w:pPr>'.runs($block['text']).'</w:p>',
+            'li' => '<w:p><w:pPr><w:pStyle w:val="ListParagraph"/><w:numPr><w:ilvl w:val="0"/><w:numId w:val="'.($block['ordered'] ? $orderedNumber : 1).'"/></w:numPr></w:pPr>'.runs($block['text']).'</w:p>',
             'table' => docxTable($block['rows']),
+            'break' => '<w:p><w:r><w:br w:type="page"/></w:r></w:p>',
             default => '<w:p>'.runs($block['text']).'</w:p>',
         };
     }
 
     $ns = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
     $xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+
+    $restarts = '';
+
+    for ($list = 1; $careful && $list <= $orderedLists; $list++) {
+        $restarts .= '<w:num w:numId="'.($list + 2).'"><w:abstractNumId w:val="1"/><w:lvlOverride w:ilvl="0"><w:startOverride w:val="1"/></w:lvlOverride></w:num>';
+    }
+
+    $headerReference = $header === '' ? '' : '<w:headerReference w:type="default" r:id="rId3"/>';
+    $relationships = 'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
 
     $parts = [
         '[Content_Types].xml' => $xml.'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
@@ -242,13 +296,16 @@ function writeDocx(string $target, array $blocks): void
             .'<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
             .'<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>'
             .'<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>'
+            .($header === '' ? '' : '<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>')
             .'</Types>',
         '_rels/.rels' => $xml.'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
             .'<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
         'word/_rels/document.xml.rels' => $xml.'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
             .'<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
-            .'<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/></Relationships>',
-        'word/document.xml' => $xml."<w:document $ns><w:body>$body<w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"1134\" w:right=\"1134\" w:bottom=\"1134\" w:left=\"1134\" w:header=\"708\" w:footer=\"708\" w:gutter=\"0\"/></w:sectPr></w:body></w:document>",
+            .'<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/>'
+            .($header === '' ? '' : '<Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/>')
+            .'</Relationships>',
+        'word/document.xml' => $xml."<w:document $ns".($header === '' ? '' : ' '.$relationships)."><w:body>$body<w:sectPr>$headerReference<w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"1134\" w:right=\"1134\" w:bottom=\"1134\" w:left=\"1134\" w:header=\"708\" w:footer=\"708\" w:gutter=\"0\"/></w:sectPr></w:body></w:document>",
         'word/styles.xml' => $xml."<w:styles $ns>"
             .'<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:sz w:val="22"/></w:rPr></w:rPrDefault></w:docDefaults>'
             .'<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>'
@@ -261,8 +318,14 @@ function writeDocx(string $target, array $blocks): void
             .'<w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="•"/><w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr></w:lvl></w:abstractNum>'
             .'<w:abstractNum w:abstractNumId="1"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/><w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr></w:lvl></w:abstractNum>'
             .'<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num>'
+            .$restarts
             .'</w:numbering>',
     ];
+
+    if ($header !== '') {
+        $parts['word/header1.xml'] = $xml."<w:hdr $ns><w:p><w:pPr><w:jc w:val=\"right\"/></w:pPr><w:r><w:rPr><w:sz w:val=\"16\"/></w:rPr><w:t>"
+            .htmlspecialchars($header, ENT_XML1 | ENT_QUOTES, 'UTF-8').'</w:t></w:r></w:p></w:hdr>';
+    }
 
     @unlink($target);
     $zip = new ZipArchive;

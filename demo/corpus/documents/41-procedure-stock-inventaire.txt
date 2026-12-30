@@ -1,0 +1,50 @@
+PROCÉDURE DE GESTION DU STOCK ET D'INVENTAIRE
+Document fictif de démonstration. Ébénisterie Marnavelle (fictive), Valmorin.
+Version du 15 janvier 2026. Rédaction : Thibaut Marlevoise et Nolwenn Pergadier.
+
+1. OBJET
+
+Cette procédure décrit comment les matières premières, la quincaillerie et les produits de finition sont reçus, rangés, sortis et comptés. Un stock juste évite à la fois les ruptures qui retardent une fabrication et les achats inutiles.
+
+2. RÉCEPTION
+
+Le magasinier compare la livraison au bon de commande en présence du transporteur : nombre de colis, quantités, état des emballages. Un colis abîmé est noté sur le bon du transporteur avant signature. Le bois est contrôlé à l'humidimètre et les lots trop humides sont mis à part. Le bon de livraison signé est remis à la comptabilité le jour même.
+
+3. RANGEMENT
+
+Chaque référence a un emplacement étiqueté. Le bois massif est rangé par essence et par épaisseur, sur tasseaux. Les panneaux sont placés au râtelier. La quincaillerie est rangée dans des bacs à deux compartiments : quand le premier est vide, on ouvre le second et l'on signale le réapprovisionnement. Les produits de finition restent dans leur armoire ventilée, les plus anciens devant, afin d'être utilisés en premier.
+
+4. SORTIES
+
+Toute sortie de bois massif ou de panneau est inscrite sur la fiche de fabrication avec le numéro de la commande. La petite quincaillerie est suivie en consommation globale. Personne ne prélève de matière pour un usage personnel sans l'accord écrit du chef d'atelier.
+
+5. COMMANDES
+
+Le magasinier prépare les demandes d'achat à partir des seuils d'alerte et du planning des fabrications. Le chef d'atelier commande les matières premières et la quincaillerie ; au-delà de 2 000 € hors taxes par commande, l'accord du gérant est nécessaire.
+
+6. CHUTES DE BOIS
+
+Une chute de bois massif est réutilisable si elle mesure au moins 40 cm de long sur 8 cm de large et ne présente ni fente ni nœud traversant. Elle est marquée de la date et de l'essence, puis rangée au casier des chutes. Les chutes de bois réutilisables sont conservées 6 mois. Passé ce délai, celles qui n'ont pas servi partent au bac à bois de chauffage. Les chutes de panneaux mélaminés et de MDF ne sont pas brûlées : elles vont dans la benne de tri.
+
+7. INVENTAIRE TOURNANT
+
+Chaque mois, le magasinier compte une famille d'articles : bois massif, panneaux, quincaillerie de ferrage, visserie, finitions et abrasifs, à tour de rôle. Un écart supérieur à 5 % entre le stock compté et le stock théorique est expliqué avant correction.
+
+8. INVENTAIRE COMPLET
+
+L'inventaire complet du stock a lieu une fois par an, en décembre, avant la fermeture de fin d'année. La production s'arrête pendant une demi-journée. Deux personnes comptent ensemble chaque zone : l'une annonce, l'autre écrit. Les feuilles de comptage sont signées et transmises à la comptabilité, qui valorise le stock au prix d'achat.
+
+9. ARTICLES DORMANTS
+
+Un article sans mouvement depuis un an est signalé à l'inventaire. Le chef d'atelier décide de le conserver, de le proposer au fournisseur en retour ou de le mettre au rebut. La décision est notée sur la liste, avec sa date.
+
+10. RÔLES
+
+Le magasinier tient le stock à jour et organise le magasin. Le chef d'atelier arbitre les priorités et signe les commandes. La comptabilité rapproche les bons de livraison des factures avant tout paiement.
+
+11. SEUILS D'ALERTE
+Chaque article courant a un seuil d'alerte affiché sur son emplacement. Il correspond à la consommation habituelle pendant le temps nécessaire pour être réapprovisionné, avec une marge. Les seuils sont revus au printemps et à l'automne à partir des consommations réelles. Un article propre à un chantier n'a pas de seuil : il est commandé pour ce chantier et identifié à son nom dès la réception.
+
+12. SÉCURITÉ DU MAGASIN
+Les allées restent dégagées. Les charges lourdes sont rangées en bas et les objets légers en haut. Les produits inflammables ne quittent pas leur armoire ventilée en dehors de leur utilisation. Le magasin est fermé à clé en dehors des heures de travail, et les clés sont détenues par le magasinier et le chef d'atelier.
+
