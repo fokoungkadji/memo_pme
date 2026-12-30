@@ -54,13 +54,32 @@ Le débit à la ponceuse à bande large est inférieur de 15 % à la valeur de r
 
 Les manches filtrantes sont encrassées sans être percées. Leur remplacement est à prévoir au prochain contrôle annuel.
 
-## 5. Recommandations
+## 5. Sécurités vérifiées
+
+Pendant la visite préventive, les organes de sécurité ont été essayés un à un avec le chef d'atelier.
+
+| Organe contrôlé | Résultat |
+|---|---|
+| Arrêts d'urgence de chaque machine | Conformes |
+| Arrêts généraux de l'atelier | Conformes |
+| Sectionneurs cadenassables | Un cadenas illisible à remplacer |
+| Protecteur de la scie | Conforme |
+| Protections de la commande numérique | Conformes |
+| Freinage de la lame à l'arrêt | Temps d'arrêt correct |
+
+Le seul écart concerne le marquage d'un cadenas de consignation, sans effet sur le fonctionnement. Aucune protection n'a été trouvée neutralisée. Nous rappelons que l'essai hebdomadaire des arrêts d'urgence reste à la charge de l'atelier et conseillons d'en noter la date au registre.
+
+## 6. Consommables et pièces d'usure
+
+Les courroies de la dégauchisseuse sont en bon état. Les patins du chariot de la scie présentent une usure normale. Il est prudent de garder en réserve un jeu de couteaux, un flexible d'aspiration et une courroie de compresseur, afin de raccourcir un arrêt en cas de panne. Ces pièces peuvent être commandées par l'atelier ou fournies par nos soins à la demande.
+
+## 7. Recommandations
 
 1. Remplacer le jeu de couteaux de la dégauchisseuse-raboteuse avant septembre.
 2. Vérifier chaque mois le coude d'aspiration de la ponceuse.
 3. Tenir un cahier de purge du compresseur, signé chaque vendredi.
 4. Prévoir le budget des manches filtrantes pour 2027.
 
-## 6. Prochain passage
+## 8. Prochain passage
 
 La visite préventive du 3e trimestre est proposée dans la semaine du 14 septembre 2026. La date définitive est à confirmer avec le chef d'atelier pour ne pas interrompre les fabrications en cours.

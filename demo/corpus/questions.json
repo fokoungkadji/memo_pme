@@ -76,7 +76,7 @@
      "answer": ["55 %"]},
     {"id": "M07", "category": "multi", "question": "Quelle formation de secourisme est prévue en 2026 et d'ici quelle date ?",
      "expected": [
-       {"document": "15-cr-reunion-securite-mars-2026.txt", "anchor": "Formation au certificat de sauveteur secouriste du travail (SST) pour six salariés avant le 30 avril 2026", "alternatives": ["14-cr-codir-12-janvier-2026.txt"]},
+       {"document": "15-cr-reunion-securite-mars-2026.txt", "anchor": "Formation au certificat de sauveteur secouriste du travail (SST) pour six salariés avant le 30 avril 2026", "alternatives": ["37-plan-formation-2026.pdf"], "alternatives": ["14-cr-codir-12-janvier-2026.txt"]},
        {"document": "14-cr-codir-12-janvier-2026.txt", "anchor": "six salariés passeront le certificat de sauveteur secouriste du travail (SST) avant le 30 avril 2026", "alternatives": ["15-cr-reunion-securite-mars-2026.txt"]}],
      "answer": ["SST|sauveteur secouriste", "30 avril"]},
 
@@ -209,6 +209,15 @@
      "answer": ["5 jours"], "extras": {"ancien délai signalé": "10 jours"}},
     {"id": "Y10", "category": "synonym", "question": "Que doit envoyer un client dont le meuble est abîmé ?",
      "expected": [{"document": "30-procedure-sav-v2.docx", "anchor": "Lorsqu'un meuble est abîmé, le client envoie des photos"}],
-     "answer": ["photo"]}
+     "answer": ["photo"]},
+    {"id": "T11", "category": "table", "question": "Combien coûte le recyclage des secouristes ?",
+     "expected": [{"document": "37-plan-formation-2026.pdf", "anchor": "Recyclage des secouristes | 4 | 640 €"}],
+     "answer": ["640"]},
+    {"id": "A08", "category": "absent", "question": "Quel est le montant de la prime de fin d'année ?",
+     "expected": [],
+     "keyword": "prime de fin d'année"},
+    {"id": "A09", "category": "absent", "question": "L'entreprise propose-t-elle une crèche ?",
+     "expected": [],
+     "keyword": "crèche"}
   ]
 }

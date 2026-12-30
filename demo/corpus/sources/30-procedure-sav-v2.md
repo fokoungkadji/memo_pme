@@ -63,3 +63,18 @@ On remercie le client de son signalement, on ne met pas sa bonne foi en doute et
 ## 10. Données conservées
 
 Le registre et les photographies servent au seul suivi de la demande. Ils sont consultables par le commercial, le chef d'atelier et l'administration.
+
+## 11. Conseils donnés avant une visite
+
+Selon le problème décrit, la personne qui suit le dossier propose des gestes simples, sans les substituer au diagnostic :
+
+- porte qui frotte : ne pas la forcer et noter à quel moment de l'année cela se produit ;
+- tiroir qui ne ferme plus : le vider et vérifier qu'aucun objet n'est tombé derrière ;
+- tache d'eau : essuyer sans frotter et laisser sécher à l'air ;
+- chant qui se décolle : ne pas arracher la partie soulevée et la garder.
+
+Le client n'est jamais invité à démonter un meuble fixé au mur ni à intervenir sur une installation électrique.
+
+## 12. Demandes hors garantie
+
+Une réparation hors garantie fait l'objet d'un devis avant toute intervention. Il indique le temps prévu, les pièces et le déplacement. Aucun travail n'est engagé sans l'accord écrit du client, et le refus du devis clôt la demande sans frais pour lui.

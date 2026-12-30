@@ -48,3 +48,23 @@ Le menuisier fait signer un bon d'intervention au client. Perrine Vauquelin clô
 ## 9. Garanties
 
 Le traitement respecte les garanties prévues aux conditions générales de vente. La présente procédure ne les modifie pas.
+
+## 10. Rôle de chacun
+
+| Personne | Rôle dans le traitement |
+|---|---|
+| Perrine Vauquelin | Enregistre et classe |
+| Ismaël Tourvel | Répond au client |
+| Thibaut Marlevoise | Établit le diagnostic |
+| Aldéric Sorvanne | Tranche les désaccords |
+
+En l'absence d'une de ces personnes, son remplaçant désigné reprend les demandes ouvertes à partir du registre. Aucune demande ne doit rester sans interlocuteur.
+
+## 11. Informations à conserver au dossier
+
+Le dossier d'une commande permet de répondre longtemps après la livraison. Il réunit le devis signé, les plans validés, la fiche de fabrication, les références de la quincaillerie et de la finition, les photographies prises avant le départ et les bons d'intervention successifs. Ces éléments évitent une visite inutile lorsqu'une pièce de rechange suffit, et permettent de reproduire exactement une façade ou une tablette.
+
+## 12. Entretien et prévention
+
+Beaucoup de demandes se préviennent à la livraison. Le menuisier montre au client comment régler une porte, explique que le bois réagit à l'air sec et à l'air humide, et indique les produits de nettoyage adaptés. Une notice courte, remise avec le meuble, reprend ces conseils. Le commercial signale à l'atelier les questions qui reviennent souvent, afin de compléter la notice.
+

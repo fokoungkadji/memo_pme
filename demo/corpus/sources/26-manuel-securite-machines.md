@@ -198,3 +198,28 @@ Les batteries se rechargent sur l'établi prévu, loin des copeaux. Une batterie
 
 Chaque autorisation de conduite d'une machine comporte le nom du salarié, la machine concernée, la date de la formation reçue, le nom du formateur, la signature du chef d'atelier et la date de la prochaine revue. Elle est classée dans le dossier du salarié, et une liste des personnes autorisées est affichée à côté de chaque machine.
 
+
+## Annexe H. Registre des accidents et des presque-accidents
+
+Le registre est tenu par le chef d'atelier. Il est consultable par le représentant du personnel et relu à chaque réunion sécurité. Il sert à corriger les postes, jamais à désigner un coupable.
+
+### Ce que l'on note
+
+| Rubrique | Contenu attendu |
+|---|---|
+| Date et heure | Moment des faits |
+| Lieu | Poste ou zone concernée |
+| Personnes | Victime et témoins |
+| Faits | Ce qui s'est passé, sans interprétation |
+| Matériel | Machine, outil, protections portées |
+| Suites | Soins donnés et mesures prises |
+
+La déclaration est faite avec la personne concernée, dès que son état le permet. Une photographie du poste, prise avant de le remettre en ordre, aide à comprendre l'enchaînement des faits lorsque la sécurité de tous le permet.
+
+### Analyser sans chercher de faute
+
+Pour chaque événement, l'équipe cherche ce qui a rendu le geste possible : protecteur gênant, poste encombré, consigne inconnue, fatigue, cadence, outil mal entretenu. Une mesure qui supprime le danger est préférée à une consigne de plus. La personne qui a signalé un presque-accident est remerciée et informée de la suite donnée.
+
+### Suivi des mesures
+
+Chaque mesure reçoit un responsable et une échéance. Elle n'est close qu'après vérification sur le poste, quelques semaines plus tard, que la solution est réellement utilisée. Une mesure contournée par les opérateurs est rediscutée avec eux.

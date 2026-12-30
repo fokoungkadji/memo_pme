@@ -41,3 +41,10 @@ Un article sans mouvement depuis un an est signalé à l'inventaire. Le chef d'a
 10. RÔLES
 
 Le magasinier tient le stock à jour et organise le magasin. Le chef d'atelier arbitre les priorités et signe les commandes. La comptabilité rapproche les bons de livraison des factures avant tout paiement.
+
+11. SEUILS D'ALERTE
+Chaque article courant a un seuil d'alerte affiché sur son emplacement. Il correspond à la consommation habituelle pendant le temps nécessaire pour être réapprovisionné, avec une marge. Les seuils sont revus au printemps et à l'automne à partir des consommations réelles. Un article propre à un chantier n'a pas de seuil : il est commandé pour ce chantier et identifié à son nom dès la réception.
+
+12. SÉCURITÉ DU MAGASIN
+Les allées restent dégagées. Les charges lourdes sont rangées en bas et les objets légers en haut. Les produits inflammables ne quittent pas leur armoire ventilée en dehors de leur utilisation. Le magasin est fermé à clé en dehors des heures de travail, et les clés sont détenues par le magasinier et le chef d'atelier.
+
