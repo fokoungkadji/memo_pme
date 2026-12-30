@@ -166,6 +166,15 @@
 
     {"id": "H04", "category": "holdout", "question": "Combien de temps à l'avance dois-je demander mes vacances si je pars deux semaines ?",
      "expected": [{"document": "04-politique-conges.docx", "anchor": "un mois à l'avance pour plus de 5 jours ouvrés"}],
-     "answer": ["un mois"]}
+     "answer": ["un mois"]},
+    {"id": "S11", "category": "simple", "question": "En dessous de quelle largeur faut-il utiliser le poussoir à la scie ?",
+     "expected": [{"document": "26-manuel-securite-machines.pdf", "anchor": "Pour une largeur de coupe inférieure à 12 cm"}],
+     "answer": ["12 cm"]},
+    {"id": "T09", "category": "table", "question": "Quelle est la cotation du risque lié au bruit ?",
+     "expected": [{"document": "27-document-unique-risques.pdf", "anchor": "Bruit des machines | 3 | 5 | 15 | Priorité 2"}],
+     "answer": ["15"]},
+    {"id": "M10", "category": "multi", "question": "Après la chute de février, quelle mesure a été décidée, et quelle est la priorité de ce risque dans le document unique ?",
+     "expected": [{"document": "15-cr-reunion-securite-mars-2026.txt", "anchor": "Nettoyage du sol de l'atelier à la fin de chaque journée"}, {"document": "27-document-unique-risques.pdf", "anchor": "classé en priorité 1 depuis l'accident du 11 février 2026"}],
+     "answer": ["fin de chaque journée|chaque jour|quotidien", "priorité 1"]}
   ]
 }
