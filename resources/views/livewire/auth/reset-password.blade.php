@@ -7,7 +7,7 @@
     @else
         <p class="mt-1 text-sm text-muted">Ce lien ne sert qu’une fois. Vos autres appareils seront déconnectés.</p>
 
-        <form wire:submit="resetPassword" class="mt-6 space-y-5" novalidate>
+        <form wire:submit="resetPassword" x-data="focusFirstInvalid" x-on:submit="watchSubmit" class="mt-6 space-y-5" novalidate>
             <x-field for="email" label="Adresse email" error="email">
                 <x-input type="email" wire:model="email" autocomplete="username" required maxlength="{{ \App\Models\User::EMAIL_MAX_LENGTH }}" />
             </x-field>

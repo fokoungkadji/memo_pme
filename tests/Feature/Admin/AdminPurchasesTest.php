@@ -189,7 +189,7 @@ class AdminPurchasesTest extends TestCase
 
         $html = (string) $this->actingAs(User::factory()->admin()->create())->get(route('admin.purchases.index'))->getContent();
 
-        $this->assertStringContainsString('class="link block wrap-anywhere"', $html);
+        $this->assertStringContainsString('class="link link-tap wrap-anywhere"', $html);
         $this->assertStringContainsString('relative mt-3 hidden overflow-x-auto', $html);
     }
 

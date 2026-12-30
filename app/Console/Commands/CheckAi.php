@@ -151,6 +151,7 @@ class CheckAi extends Command
 
         try {
             $summary = $indexing->summary();
+            $waiting = $indexing->waitingTooLong();
         } catch (Throwable $exception) {
             report($exception);
             $this->note($label, 'illisible, base de données inaccessible (détail dans le journal)');
@@ -162,6 +163,10 @@ class CheckAi extends Command
 
         if ($summary['stalled'] > 0) {
             $this->warning('Indexation sans progrès', $summary['stalled'].' document(s) sans signe de vie depuis plus de '.intdiv(IndexingStatistics::STALL_WARNING_SECONDS, 60).' min (worker arrêté ? voir docs/deploy.md § 9)');
+        }
+
+        if ($waiting > 0) {
+            $this->warning('Documents en attente', $waiting.' document(s) depuis plus de '.config('documents.indexing.watch_minutes').' min (worker arrêté ? voir docs/deploy.md § 9)');
         }
     }
 

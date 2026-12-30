@@ -218,15 +218,25 @@ class UploadDocument extends Component
     }
 
     /**
-     * Sans nouveau fichier après un refus, l'erreur du champ reste celle du refus.
+     * Sans fichier accepté, le titre n'est pas réclamé en plus (il est proposé d'après le fichier),
+     * et après un refus l'erreur du champ reste celle du refus.
      */
     private function keepingTheRefusalMessage(ValidationException $exception): ValidationException
     {
-        if ($this->file !== null || $this->refusedFileMessage === null) {
+        if ($this->file !== null) {
             return $exception;
         }
 
-        return ValidationException::withMessages(['file' => $this->refusedFileMessage] + $exception->errors());
+        // Retiré du validateur lui-même : les règles en échec du fichier restent connues.
+        if ($this->title === '') {
+            $exception->validator->errors()->forget('title');
+        }
+
+        if ($this->refusedFileMessage === null) {
+            return $exception;
+        }
+
+        return ValidationException::withMessages(['file' => $this->refusedFileMessage] + $exception->validator->errors()->toArray());
     }
 
     private function titleFromFileName(string $fileName): string

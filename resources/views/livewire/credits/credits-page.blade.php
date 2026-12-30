@@ -54,9 +54,9 @@
         </ul>
     </section>
 
-    <x-card title="Abonnement mensuel" heading-id="subscription-title" class="mt-8">
+    <x-card title="Abonnement" heading-id="subscription-title" class="mt-8">
         <p class="mt-1 text-sm text-muted">
-            {{ \App\Support\NumberFormat::integer($subscriptionOffer->requests) }} requêtes par mois pour {{ $subscriptionOffer->formattedPrice() }}.
+            {{ \App\Support\NumberFormat::integer($subscriptionOffer->requests) }} requêtes {{ $periodLabel }} pour {{ $subscriptionOffer->formattedPrice() }}.
             Le quota est remis à zéro à chaque renouvellement.
         </p>
 
@@ -125,10 +125,10 @@
                             <p class="mt-1 text-xs tabular-nums text-muted">
                                 @php($purchaseDate = $purchase->paid_at ?? $purchase->created_at)
                                 <time datetime="{{ $purchaseDate?->toIso8601String() }}">{{ $purchaseDate?->timezone($displayTimezone)->format('d/m/Y à H:i') }}</time>
-                                · {{ \App\Support\NumberFormat::integer($purchase->credits) }} {{ $purchase->credits > 1 ? 'requêtes' : 'requête' }}{{ $purchase->type === \App\Enums\PurchaseType::Subscription ? ' par mois' : '' }}
+                                · {{ \App\Support\NumberFormat::integer($purchase->credits) }} {{ $purchase->credits > 1 ? 'requêtes' : 'requête' }}{{ $purchase->type === \App\Enums\PurchaseType::Subscription ? ' '.$periodLabel : '' }}
                             </p>
                         </div>
-                        <div class="flex items-center gap-3">
+                        <div class="flex flex-wrap items-center gap-3">
                             <span class="font-medium tabular-nums text-ink">{{ \App\Support\Money::format($purchase->amount_cents, $purchase->currency) }}</span>
                             <x-badge :tone="$statusTones[$purchase->status->value]">{{ __('credits.status.'.$purchase->status->value) }}</x-badge>
                             @if ($purchase->status === \App\Enums\PaymentStatus::Pending)

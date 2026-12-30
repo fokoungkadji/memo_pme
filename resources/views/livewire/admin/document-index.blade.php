@@ -48,7 +48,7 @@
                 @endif
                 seulement.
             </span>
-            <button type="button" wire:click="clearOwner" class="link rounded-md">Voir tous les comptes</button>
+            <button type="button" wire:click="clearOwner" class="link link-tap rounded-md">Voir tous les comptes</button>
         </div>
     @endif
 
@@ -65,7 +65,7 @@
     @else
         <div wire:loading.class="opacity-60" wire:target="search,type,status,indexing,owner,clearOwner,gotoPage,nextPage,previousPage">
             {{-- Ordinateur : tableau. --}}
-            <div class="relative mt-3 hidden overflow-x-auto rounded-card border border-line bg-surface md:block">
+            <div class="relative mt-3 hidden overflow-x-auto rounded-card border border-line bg-surface xl:block">
                 <table class="w-full text-left text-sm">
                     <thead class="border-b border-line bg-surface-muted text-xs font-medium text-muted">
                         <tr>
@@ -82,12 +82,12 @@
                         @foreach ($documents as $document)
                             <tr wire:key="document-row-{{ $document->id }}" class="hover:bg-surface-muted">
                                 <td class="px-4 py-3 font-medium">
-                                    <a href="{{ route('admin.documents.show', $document) }}" class="link wrap-anywhere">{{ $document->title }}</a>
+                                    <span class="table-main-cell"><a href="{{ route('admin.documents.show', $document) }}" class="link wrap-anywhere">{{ $document->title }}</a></span>
                                 </td>
                                 <td class="px-4 py-3">
-                                    <span class="block wrap-anywhere text-ink">{{ $document->user?->name }}</span>
+                                    <span class="table-main-cell wrap-anywhere text-ink">{{ $document->user?->name }}</span>
                                     @if ($document->user !== null)
-                                        <x-email-address :address="$document->user->email" class="block text-xs text-muted" />
+                                        <x-email-address :address="$document->user->email" class="block text-xs wrap-anywhere text-muted" />
                                     @endif
                                 </td>
                                 <td class="px-4 py-3"><x-badge :dot="false">{{ __('documents.types.'.$document->type->value) }}</x-badge></td>
@@ -104,7 +104,7 @@
             </div>
 
             {{-- Mobile : cartes. --}}
-            <ul class="mt-3 space-y-3 md:hidden">
+            <ul class="mt-3 space-y-3 xl:hidden">
                 @foreach ($documents as $document)
                     <li wire:key="document-card-{{ $document->id }}">
                         <a href="{{ route('admin.documents.show', $document) }}" class="group block rounded-card border border-line bg-surface p-4 transition-colors hover:border-accent">

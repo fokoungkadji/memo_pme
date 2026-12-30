@@ -1,4 +1,4 @@
-<form wire:submit="save" class="mt-4 space-y-5" novalidate>
+<form wire:submit="save" x-data="focusFirstInvalid" x-on:submit="watchSubmit" class="mt-4 space-y-5" novalidate>
     <x-field for="current_password" label="Mot de passe actuel" error="current_password">
         <x-input type="password" wire:model="current_password" autocomplete="current-password" required />
     </x-field>

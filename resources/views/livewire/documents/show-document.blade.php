@@ -1,5 +1,5 @@
 <div>
-    <a href="{{ route('documents.index') }}" class="link inline-flex items-center gap-1.5 rounded-md text-sm">
+    <a href="{{ route('documents.index') }}" class="link inline-flex min-h-11 items-center gap-1.5 rounded-md text-sm lg:min-h-0">
         <x-icon name="arrow-left" size="size-4" />
         Mes documents
     </a>
@@ -50,7 +50,7 @@
                 <span wire:poll.3s></span>
             @endif
 
-            <div class="flex items-start justify-between gap-3">
+            <div class="flex flex-wrap items-start justify-between gap-3">
                 <h2 id="assistant-title" class="text-lg font-semibold text-ink">{{ __('documents.progress.card_title') }}</h2>
                 <x-document-status-badge :progress="$progress" />
             </div>
@@ -72,9 +72,11 @@
 
             <x-document-stages :progress="$progress" class="mt-4" />
 
-            @if ($progress->stage === \App\Enums\DocumentStage::AwaitingIndexing && ! $progress->isInProgress())
-                <p class="mt-3 text-sm text-muted">{{ __('documents.progress.not_watched') }}</p>
-            @endif
+            <div aria-live="polite">
+                @if ($progress->isDelayed)
+                    <x-alert type="warning" role="none" class="mt-3">{{ __('documents.progress.not_watched', ['email' => config('legal.contact_email')]) }}</x-alert>
+                @endif
+            </div>
 
             @if ($progress->stage === \App\Enums\DocumentStage::Indexing || $progress->stage === \App\Enums\DocumentStage::IndexingPaused)
                 <div class="mt-4">
@@ -130,13 +132,15 @@
         </x-card>
 
         <x-card aria-labelledby="text-title">
-            <div class="flex items-start justify-between gap-3">
+            <div class="flex flex-wrap items-start justify-between gap-3">
                 <h2 id="text-title" class="text-lg font-semibold text-ink">Texte du document</h2>
                 <x-extraction-status :status="$document->extraction_status" />
             </div>
 
             <div aria-live="polite">
-                @if ($document->extraction_status === \App\Enums\ExtractionStatus::Pending)
+                @if ($progress->isDelayed && $document->extraction_status->isInProgress())
+                    <p class="mt-3 text-sm text-muted">{{ __('documents.extraction.delayed') }}</p>
+                @elseif ($document->extraction_status === \App\Enums\ExtractionStatus::Pending)
                     <p class="mt-3 text-sm text-muted">{{ __('documents.extraction.waiting') }}</p>
                 @elseif ($document->extraction_status->isInProgress())
                     <p class="mt-3 text-sm text-muted">{{ __('documents.extraction.in_progress') }}</p>
@@ -172,7 +176,7 @@
 
         @can('update', $document)
             <x-card title="Modifier les informations" heading-id="edit-title">
-                <form wire:submit="save" class="mt-4 space-y-5" novalidate>
+                <form wire:submit="save" x-data="focusFirstInvalid" x-on:submit="watchSubmit" class="mt-4 space-y-5" novalidate>
                     <x-field for="edit_title" label="Titre" error="title">
                         <x-input type="text" wire:model="title" required maxlength="255" />
                     </x-field>

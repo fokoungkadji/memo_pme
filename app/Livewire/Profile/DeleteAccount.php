@@ -62,6 +62,15 @@ class DeleteAccount extends Component
     }
 
     /**
+     * Fenêtre de suppression annulée : le mot de passe saisi et son erreur sont effacés.
+     */
+    public function cancelDeletion(): void
+    {
+        $this->reset('password');
+        $this->resetValidation();
+    }
+
+    /**
      * Efface les messages de succès des autres formulaires du profil (voir DismissesSuccessMessage).
      * Appelée seulement quand la suppression échoue : après une suppression réussie, l'utilisateur
      * n'existe plus et la page est redirigée, aucune requête ne doit partir derrière.

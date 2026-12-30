@@ -205,6 +205,24 @@
     }
 }
 
+/* Petit lien : zone tactile de 44 px sous lg, sans changer la mise en page (marges opposées). */
+@utility link-tap {
+    display: inline-block;
+    margin-block: -0.75rem;
+    padding-block: 0.75rem;
+
+    @variant lg {
+        margin-block: 0;
+        padding-block: 0;
+    }
+}
+
+/* Colonne principale d'un tableau : un texte qui peut se couper n'importe où ne l'écrase plus. */
+@utility table-main-cell {
+    display: block;
+    min-width: 10rem;
+}
+
 /* Champ de saisie (input, textarea, select) : voir resources/views/components/input.blade.php. */
 @utility form-control {
     display: block;

@@ -132,7 +132,7 @@ class DocumentIndexingPageTest extends TestCase
     public function test_an_old_document_still_waiting_says_the_page_no_longer_refreshes(): void
     {
         $this->assertStringContainsString(
-            "Cette page ne se met plus à jour toute seule\u{00A0}: rechargez-la pour voir l’avancement.",
+            "Cette page ne se met plus à jour toute seule\u{00A0}: rechargez-la plus tard.",
             $this->text($this->page(['extracted_at' => now()->subMinutes(30)])),
         );
         $this->assertStringNotContainsString('ne se met plus à jour', $this->text($this->page(['extracted_at' => now()->subMinute()])));

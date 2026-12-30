@@ -56,7 +56,10 @@
                                         <x-badge :dot="false">{{ __('documents.types.'.$document->type->value) }}</x-badge>
                                     </div>
                                     <x-document-status-badge :progress="$progresses[$document->id]" compact class="mt-2 max-w-full" />
-                                    <p class="mt-1 truncate text-sm text-muted">{{ $document->original_name }}</p>
+                                    @if ($progresses[$document->id]->isDelayed)
+                                        <p class="mt-1 text-sm text-muted">{{ __('documents.progress.delayed_short') }}</p>
+                                    @endif
+                                    <p class="mt-1 wrap-anywhere text-sm text-muted">{{ $document->original_name }}</p>
                                     <p class="mt-1 text-xs tabular-nums text-muted">
                                         Ajouté le <time datetime="{{ $document->created_at?->toIso8601String() }}">{{ $document->created_at?->timezone(config('app.display_timezone'))->format('d/m/Y à H:i') }}</time>
                                     </p>

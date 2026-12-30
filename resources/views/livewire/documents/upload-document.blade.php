@@ -1,5 +1,6 @@
 <form wire:submit="save" class="mt-4 space-y-5" novalidate
       x-data="uploadProgress"
+      x-on:submit="watchSubmit"
       x-on:livewire-upload-start="start()"
       x-on:livewire-upload-finish="finish()"
       x-on:livewire-upload-error="finish()"

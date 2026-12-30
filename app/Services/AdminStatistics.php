@@ -11,6 +11,7 @@ use App\Models\Document;
 use App\Models\Purchase;
 use App\Models\Subscription;
 use App\Models\User;
+use App\Services\Rag\IndexingStatistics;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
@@ -71,7 +72,7 @@ class AdminStatistics
     }
 
     /**
-     * @return array{total: int, byType: array<string, int>, bytes: int, withoutSize: int, failed: int}
+     * @return array{total: int, byType: array<string, int>, bytes: int, withoutSize: int, failed: int, waitingTooLong: int, stalled: int}
      */
     public function documents(): array
     {
@@ -100,6 +101,8 @@ class AdminStatistics
             'bytes' => (int) ($row->bytes ?? 0),
             'withoutSize' => (int) ($row->without_size ?? 0),
             'failed' => (int) ($row->failed ?? 0),
+            'waitingTooLong' => app(IndexingStatistics::class)->waitingTooLong(),
+            'stalled' => app(IndexingStatistics::class)->stalled(),
         ];
     }
 

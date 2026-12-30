@@ -100,7 +100,7 @@ class DocumentIndex extends Component
             ->select([
                 'id', 'user_id', 'title', 'original_name', 'type', 'created_at',
                 'extraction_status', 'extracted_at',
-                'indexing_status', 'indexing_processed', 'indexing_total', 'indexing_run', 'indexed_at',
+                'indexing_status', 'indexing_processed', 'indexing_total', 'indexing_run', 'indexed_at', 'updated_at',
             ])
             ->when($search !== '', fn ($query) => $query->whereTitleContains($search))
             ->orderBy('created_at', $direction)

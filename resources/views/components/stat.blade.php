@@ -6,7 +6,7 @@
     tone="danger" quand la valeur demande une action (valeur non nulle).
 --}}
 @php
-    $valueClasses = ['mt-1 text-2xl font-semibold tabular-nums', 'text-danger' => $tone === 'danger', 'text-ink' => $tone !== 'danger'];
+    $valueClasses = ['mt-1 text-lg font-semibold tabular-nums wrap-anywhere min-[400px]:text-2xl', 'text-danger' => $tone === 'danger', 'text-ink' => $tone !== 'danger'];
     $boxClasses = 'block h-full rounded-card border border-line bg-surface p-4';
 @endphp
 

@@ -4,7 +4,7 @@
  * Règles de facturation (tâche 15). Aucun prix ni quota n'est écrit dans le code :
  * les montants sont en centimes d'euro (entiers), jamais en nombres décimaux.
  *
- * Une « requête » est une question posée à l'assistant. L'ordre de consommation
+ * Une « requête » est une question posée à l'assistant. L'ordre de consommation
  * est fixé par `CreditService` : requêtes gratuites, puis abonnement, puis crédits achetés.
  */
 return [
@@ -105,6 +105,7 @@ return [
     */
     'subscription' => [
         'id' => 'monthly',
+        // À changer avec `period_months` : repris sur les achats et les factures.
         'label' => 'Abonnement mensuel',
         'requests_per_period' => 300,
         'price_cents' => 990,

@@ -30,7 +30,7 @@
     @if ($canCreate)
         @php($abilitiesError = $errors->first('abilities') ?: $errors->first('abilities.*'))
 
-        <form wire:submit="create" class="space-y-5" novalidate>
+        <form wire:submit="create" x-data="focusFirstInvalid" x-on:submit="watchSubmit" class="space-y-5" novalidate>
             <x-field for="api_token_name" label="Nom du jeton" error="tokenName" help="Pour le reconnaître plus tard, par exemple « Script de sauvegarde ».">
                 <x-input type="text" wire:model="tokenName" maxlength="{{ config('api.token_name_max_length') }}" required />
             </x-field>
@@ -40,7 +40,7 @@
                 <div class="mt-2 space-y-2">
                     @foreach ($abilityOptions as $ability)
                         <label wire:key="ability-{{ $ability->value }}" class="flex min-h-11 items-center gap-2 text-sm text-ink lg:min-h-0 lg:items-start">
-                            <input type="checkbox" wire:model="abilities" value="{{ $ability->value }}" class="size-4 shrink-0 rounded border-line-strong accent-accent lg:mt-0.5">
+                            <input type="checkbox" wire:model="abilities" value="{{ $ability->value }}" @if (filled($abilitiesError)) aria-invalid="true" @endif class="size-4 shrink-0 rounded border-line-strong accent-accent lg:mt-0.5">
                             <span>{{ $ability->label() }}</span>
                         </label>
                     @endforeach

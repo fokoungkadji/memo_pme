@@ -8,6 +8,7 @@ use App\Exceptions\SubscriptionAlreadyActiveException;
 use App\Livewire\Concerns\LimitsAttempts;
 use App\Models\Purchase;
 use App\Models\User;
+use App\Services\OfferCatalog;
 use App\Services\PurchaseService;
 use App\Support\BuyerSnapshot;
 use Illuminate\Contracts\View\View;
@@ -83,7 +84,7 @@ class Checkout extends Component
         $this->redirectRoute('credits.index');
     }
 
-    public function render(): View
+    public function render(OfferCatalog $catalog): View
     {
         $purchase = $this->purchase();
         /** @var User $user */
@@ -93,6 +94,7 @@ class Checkout extends Component
             'buyer' => $user->hasBillingAddress() ? BuyerSnapshot::fromUser($user) : null,
             'purchase' => $purchase,
             'isPending' => $purchase->status === PaymentStatus::Pending,
+            'periodLabel' => $catalog->subscriptionPeriodLabel(),
         ]);
     }
 

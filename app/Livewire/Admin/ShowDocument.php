@@ -44,6 +44,10 @@ class ShowDocument extends Component
     #[Locked]
     public string $notice = '';
 
+    /** Numéro du dernier message : clé de son encadré, pour que le focus y revienne à chaque relance. */
+    #[Locked]
+    public int $noticeCount = 0;
+
     public function mount(int $document, ActivityLogger $activityLogger): void
     {
         $this->documentId = $document;
@@ -88,6 +92,7 @@ class ShowDocument extends Component
 
         $activityLogger->record(ActivityAction::AdminDocumentReindexed, $this->admin(), $document);
         $this->notice = __('admin.document_reindex_started');
+        $this->noticeCount++;
     }
 
     public function render(): View
