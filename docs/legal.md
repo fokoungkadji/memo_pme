@@ -24,7 +24,7 @@ Légifrance, la CNIL et economie.gouv.fr refusent la lecture automatique (erreur
 | Sujet | Source à lire | Ce qui en dépend |
 |---|---|---|
 | Éditeur non professionnel | [LCEN, article 1-1, II](https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000049568614), issu de la [loi 2024-449, JORFARTI000049563632](https://www.legifrance.gouv.fr/jorf/article_jo/JORFARTI000049563632) | ne publier que le nom de l'éditeur, sans domicile ni téléphone |
-| Exceptions à la rétractation | [code de la consommation, article L221-28](https://www.legifrance.gouv.fr/codes/section_lc/LEGITEXT000006069565/LEGISCTA000032221325/) | la note « pour un particulier » des CGV, dont le contenu numérique |
+| Exceptions à la rétractation | [code de la consommation (chercher l’article L221-28)](https://www.legifrance.gouv.fr/codes/texte_lc/LEGITEXT000006069565/) | la note « pour un particulier » des CGV, dont le contenu numérique |
 
 ## 3. Choix et interprétations du projet
 
