@@ -13,6 +13,7 @@ use App\Services\Rag\Answering\BuiltPrompt;
 use App\Services\Rag\Answering\PromptTokenEstimator;
 use App\Services\Rag\Answering\RagPromptBuilder;
 use App\Services\Rag\ChunkMatch;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Http;
@@ -26,6 +27,8 @@ use Tests\TestCase;
  */
 class PromptCacheStabilityTest extends TestCase
 {
+    use RefreshDatabase;
+
     public function test_every_system_message_starts_with_the_same_fixed_prefix_whatever_the_user_the_extracts_or_the_question(): void
     {
         $prefix = RagPromptBuilder::cacheablePrefix();
