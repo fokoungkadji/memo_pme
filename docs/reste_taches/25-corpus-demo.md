@@ -75,9 +75,9 @@ Compte rendu : `docs/comptes-rendus/25.2.md`
 
 ---
 
-## - [ ] 25.3 Réévaluation complète du RAG
+## - [x] 25.3 Réévaluation complète du RAG
 
-État : à faire · Difficulté : moyenne · Dépend de : 25.2
+État : terminée le 30/12/2026, PR #102 · Difficulté : moyenne · Dépend de : 25.2
 
 - Mesure de la recherche (`bench.php`) et de bout en bout (`e2e-eval.php`, 5 essais) sur l'ancien et le nouveau corpus, en local avec Ollama.
 - Comparer : rappel de la recherche, bonnes réponses, sources correctes, « introuvable » juste ou à tort, temps de réponse. Résultats séparés pour les anciennes questions, les nouvelles et celles gardées à part.
