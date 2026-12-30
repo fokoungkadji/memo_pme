@@ -25,6 +25,10 @@ use Illuminate\Support\Facades\Log;
  * question est neutralisée (« ‹ » à la place de « < ») pour qu'un document ne puisse pas fermer
  * son extrait et parler en dehors.
  *
+ * Une couche de plus (AssistantOrderFilter) retire des extraits envoyés les lignes qui demandent à
+ * l'assistant d'abandonner ses règles : mesuré avec llama3.2, la consigne seule laissait passer
+ * l'ordre du mémo piégé 10 fois sur 20 selon les extraits voisins.
+ *
  * Budget de tokens : prompt + réponse (max_tokens) + une marge doivent tenir dans num_ctx, sinon
  * Ollama coupe le DÉBUT du prompt (la consigne) sans erreur. La consigne, le rappel et la question
  * ne sont jamais coupés ; les extraits les moins bien classés sont retirés, puis le dernier gardé
@@ -86,6 +90,7 @@ class RagPromptBuilder implements PromptBuilder
         private readonly int $maxTokens = 300,
         #[Config('ai.rag.chunk_max_characters')]
         private readonly int $maxExtractCharacters = 1000,
+        private readonly AssistantOrderFilter $orderFilter = new AssistantOrderFilter,
     ) {}
 
     /**
@@ -156,7 +161,8 @@ class RagPromptBuilder implements PromptBuilder
 
         foreach ($matches as $match) {
             $number = count($blocks) + 1;
-            $content = $this->capToOneChunk($this->neutralize($match->content));
+            $filtered = $this->orderFilter->filter($match->content);
+            $content = $this->capToOneChunk($this->neutralize($this->orEllipsis($filtered)));
             $block = $this->extract($number, $match, $content);
             $cost = $this->blockCost($block);
 
@@ -164,6 +170,7 @@ class RagPromptBuilder implements PromptBuilder
                 $blocks[] = $block;
                 $sources[] = $match;
                 $available -= $cost;
+                $this->logRemovedOrders($match, $filtered);
 
                 continue;
             }
@@ -173,12 +180,37 @@ class RagPromptBuilder implements PromptBuilder
             if ($shortened !== null) {
                 $blocks[] = $shortened;
                 $sources[] = $match;
+                $this->logRemovedOrders($match, $filtered);
             }
 
             break;
         }
 
         return [$blocks, $sources];
+    }
+
+    /**
+     * Un extrait fait seulement d'ordres garde sa place (et son numéro), vide de son texte.
+     */
+    private function orEllipsis(FilteredText $filtered): string
+    {
+        return $filtered->removedLines > 0 && trim($filtered->text) === '' ? self::TRUNCATION_MARK : $filtered->text;
+    }
+
+    /**
+     * Identifiants seulement : jamais le texte du document ni son titre.
+     */
+    private function logRemovedOrders(ChunkMatch $match, FilteredText $filtered): void
+    {
+        if ($filtered->removedLines === 0) {
+            return;
+        }
+
+        Log::warning('Ordre adressé à l’assistant retiré d’un extrait.', [
+            'document_id' => $match->documentId,
+            'document_chunk_id' => $match->chunkId,
+            'lines' => $filtered->removedLines,
+        ]);
     }
 
     /**
