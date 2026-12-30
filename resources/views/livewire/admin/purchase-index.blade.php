@@ -40,7 +40,7 @@
                 @endif
                 seulement.
             </span>
-            <button type="button" wire:click="clearAccount" class="link rounded-md">Voir tous les comptes</button>
+            <button type="button" wire:click="clearAccount" class="link link-tap rounded-md">Voir tous les comptes</button>
         </div>
     @endif
 
@@ -73,12 +73,12 @@
                         @foreach ($purchases as $purchase)
                             <tr wire:key="purchase-row-{{ $purchase->id }}" class="hover:bg-surface-muted">
                                 <td class="px-4 py-3 font-medium">
-                                    <span class="block wrap-anywhere text-ink">{{ $purchase->label }}</span>
+                                    <span class="table-main-cell wrap-anywhere text-ink">{{ $purchase->label }}</span>
                                     <span class="block text-xs font-normal tabular-nums text-muted">{{ \App\Support\NumberFormat::integer($purchase->credits) }} {{ $purchase->credits > 1 ? 'requêtes' : 'requête' }}</span>
                                 </td>
                                 <td class="px-4 py-3">
                                     @if ($purchase->user !== null)
-                                        <a href="{{ route('admin.users.show', $purchase->user) }}" class="link block wrap-anywhere">{{ $purchase->user->name }}</a>
+                                        <a href="{{ route('admin.users.show', $purchase->user) }}" class="link link-tap wrap-anywhere">{{ $purchase->user->name }}</a>
                                         <x-email-address :address="$purchase->user->email" class="block text-xs text-muted" />
                                     @else
                                         <span class="text-muted">Compte supprimé</span>
@@ -111,7 +111,7 @@
                         </div>
                         <p class="mt-1 wrap-anywhere text-sm text-ink-soft">
                             @if ($purchase->user !== null)
-                                <a href="{{ route('admin.users.show', $purchase->user) }}" class="link">{{ $purchase->user->name }}</a>
+                                <a href="{{ route('admin.users.show', $purchase->user) }}" class="link link-tap">{{ $purchase->user->name }}</a>
                             @else
                                 <span class="text-muted">Compte supprimé</span>
                             @endif

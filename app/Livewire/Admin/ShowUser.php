@@ -82,6 +82,15 @@ class ShowUser extends Component
     }
 
     /**
+     * Fenêtre de suppression annulée : le champ et son erreur sont effacés.
+     */
+    public function cancelDeletion(): void
+    {
+        $this->reset('confirmationEmail');
+        $this->resetValidation();
+    }
+
+    /**
      * Supprime le compte, ses documents et leurs fichiers ; le journal est gardé
      * (`user_id` à null). L'email du compte doit être recopié pour confirmer.
      */

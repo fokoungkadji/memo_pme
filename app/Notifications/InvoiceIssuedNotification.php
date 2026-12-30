@@ -3,10 +3,12 @@
 namespace App\Notifications;
 
 use App\Models\Invoice;
+use App\Services\SubscriptionService;
 use App\Support\Money;
 use Illuminate\Mail\Attachment;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
+use Illuminate\Support\Str;
 
 /**
  * Email de facture : un texte court et le PDF en pièce jointe. Envoyé tout de suite (le job
@@ -29,6 +31,7 @@ class InvoiceIssuedNotification extends Notification
     {
         $data = $this->invoice->invoiceData();
         $app = config('app.name');
+        $isRenewal = str_ends_with($data->designation, SubscriptionService::RENEWAL_SUFFIX);
 
         $pdf = Attachment::fromStorageDisk((string) config('billing.invoices.disk'), (string) $this->invoice->pdf_path)
             ->as('Facture-'.$data->number.'.pdf')
@@ -37,8 +40,8 @@ class InvoiceIssuedNotification extends Notification
         return (new MailMessage)
             ->subject(__('mail.invoice.subject', ['number' => $data->number, 'app' => $app]))
             ->greeting(__('mail.greeting'))
-            ->line(__('mail.invoice.intro', [
-                'label' => $data->designation,
+            ->line(__($isRenewal ? 'mail.invoice.renewal_intro' : 'mail.invoice.intro', [
+                'label' => Str::chopEnd($data->designation, SubscriptionService::RENEWAL_SUFFIX),
                 'total' => Money::format($data->amounts->totalCents, $data->currency),
             ]))
             ->line(__('mail.invoice.attached', ['number' => $data->number]))

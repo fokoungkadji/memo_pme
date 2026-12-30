@@ -54,7 +54,7 @@
     @else
         <div wire:loading.class="opacity-60" wire:target="search,role,status,verification,sort,gotoPage,nextPage,previousPage">
             {{-- Ordinateur : tableau. --}}
-            <div class="relative mt-3 hidden overflow-x-auto rounded-card border border-line bg-surface md:block">
+            <div class="relative mt-3 hidden overflow-x-auto rounded-card border border-line bg-surface xl:block">
                 <table class="w-full text-left text-sm">
                     <thead class="border-b border-line bg-surface-muted text-xs font-medium text-muted">
                         <tr>
@@ -69,9 +69,9 @@
                         @foreach ($users as $user)
                             <tr wire:key="user-row-{{ $user->id }}" class="hover:bg-surface-muted">
                                 <td class="px-4 py-3 font-medium">
-                                    <a href="{{ route('admin.users.show', $user) }}" class="link wrap-anywhere">{{ $user->name }}</a>
+                                    <span class="table-main-cell"><a href="{{ route('admin.users.show', $user) }}" class="link wrap-anywhere">{{ $user->name }}</a></span>
                                 </td>
-                                <td class="px-4 py-3 text-ink-soft"><x-email-address :address="$user->email" /></td>
+                                <td class="px-4 py-3 text-ink-soft"><x-email-address :address="$user->email" class="table-main-cell wrap-anywhere" /></td>
                                 <td class="px-4 py-3"><x-admin.user-status :user="$user" /></td>
                                 <td class="px-4 py-3 text-right tabular-nums">{{ $user->documents_count }}</td>
                                 <td class="whitespace-nowrap px-4 py-3 tabular-nums text-muted">
@@ -84,7 +84,7 @@
             </div>
 
             {{-- Mobile : cartes. --}}
-            <ul class="mt-3 space-y-3 md:hidden">
+            <ul class="mt-3 space-y-3 xl:hidden">
                 @foreach ($users as $user)
                     <li wire:key="user-card-{{ $user->id }}">
                         <a href="{{ route('admin.users.show', $user) }}" class="group block rounded-card border border-line bg-surface p-4 transition-colors hover:border-accent">

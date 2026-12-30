@@ -35,6 +35,7 @@ return [
         ],
         'in_progress' => 'Le texte du document est en cours de lecture. Cette page se met à jour toute seule.',
         'waiting' => 'Le texte du document va être lu. Cette page se met à jour toute seule.',
+        'delayed' => 'Le texte du document n’a pas encore été lu.',
         'retry' => 'Réessayer',
     ],
     'indexing' => [
@@ -75,7 +76,7 @@ return [
         'usable' => 'Ce document peut être interrogé par l’assistant.',
         'not_usable' => 'Pas encore utilisable par l’assistant.',
         'previous_version_updating' => 'Ce document reste utilisable avec sa version précédente pendant la mise à jour.',
-        'not_watched' => 'Cette page ne se met plus à jour toute seule : rechargez-la pour voir l’avancement.',
+        'not_watched' => 'La préparation prend plus de temps que prévu. Cette page ne se met plus à jour toute seule : rechargez-la plus tard. Si le document reste en attente, écrivez à :email.',
         'previous_version_failed' => 'Ce document reste utilisable avec sa version précédente.',
         'starting' => 'Préparation de la recherche en cours…',
         'counter' => 'Préparation de la recherche : :processed / :total passages',

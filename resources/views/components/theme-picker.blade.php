@@ -22,7 +22,7 @@
     $variants = [
         'compact' => [
             'group' => 'inline-flex gap-0.5 rounded-lg border border-line bg-canvas p-0.5',
-            'button' => 'grid size-8 place-items-center rounded-md text-muted transition-colors hover:bg-hover hover:text-ink aria-pressed:bg-surface aria-pressed:text-accent aria-pressed:shadow-sm',
+            'button' => 'grid size-11 place-items-center rounded-md lg:size-8 text-muted transition-colors hover:bg-hover hover:text-ink aria-pressed:bg-surface aria-pressed:text-accent aria-pressed:shadow-sm',
             'icon' => 'size-4',
         ],
         'list' => [

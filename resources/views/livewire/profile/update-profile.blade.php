@@ -1,4 +1,4 @@
-<form wire:submit="save" class="mt-4 space-y-5" novalidate>
+<form wire:submit="save" x-data="focusFirstInvalid" x-on:submit="watchSubmit" class="mt-4 space-y-5" novalidate>
     <x-field for="profile_name" label="Nom" error="name">
         <x-input type="text" wire:model="name" autocomplete="name" required maxlength="255" />
     </x-field>

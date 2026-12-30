@@ -9,5 +9,5 @@
 <x-layouts.guest :title="$title" error-page>
     <h1 class="text-xl font-semibold tracking-tight">{{ $title }}</h1>
     <p class="mt-2 text-sm leading-relaxed text-muted">{{ $message }}</p>
-    <a href="{{ $link ?? url('/') }}" class="link mt-6 inline-block text-sm">{{ $linkText }}</a>
+    <a href="{{ $link ?? url('/') }}" class="link mt-4 inline-flex min-h-11 items-center text-sm lg:mt-6 lg:min-h-0">{{ $linkText }}</a>
 </x-layouts.guest>

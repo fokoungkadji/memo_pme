@@ -325,7 +325,7 @@ class ActivityLogIndexTest extends TestCase
 
         // Dans un tableau, break-words ne réduit pas la largeur minimale d'une cellule :
         // un titre sans espace étirait la colonne « Cible » et poussait l'adresse IP hors de l'écran.
-        $this->assertMatchesRegularExpression('/<a [^>]*class="link wrap-anywhere"[^>]*>Rapport_annuel_/', $html);
+        $this->assertMatchesRegularExpression('/<a [^>]*class="link link-tap wrap-anywhere"[^>]*>Rapport_annuel_/', $html);
         $this->assertMatchesRegularExpression('/<span class="wrap-anywhere text-muted">«\x{00A0}Ancien_devis_/u', $html);
     }
 }

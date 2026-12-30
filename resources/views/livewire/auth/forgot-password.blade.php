@@ -8,7 +8,7 @@
         <x-focus-notice class="mt-4"><x-alert type="success">{{ __('passwords.sent_generic') }}</x-alert></x-focus-notice>
     @endif
 
-    <form wire:submit="sendLink" class="mt-6 space-y-5" novalidate>
+    <form wire:submit="sendLink" x-data="focusFirstInvalid" x-on:submit="watchSubmit" class="mt-6 space-y-5" novalidate>
         <x-field for="email" label="Adresse email" error="email">
             <x-input type="email" wire:model="email" autocomplete="email" required maxlength="{{ \App\Models\User::EMAIL_MAX_LENGTH }}" />
         </x-field>
@@ -20,6 +20,6 @@
     </form>
 
     <p class="mt-4 text-sm">
-        <a href="{{ route('login') }}" class="link" wire:navigate>Retour à la connexion</a>
+        <a href="{{ route('login') }}" class="link link-tap" wire:navigate>Retour à la connexion</a>
     </p>
 </div>

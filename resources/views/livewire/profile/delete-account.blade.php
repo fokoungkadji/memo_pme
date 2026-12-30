@@ -14,7 +14,7 @@
             </x-button>
         </x-slot:trigger>
 
-        <form id="delete-form" wire:submit="delete" class="space-y-5" novalidate>
+        <form id="delete-form" wire:submit="delete" x-data="focusFirstInvalid" x-on:submit="watchSubmit" class="space-y-5" novalidate>
             <p class="text-sm text-muted">Votre compte, vos documents et vos conversations seront effacés. Il ne sera pas possible de les récupérer. Vos requêtes restantes et votre abonnement seront perdus.</p>
 
             <x-field for="delete_password" label="Saisissez votre mot de passe pour confirmer" error="password">

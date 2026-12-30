@@ -148,6 +148,7 @@
                      x-data="themeMenu('{{ $theme->value }}')"
                      x-on:keydown.escape="escape($event)"
                      x-on:click.outside="close()"
+                     x-on:focusout="closeOnFocusLeave($event)"
                      x-on:theme-changed.window="sync($event)">
                     <button type="button" x-ref="button"
                             aria-controls="theme-menu" aria-expanded="false" x-bind:aria-expanded="expandedState"

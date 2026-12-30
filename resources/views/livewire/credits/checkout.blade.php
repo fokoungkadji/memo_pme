@@ -15,7 +15,7 @@
             </div>
             <div class="flex justify-between gap-4 py-2">
                 <dt class="text-muted">Quantité</dt>
-                <dd class="tabular-nums text-ink">{{ \App\Support\NumberFormat::integer($purchase->credits) }} {{ $purchase->credits > 1 ? 'requêtes' : 'requête' }}{{ $purchase->type === \App\Enums\PurchaseType::Subscription ? ' par mois' : '' }}</dd>
+                <dd class="tabular-nums text-ink">{{ \App\Support\NumberFormat::integer($purchase->credits) }} {{ $purchase->credits > 1 ? 'requêtes' : 'requête' }}{{ $purchase->type === \App\Enums\PurchaseType::Subscription ? ' '.$periodLabel : '' }}</dd>
             </div>
             <div class="flex justify-between gap-4 py-2">
                 <dt class="text-muted">Montant</dt>
@@ -24,7 +24,7 @@
         </dl>
 
         @if ($purchase->type === \App\Enums\PurchaseType::Subscription)
-            <p class="mt-3 text-sm text-muted">{{ \App\Support\Money::format($purchase->amount_cents, $purchase->currency) }} par mois, renouvelé automatiquement, résiliable à tout moment.</p>
+            <p class="mt-3 text-sm text-muted">{{ \App\Support\Money::format($purchase->amount_cents, $purchase->currency) }} {{ $periodLabel }}, renouvelé automatiquement, résiliable à tout moment.</p>
         @endif
 
         @error('payment')
@@ -48,7 +48,7 @@
                             {{ $line }}<br>
                         @endforeach
                     </address>
-                    <p class="mt-1"><a href="{{ route('profile') }}" class="link text-sm">Modifier dans mon profil</a></p>
+                    <p class="mt-1"><a href="{{ route('profile') }}" class="link link-tap text-sm">Modifier dans mon profil</a></p>
                 @endif
             </div>
 
@@ -80,7 +80,7 @@
         </p>
 
         <p class="mt-6">
-            <a href="{{ route('credits.index') }}" class="link text-sm">Retour à Requêtes et achats</a>
+            <a href="{{ route('credits.index') }}" class="link link-tap text-sm">Retour à Requêtes et achats</a>
         </p>
     </x-card>
 </div>

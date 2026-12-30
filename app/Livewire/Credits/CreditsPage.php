@@ -109,6 +109,7 @@ class CreditsPage extends Component
             'balance' => $credits->balance($user),
             'packs' => $catalog->packs(),
             'subscriptionOffer' => $catalog->subscription(),
+            'periodLabel' => $catalog->subscriptionPeriodLabel(),
             'subscription' => Subscription::query()->usable()->where('user_id', $user->id)->first(),
             'purchases' => $purchases,
         ]);

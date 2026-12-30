@@ -6,6 +6,7 @@ use App\Enums\ExtractionStatus;
 use App\Enums\IndexingStatus;
 use App\Models\Document;
 use App\Models\DocumentChunk;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Chiffres de l'indexation, tous comptes confondus (`ai:check`, espace admin). Aucun contenu :
@@ -19,6 +20,22 @@ class IndexingStatistics
      * le passage en échec par `documents:recover-indexing` (plus de 9 min).
      */
     public const int STALL_WARNING_SECONDS = 180;
+
+    /**
+     * Documents qui attendent leur lecture ou leur indexation depuis plus de
+     * `documents.indexing.watch_minutes` : signe probable d'un worker de file arrêté.
+     */
+    public function waitingTooLong(): int
+    {
+        return Document::query()
+            ->where('updated_at', '<', now()->subMinutes((int) config('documents.indexing.watch_minutes')))
+            ->where(fn (Builder $query) => $query
+                ->whereIn('extraction_status', [ExtractionStatus::Pending->value, ExtractionStatus::Processing->value])
+                ->orWhere(fn (Builder $query) => $query
+                    ->where('extraction_status', ExtractionStatus::Completed->value)
+                    ->where('indexing_status', IndexingStatus::Pending->value)))
+            ->count();
+    }
 
     /**
      * `pending` : documents extraits qui attendent leur indexation ; `staleChunks` : morceaux

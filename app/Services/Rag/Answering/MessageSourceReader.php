@@ -156,7 +156,7 @@ final class MessageSourceReader
             default => SourceAvailability::Available,
         };
 
-        $passage = $chunk?->content;
+        $passage = $chunk !== null ? $this->withoutCellSeparators($chunk->content) : null;
 
         return new SourceView(
             messageId: $row->message_id,
@@ -169,6 +169,17 @@ final class MessageSourceReader
             excerpt: $passage !== null ? $this->excerpt($passage) : null,
             passage: $passage,
         );
+    }
+
+    /**
+     * Les « | » séparent les cellules des tableaux lus dans les documents : utiles au modèle et à la
+     * recherche, ils sont illisibles à l'écran.
+     */
+    private function withoutCellSeparators(string $text): string
+    {
+        $trimmed = (string) preg_replace('/^[ \t]*\|[ \t]*|[ \t]*\|[ \t]*$/m', '', $text);
+
+        return str_replace(' | ', ' · ', $trimmed);
     }
 
     /**

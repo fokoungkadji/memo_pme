@@ -29,6 +29,9 @@ use Throwable;
  */
 class SubscriptionService
 {
+    /** Ajouté à la désignation d'un renouvellement ; l'email de la facture le reconnaît. */
+    public const string RENEWAL_SUFFIX = ' (renouvellement)';
+
     public function __construct(
         private PaymentGateway $gateway,
         private OfferCatalog $catalog,
@@ -183,7 +186,7 @@ class SubscriptionService
 
             $purchase = new Purchase([
                 'type' => PurchaseType::Subscription,
-                'label' => $offer->label.' (renouvellement)',
+                'label' => $offer->label.self::RENEWAL_SUFFIX,
                 'currency' => (string) config('billing.currency'),
                 'payment_reference' => $this->gateway->createPayment($user, $offer),
                 'expires_at' => $newEnd,

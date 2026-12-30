@@ -53,7 +53,7 @@
                     <dd class="sm:col-span-2">
                         <span class="tabular-nums">{{ \App\Support\NumberFormat::integer($account->documents_count) }}</span>
                         @if ($account->documents_count > 0)
-                            · <a href="{{ route('admin.documents.index', ['proprietaire' => $account->id]) }}" class="link">voir ses documents</a>
+                            · <a href="{{ route('admin.documents.index', ['proprietaire' => $account->id]) }}" class="link link-tap">voir ses documents</a>
                         @endif
                     </dd>
 
@@ -80,7 +80,7 @@
                     <dd class="sm:col-span-2">
                         <span class="tabular-nums">{{ \App\Support\NumberFormat::integer($account->purchases_count) }}</span>
                         @if ($account->purchases_count > 0)
-                            · <a href="{{ route('admin.purchases.index', ['compte' => $account->id]) }}" class="link">voir ses achats</a>
+                            · <a href="{{ route('admin.purchases.index', ['compte' => $account->id]) }}" class="link link-tap">voir ses achats</a>
                         @endif
                     </dd>
                 </dl>
@@ -89,7 +89,7 @@
             <x-card aria-labelledby="account-logs-title">
                 <div class="flex flex-wrap items-baseline justify-between gap-2">
                     <h2 id="account-logs-title" class="text-lg font-semibold text-ink">Dernières actions</h2>
-                    <a href="{{ route('admin.activity.index', ['compte' => $account->id]) }}" class="link text-sm">Tout le journal de ce compte</a>
+                    <a href="{{ route('admin.activity.index', ['compte' => $account->id]) }}" class="link link-tap text-sm">Tout le journal de ce compte</a>
                 </div>
 
                 @if ($recentLogs->isEmpty())
@@ -160,7 +160,7 @@
                             </x-button>
                         </x-slot:trigger>
 
-                        <form wire:submit="deleteAccount" class="space-y-5" novalidate>
+                        <form wire:submit="deleteAccount" x-data="focusFirstInvalid" x-on:submit="watchSubmit" class="space-y-5" novalidate>
                             <p class="text-sm text-muted">Pour confirmer, recopiez l’adresse email du compte : <strong class="text-ink"><x-email-address :address="$account->email" /></strong></p>
 
                             <x-field for="confirmation_email" label="Adresse email du compte" error="confirmationEmail">

@@ -2,10 +2,10 @@
     <h1 class="text-xl font-semibold tracking-tight">Créer un compte</h1>
     <p class="mt-1 text-sm text-muted">
         Déjà inscrit ?
-        <a href="{{ route('login') }}" class="link" wire:navigate>Se connecter</a>
+        <a href="{{ route('login') }}" class="link link-tap" wire:navigate>Se connecter</a>
     </p>
 
-    <form wire:submit="register" class="mt-6 space-y-5" novalidate>
+    <form wire:submit="register" x-data="focusFirstInvalid" x-on:submit="watchSubmit" class="mt-6 space-y-5" novalidate>
         <x-field for="name" label="Nom" error="name">
             <x-input type="text" wire:model="name" autocomplete="name" required maxlength="255" />
         </x-field>

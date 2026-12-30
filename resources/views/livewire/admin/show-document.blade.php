@@ -49,7 +49,7 @@
         </x-card>
 
         <x-card aria-labelledby="admin-document-text-title">
-            <div class="flex items-start justify-between gap-3">
+            <div class="flex flex-wrap items-start justify-between gap-3">
                 <h2 id="admin-document-text-title" class="text-lg font-semibold text-ink">Texte du document</h2>
                 <x-extraction-status :status="$document->extraction_status" />
             </div>
@@ -73,7 +73,7 @@
                 <div wire:poll.5s></div>
             @endif
 
-            <div class="flex items-start justify-between gap-3">
+            <div class="flex flex-wrap items-start justify-between gap-3">
                 <h2 id="admin-document-indexing-title" class="text-lg font-semibold text-ink">Préparation de la recherche</h2>
                 <x-indexing-status :status="$document->indexing_status" :extraction="$document->extraction_status" />
             </div>
@@ -102,7 +102,10 @@
             @endif
 
             @if ($notice !== '')
-                <x-alert type="success" class="mt-4">{{ $notice }}</x-alert>
+                {{-- Le bouton cliqué disparaît avec la relance : le focus passe au message. --}}
+                <x-focus-notice class="mt-4" wire:key="reindex-notice-{{ $noticeCount }}">
+                    <x-alert type="success">{{ $notice }}</x-alert>
+                </x-focus-notice>
             @endif
 
             @if ($document->extraction_status === \App\Enums\ExtractionStatus::Completed && in_array($document->indexing_status, [\App\Enums\IndexingStatus::Pending, \App\Enums\IndexingStatus::Failed], true))

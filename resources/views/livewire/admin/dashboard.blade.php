@@ -1,6 +1,7 @@
 <div>
     @php
         $count = \App\Support\NumberFormat::integer(...);
+        $waitMinutes = (int) config('documents.indexing.watch_minutes');
     @endphp
 
     <x-page-header title="Administration" description="Vue d’ensemble de la plateforme : comptes, documents, achats et sécurité." />
@@ -20,6 +21,9 @@
 
         <section aria-labelledby="stats-documents-title">
             <h2 id="stats-documents-title" class="text-lg font-semibold text-ink">Documents</h2>
+            @if ($documents['waitingTooLong'] > 0)
+                <x-alert type="warning" class="mt-3">{{ trans_choice('admin.documents_waiting', $documents['waitingTooLong'], ['count' => $count($documents['waitingTooLong']), 'minutes' => $waitMinutes]) }}</x-alert>
+            @endif
             <div class="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
                 <x-stat label="Documents" :value="$count($documents['total'])" :href="route('admin.documents.index')">
                     @foreach ($documents['byType'] as $type => $total)
@@ -34,6 +38,8 @@
                 <x-stat label="Échecs de lecture du texte" :value="$count($documents['failed'])"
                         :tone="$documents['failed'] > 0 ? 'danger' : 'default'"
                         :href="route('admin.documents.index', ['statut' => 'failed'])" />
+                <x-stat :label="'En attente depuis plus de '.$waitMinutes.' min'" :value="$count($documents['waitingTooLong'])"
+                        :tone="$documents['waitingTooLong'] > 0 ? 'danger' : 'default'" />
             </div>
         </section>
 

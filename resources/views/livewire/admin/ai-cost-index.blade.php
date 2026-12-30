@@ -71,14 +71,14 @@
                 @endif
                 seulement.
             </span>
-            <button type="button" wire:click="clearAccount" class="link rounded-md">Voir tous les comptes</button>
+            <button type="button" wire:click="clearAccount" class="link link-tap rounded-md">Voir tous les comptes</button>
         </div>
     @endif
 
     <p class="mt-4 text-sm text-muted">
         Période affichée : du {{ $periodFrom }} au {{ $periodTo }} (heure de Paris).
         @if ($isNarrowed || $accountId !== null)
-            <button type="button" wire:click="resetFilters" class="link rounded-md">Réinitialiser les filtres</button>
+            <button type="button" wire:click="resetFilters" class="link link-tap rounded-md">Réinitialiser les filtres</button>
         @endif
     </p>
 
@@ -141,19 +141,19 @@
                         <caption class="sr-only">Requêtes, tokens et coût de chaque jour de la période</caption>
                         <thead class="sticky top-0 border-b border-line bg-surface-muted text-xs font-medium text-muted">
                             <tr>
-                                <th scope="col" class="px-3 py-2">Jour</th>
-                                <th scope="col" class="px-3 py-2 text-right">Requêtes</th>
-                                <th scope="col" class="hidden px-3 py-2 text-right sm:table-cell">Tokens</th>
-                                <th scope="col" class="px-3 py-2 text-right">Coût</th>
+                                <th scope="col" class="px-2 py-2 sm:px-3">Jour</th>
+                                <th scope="col" class="px-2 py-2 text-right sm:px-3">Requêtes</th>
+                                <th scope="col" class="hidden px-2 py-2 text-right sm:px-3 sm:table-cell">Tokens</th>
+                                <th scope="col" class="px-2 py-2 text-right sm:px-3">Coût</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-line">
                             @foreach (array_reverse($days, true) as $day => $dayTotals)
                                 <tr wire:key="cost-day-{{ $day }}">
-                                    <th scope="row" class="whitespace-nowrap px-3 py-2 font-normal tabular-nums text-ink">{{ \Illuminate\Support\Carbon::parse($day)->format('d/m/Y') }}</th>
-                                    <td class="px-3 py-2 text-right tabular-nums">{{ $count($dayTotals->requests) }}</td>
-                                    <td class="hidden px-3 py-2 text-right tabular-nums sm:table-cell">{{ $count($dayTotals->inputTokens + $dayTotals->outputTokens) }}</td>
-                                    <td class="px-3 py-2 text-right"><x-admin.cost-total :totals="$dayTotals" /></td>
+                                    <th scope="row" class="whitespace-nowrap px-2 py-2 sm:px-3 font-normal tabular-nums text-ink">{{ \Illuminate\Support\Carbon::parse($day)->format('d/m/Y') }}</th>
+                                    <td class="px-2 py-2 text-right sm:px-3 tabular-nums">{{ $count($dayTotals->requests) }}</td>
+                                    <td class="hidden px-2 py-2 text-right sm:px-3 tabular-nums sm:table-cell">{{ $count($dayTotals->inputTokens + $dayTotals->outputTokens) }}</td>
+                                    <td class="px-2 py-2 text-right sm:px-3"><x-admin.cost-total :totals="$dayTotals" /></td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -169,33 +169,33 @@
                         <caption class="sr-only">Requêtes, tokens et coût de chaque compte</caption>
                         <thead class="border-b border-line bg-surface-muted text-xs font-medium text-muted">
                             <tr>
-                                <th scope="col" class="px-3 py-2">Compte</th>
-                                <th scope="col" class="px-3 py-2 text-right">Requêtes</th>
-                                <th scope="col" class="hidden px-3 py-2 text-right sm:table-cell">Tokens</th>
-                                <th scope="col" class="px-3 py-2 text-right">Coût</th>
+                                <th scope="col" class="px-2 py-2 sm:px-3">Compte</th>
+                                <th scope="col" class="px-2 py-2 text-right sm:px-3">Requêtes</th>
+                                <th scope="col" class="hidden px-2 py-2 text-right sm:px-3 sm:table-cell">Tokens</th>
+                                <th scope="col" class="px-2 py-2 text-right sm:px-3">Coût</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-line">
                             @foreach ($users->top as $group)
                                 <tr wire:key="cost-user-{{ $group->user?->id ?? 'deleted' }}">
-                                    <th scope="row" class="px-3 py-2 font-normal">
+                                    <th scope="row" class="px-2 py-2 sm:px-3 font-normal">
                                         @if ($group->user !== null)
                                             <a href="{{ route('admin.users.show', $group->user) }}" class="link flex min-h-11 items-center wrap-anywhere lg:min-h-6">{{ $group->user->name }}</a>
                                         @else
                                             <span class="text-muted">Comptes supprimés</span>
                                         @endif
                                     </th>
-                                    <td class="px-3 py-2 text-right tabular-nums">{{ $count($group->requests) }}</td>
-                                    <td class="hidden px-3 py-2 text-right tabular-nums sm:table-cell">{{ $count($group->inputTokens + $group->outputTokens) }}</td>
-                                    <td class="px-3 py-2 text-right"><x-admin.cost-total :totals="$group" /></td>
+                                    <td class="px-2 py-2 text-right sm:px-3 tabular-nums">{{ $count($group->requests) }}</td>
+                                    <td class="hidden px-2 py-2 text-right sm:px-3 tabular-nums sm:table-cell">{{ $count($group->inputTokens + $group->outputTokens) }}</td>
+                                    <td class="px-2 py-2 text-right sm:px-3"><x-admin.cost-total :totals="$group" /></td>
                                 </tr>
                             @endforeach
                             @if ($users->others !== null)
                                 <tr>
-                                    <th scope="row" class="px-3 py-2 font-normal text-muted">Autres ({{ $count($users->othersGroupCount) }} {{ $users->othersGroupCount > 1 ? 'groupes' : 'groupe' }})</th>
-                                    <td class="px-3 py-2 text-right tabular-nums">{{ $count($users->others->requests) }}</td>
-                                    <td class="hidden px-3 py-2 text-right tabular-nums sm:table-cell">{{ $count($users->others->inputTokens + $users->others->outputTokens) }}</td>
-                                    <td class="px-3 py-2 text-right"><x-admin.cost-total :totals="$users->others" /></td>
+                                    <th scope="row" class="px-2 py-2 sm:px-3 font-normal text-muted">Autres ({{ $count($users->othersGroupCount) }} {{ $users->othersGroupCount > 1 ? 'groupes' : 'groupe' }})</th>
+                                    <td class="px-2 py-2 text-right sm:px-3 tabular-nums">{{ $count($users->others->requests) }}</td>
+                                    <td class="hidden px-2 py-2 text-right sm:px-3 tabular-nums sm:table-cell">{{ $count($users->others->inputTokens + $users->others->outputTokens) }}</td>
+                                    <td class="px-2 py-2 text-right sm:px-3"><x-admin.cost-total :totals="$users->others" /></td>
                                 </tr>
                             @endif
                         </tbody>
@@ -210,19 +210,19 @@
                         <caption class="sr-only">Requêtes, tokens et coût de chaque modèle</caption>
                         <thead class="border-b border-line bg-surface-muted text-xs font-medium text-muted">
                             <tr>
-                                <th scope="col" class="px-3 py-2">Modèle</th>
-                                <th scope="col" class="px-3 py-2 text-right">Requêtes</th>
-                                <th scope="col" class="hidden px-3 py-2 text-right sm:table-cell">Tokens</th>
-                                <th scope="col" class="px-3 py-2 text-right">Coût</th>
+                                <th scope="col" class="px-2 py-2 sm:px-3">Modèle</th>
+                                <th scope="col" class="px-2 py-2 text-right sm:px-3">Requêtes</th>
+                                <th scope="col" class="hidden px-2 py-2 text-right sm:px-3 sm:table-cell">Tokens</th>
+                                <th scope="col" class="px-2 py-2 text-right sm:px-3">Coût</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-line">
                             @foreach ($models as $modelName => $modelTotals)
                                 <tr wire:key="cost-model-{{ $modelName }}">
-                                    <th scope="row" class="px-3 py-2 font-normal text-ink wrap-anywhere">{{ $modelName }}</th>
-                                    <td class="px-3 py-2 text-right tabular-nums">{{ $count($modelTotals->requests) }}</td>
-                                    <td class="hidden px-3 py-2 text-right tabular-nums sm:table-cell">{{ $count($modelTotals->inputTokens + $modelTotals->outputTokens) }}</td>
-                                    <td class="px-3 py-2 text-right"><x-admin.cost-total :totals="$modelTotals" /></td>
+                                    <th scope="row" class="px-2 py-2 sm:px-3 font-normal text-ink wrap-anywhere">{{ $modelName }}</th>
+                                    <td class="px-2 py-2 text-right sm:px-3 tabular-nums">{{ $count($modelTotals->requests) }}</td>
+                                    <td class="hidden px-2 py-2 text-right sm:px-3 tabular-nums sm:table-cell">{{ $count($modelTotals->inputTokens + $modelTotals->outputTokens) }}</td>
+                                    <td class="px-2 py-2 text-right sm:px-3"><x-admin.cost-total :totals="$modelTotals" /></td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -262,7 +262,7 @@
                                     </td>
                                     <td class="px-4 py-3">
                                         @if ($request->user !== null)
-                                            <a href="{{ route('admin.users.show', $request->user) }}" class="link block wrap-anywhere">{{ $request->user->name }}</a>
+                                            <a href="{{ route('admin.users.show', $request->user) }}" class="link link-tap wrap-anywhere">{{ $request->user->name }}</a>
                                             <x-email-address :address="$request->user->email" class="block text-xs text-muted" />
                                         @else
                                             <span class="text-muted">Compte supprimé</span>
@@ -288,7 +288,7 @@
                 <ul class="mt-3 space-y-3 xl:hidden">
                     @foreach ($requests as $request)
                         <li wire:key="cost-card-{{ $request->id }}" class="rounded-card border border-line bg-surface p-4">
-                            <div class="flex items-start justify-between gap-3">
+                            <div class="flex flex-wrap items-start justify-between gap-3">
                                 <p class="min-w-0 text-sm tabular-nums text-muted">
                                     <time datetime="{{ $request->created_at?->toIso8601String() }}">{{ $request->created_at?->timezone($displayTimezone)->format('d/m/Y à H:i') }}</time>
                                 </p>
@@ -298,7 +298,7 @@
                             </div>
                             <p class="mt-1 wrap-anywhere text-sm text-ink-soft">
                                 @if ($request->user !== null)
-                                    <a href="{{ route('admin.users.show', $request->user) }}" class="link">{{ $request->user->name }}</a>
+                                    <a href="{{ route('admin.users.show', $request->user) }}" class="link link-tap">{{ $request->user->name }}</a>
                                 @else
                                     <span class="text-muted">Compte supprimé</span>
                                 @endif

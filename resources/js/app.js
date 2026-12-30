@@ -182,7 +182,7 @@ const deleteAccount = (hasErrors) => ({
 
     cancel() {
         this.open = false;
-        this.$wire.set('password', '');
+        this.$wire.cancelDeletion();
     },
 });
 
@@ -195,7 +195,7 @@ const adminDeleteAccount = (hasErrors) => ({
 
     cancel() {
         this.open = false;
-        this.$wire.set('confirmationEmail', '');
+        this.$wire.cancelDeletion();
     },
 
     /**
@@ -291,6 +291,7 @@ const copyToken = () => ({
  * Barre de progression de l'envoi d'un document (événements d'upload de Livewire).
  */
 const uploadProgress = () => ({
+    ...focusFirstInvalid(),
     uploading: false,
     progress: 0,
 
@@ -680,6 +681,15 @@ const themeMenu = (initial) => ({
 
     close() {
         this.open = false;
+    },
+
+    /** Le focus part ailleurs au clavier : le menu se ferme, sinon il resterait ouvert et Échap sans effet. */
+    closeOnFocusLeave(event) {
+        const next = event.relatedTarget;
+
+        if (next && !this.$root.contains(next)) {
+            this.open = false;
+        }
     },
 
     /** Menu ouvert : Échap ne remonte pas jusqu'à la barre latérale, qui se fermerait aussi sur mobile. */

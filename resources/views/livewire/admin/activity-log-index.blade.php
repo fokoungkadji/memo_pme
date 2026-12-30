@@ -45,7 +45,7 @@
                 @endif
                 seulement.
             </span>
-            <button type="button" wire:click="clearAccount" class="link rounded-md">Voir tous les comptes</button>
+            <button type="button" wire:click="clearAccount" class="link link-tap rounded-md">Voir tous les comptes</button>
         </div>
     @endif
 
@@ -54,7 +54,7 @@
             {{ \App\Support\NumberFormat::integer($logs->total()) }} {{ $logs->total() > 1 ? 'actions' : 'action' }}
         </p>
         @if ($isFiltering)
-            <button type="button" wire:click="resetFilters" class="link rounded-md text-sm">Effacer les filtres</button>
+            <button type="button" wire:click="resetFilters" class="link link-tap rounded-md text-sm">Effacer les filtres</button>
         @endif
     </div>
 
@@ -63,7 +63,7 @@
     @else
         <div wire:loading.class="opacity-60" wire:target="action,user,from,to,ip,account,clearAccount,resetFilters,gotoPage,nextPage,previousPage">
             {{-- Ordinateur : tableau. --}}
-            <div class="mt-3 hidden overflow-x-auto rounded-card border border-line bg-surface md:block">
+            <div class="mt-3 hidden overflow-x-auto rounded-card border border-line bg-surface xl:block">
                 <table class="w-full text-left text-sm">
                     <thead class="border-b border-line bg-surface-muted text-xs font-medium text-muted">
                         <tr>
@@ -86,8 +86,8 @@
                                         <x-badge tone="accent" :dot="false" class="ml-1" data-channel="api">API</x-badge>
                                     @endif
                                 </td>
-                                <td class="px-4 py-3">@include('livewire.admin.partials.log-user', ['log' => $log])</td>
-                                <td class="px-4 py-3">@include('livewire.admin.partials.log-subject', ['log' => $log, 'subjects' => $subjects])</td>
+                                <td class="px-4 py-3"><div class="table-main-cell">@include('livewire.admin.partials.log-user', ['log' => $log])</div></td>
+                                <td class="px-4 py-3"><div class="table-main-cell">@include('livewire.admin.partials.log-subject', ['log' => $log, 'subjects' => $subjects])</div></td>
                                 <td class="whitespace-nowrap px-4 py-3 tabular-nums text-ink-soft">{{ $log->ip_address ?? '—' }}</td>
                             </tr>
                         @endforeach
@@ -96,7 +96,7 @@
             </div>
 
             {{-- Mobile : cartes. --}}
-            <ul class="mt-3 space-y-3 md:hidden">
+            <ul class="mt-3 space-y-3 xl:hidden">
                 @foreach ($logs as $log)
                     <li wire:key="log-card-{{ $log->id }}" class="rounded-card border border-line bg-surface p-4 text-sm">
                         <p class="font-medium text-ink">
