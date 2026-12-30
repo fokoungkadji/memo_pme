@@ -322,7 +322,7 @@ class AiPricingPageTest extends TestCase
             'modèle avec espace' => ['deux mots', '1', '2', null, 'model', 'ne peut contenir que'],
             'modèle avec guillemet' => ["llama'3", '1', '2', null, 'model', 'ne peut contenir que'],
             'modèle trop long' => [str_repeat('a', 256), '1', '2', null, 'model', '255 caractères'],
-            'modèle des embeddings' => ['nomic-embed-text:latest', '1', '2', null, 'model', 'Les embeddings ne sont pas comptés'],
+            'modèle des embeddings' => ['nomic-embed-text:latest', '1', '2', null, 'model', 'La préparation de la recherche n’est pas comptée'],
             'prix d’entrée vide' => ['m', '', '2', null, 'inputPrice', 'Indiquez le prix d’entrée'],
             'prix de sortie vide' => ['m', '1', '', null, 'outputPrice', 'Indiquez le prix de sortie'],
             'prix en lettres' => ['m', 'abc', '2', null, 'inputPrice', 'un montant en euros'],

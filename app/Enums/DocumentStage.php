@@ -42,14 +42,16 @@ enum DocumentStage: string
     public function steps(bool $isUsable = false): array
     {
         $ready = $isUsable ? StepState::Done : StepState::Upcoming;
+        // Après un échec, « À venir » serait faux : rien ne viendra sans une nouvelle tentative.
+        $readyAfterFailure = $isUsable ? StepState::Done : StepState::Skipped;
 
         return match ($this) {
             self::AwaitingExtraction => [StepState::Waiting, StepState::Upcoming, $ready],
             self::Extracting => [StepState::Current, StepState::Upcoming, $ready],
-            self::ExtractionFailed => [StepState::Failed, StepState::Upcoming, $ready],
+            self::ExtractionFailed => [StepState::Failed, StepState::Skipped, $readyAfterFailure],
             self::AwaitingIndexing => [StepState::Done, StepState::Waiting, $ready],
             self::Indexing, self::IndexingPaused => [StepState::Done, StepState::Current, $ready],
-            self::IndexingFailed => [StepState::Done, StepState::Failed, $ready],
+            self::IndexingFailed => [StepState::Done, StepState::Failed, $readyAfterFailure],
             self::Ready => [StepState::Done, StepState::Done, StepState::Done],
         };
     }

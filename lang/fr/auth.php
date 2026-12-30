@@ -6,7 +6,7 @@ return [
     'password_throttle' => 'Trop de tentatives. Réessayez dans :delay.',
     'session_expired' => 'Votre session a expiré. Reconnectez-vous pour continuer.',
     'throttle' => 'Trop de tentatives de connexion. Réessayez dans :delay.',
-    'inactive' => 'Votre compte est désactivé. Contactez l’administrateur pour le réactiver.',
+    'inactive' => 'Votre compte est désactivé. Écrivez à :email pour le réactiver.',
     'register_throttle' => 'Trop de créations de compte depuis cette connexion. Réessayez dans :delay.',
     'too_many_requests' => 'Trop de demandes. Réessayez dans :delay.',
     'email_verified' => 'Votre adresse email est validée. Bienvenue !',

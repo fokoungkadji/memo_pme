@@ -26,11 +26,11 @@ enum ExtractionFailure: string
     }
 
     /**
-     * Un document qui a fait tomber le worker (mémoire épuisée) le ferait tomber à
-     * nouveau : pas de bouton « Réessayer », l'utilisateur doit changer le fichier.
+     * Pas de bouton « Réessayer » quand relire le même fichier ne changerait rien (PDF scanné ou protégé) ou
+     * ferait retomber le worker (mémoire épuisée) : l’utilisateur doit déposer un autre fichier.
      */
     public function canBeRetried(): bool
     {
-        return $this !== self::ResourceLimit;
+        return ! in_array($this, [self::ResourceLimit, self::ScannedPdf, self::ProtectedPdf], true);
     }
 }

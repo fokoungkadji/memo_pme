@@ -69,17 +69,17 @@
 
         <x-card aria-labelledby="admin-document-indexing-title">
             @if ($document->indexing_status === \App\Enums\IndexingStatus::Processing)
-                {{-- Met l’avancement à jour pendant l’indexation. --}}
+                {{-- Met l’avancement à jour pendant la préparation. --}}
                 <div wire:poll.5s></div>
             @endif
 
             <div class="flex items-start justify-between gap-3">
-                <h2 id="admin-document-indexing-title" class="text-lg font-semibold text-ink">Indexation</h2>
-                <x-indexing-status :status="$document->indexing_status" />
+                <h2 id="admin-document-indexing-title" class="text-lg font-semibold text-ink">Préparation de la recherche</h2>
+                <x-indexing-status :status="$document->indexing_status" :extraction="$document->extraction_status" />
             </div>
 
             <dl class="mt-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
-                <dt class="font-medium text-muted">Morceaux</dt>
+                <dt class="font-medium text-muted">Passages</dt>
                 <dd class="tabular-nums sm:col-span-2">{{ \App\Support\NumberFormat::integer($chunkCount) }}</dd>
 
                 @if ($document->indexing_status === \App\Enums\IndexingStatus::Processing && $document->indexing_total)
@@ -87,7 +87,7 @@
                     <dd class="tabular-nums sm:col-span-2">{{ \App\Support\NumberFormat::integer($document->indexing_processed) }} / {{ \App\Support\NumberFormat::integer($document->indexing_total) }}</dd>
                 @endif
 
-                <dt class="font-medium text-muted">Dernière indexation</dt>
+                <dt class="font-medium text-muted">Dernière préparation</dt>
                 <dd class="tabular-nums sm:col-span-2">
                     @if ($document->indexed_at !== null)
                         <time datetime="{{ $document->indexed_at->toIso8601String() }}">{{ $document->indexed_at->timezone($timezone)->format('d/m/Y à H:i') }}</time>
@@ -109,7 +109,7 @@
                 @can('reindex', $document)
                     <x-button wire:click="reindex" wire:loading.attr="disabled" class="mt-4 w-full sm:w-auto">
                         <x-icon name="arrow-path" />
-                        <span wire:loading.remove wire:target="reindex">Relancer l’indexation</span>
+                        <span wire:loading.remove wire:target="reindex">Relancer la préparation</span>
                         <span wire:loading wire:target="reindex">Relance…</span>
                     </x-button>
                 @endcan

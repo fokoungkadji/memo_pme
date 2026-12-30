@@ -22,7 +22,7 @@ class EnsureAccountIsActive
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 
-            return redirect()->route('login')->with('error', __('auth.inactive'));
+            return redirect()->route('login')->with('error', __('auth.inactive', ['email' => config('legal.contact_email')]));
         }
 
         return $next($request);

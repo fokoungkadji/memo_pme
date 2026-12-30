@@ -28,7 +28,7 @@ class CreditsPageTest extends TestCase
         $this->actingAs($user)
             ->get(route('credits.index'))
             ->assertOk()
-            ->assertSee('<title>Crédits et achats — ', false)
+            ->assertSee('<title>Requêtes et achats — ', false)
             ->assertSeeInOrder(['Requêtes disponibles', '62'])
             ->assertSee('Pack de 50 requêtes')
             ->assertSee("4,90\u{00A0}€")

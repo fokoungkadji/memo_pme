@@ -48,6 +48,26 @@ class ChatSourcesTest extends TestCase
         $this->assertStringContainsString('Sources', $html);
     }
 
+    public function test_cited_sources_are_numbered_from_one_in_the_text_and_in_the_list(): void
+    {
+        $user = $this->user();
+        $document = Document::factory()->for($user)->indexed()->create();
+        $answer = $this->answer($user, 'Le plafond est de 28 euros [2], le train aussi [4].');
+
+        foreach ([1 => false, 2 => true, 3 => false, 4 => true] as $number => $cited) {
+            $this->source($answer, $this->chunk($document, 'Passage '.$number), $number, cited: $cited);
+        }
+
+        $html = $this->page($user, $answer);
+
+        $this->assertSame(['1', '2'], $this->numbers($html));
+        $this->assertStringContainsString('euros [1], le train aussi [2].', strip_tags($html));
+        $links = $this->xpath($html)->query('//p//a[starts-with(@href, "#source-")]');
+        // L’ancre garde le numéro enregistré ; seul le numéro affiché change.
+        $this->assertSame('#source-'.$answer->id.'-2', $links->item(0)->getAttribute('href'));
+        $this->assertSame(__('assistant.sources.go_to', ['number' => 1]), $links->item(0)->getAttribute('aria-label'));
+    }
+
     public function test_each_citation_format_in_the_answer_becomes_a_link_to_its_source(): void
     {
         $user = $this->user();
@@ -294,7 +314,7 @@ class ChatSourcesTest extends TestCase
 
         $html = $this->page($user, $answer);
 
-        $this->assertSame(1, $this->xpath($html)->query('//a[@href="#source-'.$answer->id.'-2"][@aria-label="Aller à la source 2"]')->length);
+        $this->assertSame(1, $this->xpath($html)->query('//a[@href="#source-'.$answer->id.'-2"][@aria-label="Aller à la source 1"]')->length);
     }
 
     public function test_the_reader_only_returns_sources_of_the_messages_of_the_account_it_is_asked_for(): void

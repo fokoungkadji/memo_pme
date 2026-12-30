@@ -86,18 +86,21 @@
 
             <nav aria-label="Menu principal" class="flex-1">
                 <ul class="space-y-1">
-                    <x-sidebar-link :href="route('documents.index')" icon="document-text" label="Documents"
-                                    :active="request()->routeIs('documents.*')" />
-                    <x-sidebar-link :href="route('assistant')" icon="chat-bubble-left-right" label="Assistant"
-                                    :active="request()->routeIs('assistant', 'assistant.*')" />
-                    <x-sidebar-link :href="route('credits.index')" icon="credit-card" label="Crédits et achats"
-                                    :active="request()->routeIs('credits.*')" />
+                    {{-- Adresse non validée : ces pages renverraient à la validation. --}}
+                    @if ($user?->hasVerifiedEmail())
+                        <x-sidebar-link :href="route('documents.index')" icon="document-text" label="Documents"
+                                        :active="request()->routeIs('documents.*')" />
+                        <x-sidebar-link :href="route('assistant')" icon="chat-bubble-left-right" label="Assistant"
+                                        :active="request()->routeIs('assistant', 'assistant.*')" />
+                        <x-sidebar-link :href="route('credits.index')" icon="credit-card" label="Requêtes et achats"
+                                        :active="request()->routeIs('credits.*')" />
+                    @endif
                     <x-sidebar-link :href="route('profile')" icon="user-circle" label="Profil"
                                     :active="request()->routeIs('profile')" />
-                    @can('access-admin')
+                    @if ($user?->hasVerifiedEmail() && $user->can('access-admin'))
                         <x-sidebar-link :href="route('admin.index')" icon="shield-check" label="Administration"
                                         :active="request()->routeIs('admin.*')" />
-                    @endcan
+                    @endif
                 </ul>
             </nav>
 

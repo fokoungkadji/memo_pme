@@ -49,11 +49,11 @@ class DocumentProgressComponentsTest extends TestCase
             'attente de lecture' => [['extraction_status' => ExtractionStatus::Pending], false, false, 'En attente'],
             'lecture' => [['extraction_status' => ExtractionStatus::Processing], false, false, 'Lecture du texte'],
             'lecture échouée' => [['extraction_status' => ExtractionStatus::Failed], false, false, 'Échec de la lecture'],
-            'attente d’indexation' => [[], false, false, 'En attente d’indexation'],
-            'indexation avec pourcentage' => [$indexing, false, false, "Indexation 22\u{00A0}%"],
-            'indexation sans total' => [['indexing_status' => IndexingStatus::Processing], false, false, 'Indexation en cours'],
-            'pause' => [$indexing, true, false, 'Indexation en pause'],
-            'échec' => [['indexing_status' => IndexingStatus::Failed, 'indexing_failure' => IndexingFailure::Timeout], false, false, 'Échec d’indexation'],
+            'attente d’indexation' => [[], false, false, 'En attente de préparation'],
+            'indexation avec pourcentage' => [$indexing, false, false, "Préparation 22\u{00A0}%"],
+            'indexation sans total' => [['indexing_status' => IndexingStatus::Processing], false, false, 'Préparation en cours'],
+            'pause' => [$indexing, true, false, 'Préparation en pause'],
+            'échec' => [['indexing_status' => IndexingStatus::Failed, 'indexing_failure' => IndexingFailure::Timeout], false, false, 'Échec de la préparation'],
             'prêt' => [['indexing_status' => IndexingStatus::Completed, 'indexed_at' => now()], false, false, 'Prêt pour l’assistant'],
             'réindexation' => [$reindexing, false, false, 'Prêt pour l’assistant · mise à jour en cours'],
             'réindexation, version courte' => [$reindexing, false, true, 'Prêt · mise à jour en cours'],
@@ -89,13 +89,13 @@ class DocumentProgressComponentsTest extends TestCase
 
     public function test_the_progress_bar_exposes_its_values_to_assistive_technology(): void
     {
-        $this->blade('<x-progress-bar :value="40" :max="179" label="Indexation du document" text="40 morceaux sur 179" />')
+        $this->blade('<x-progress-bar :value="40" :max="179" label="Préparation du document" text="40 passages sur 179" />')
             ->assertSee('role="progressbar"', false)
             ->assertSee('aria-valuemin="0"', false)
             ->assertSee('aria-valuenow="40"', false)
             ->assertSee('aria-valuemax="179"', false)
-            ->assertSee('aria-valuetext="40 morceaux sur 179"', false)
-            ->assertSee('aria-label="Indexation du document"', false);
+            ->assertSee('aria-valuetext="40 passages sur 179"', false)
+            ->assertSee('aria-label="Préparation du document"', false);
     }
 
     public function test_the_progress_bar_needs_no_inline_style(): void
@@ -112,7 +112,7 @@ class DocumentProgressComponentsTest extends TestCase
         ]);
         $text = html_entity_decode($html);
 
-        $this->assertMatchesRegularExpression('/Extraction.*Indexation.*Prêt pour l’assistant/su', $text);
+        $this->assertMatchesRegularExpression('/Lecture du texte.*Préparation de la recherche.*Prêt pour l’assistant/su', $text);
         $this->assertSame(1, substr_count($html, 'aria-current="step"'));
         $this->assertStringContainsString('Terminée', $html);
         $this->assertStringContainsString('En cours', $html);

@@ -302,7 +302,7 @@ class ShowUserTest extends TestCase
 
         Livewire::actingAs($this->admin)
             ->test(ShowUser::class, ['user' => $account->id])
-            ->assertSee('Résilié, utilisable jusqu’au '.now()->addDays(5)->timezone(config('app.display_timezone'))->format('d/m/Y'));
+            ->assertSee('Résilié, utilisable jusqu’au '.now()->addDays(5)->timezone(config('app.display_timezone'))->subDay()->format('d/m/Y').' inclus');
     }
 
     public function test_the_page_says_when_there_is_no_subscription(): void

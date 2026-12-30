@@ -55,7 +55,8 @@ return [
 
     /*
     | Vendeur imprimé sur les factures. Valeurs fictives de démonstration : aucune société
-    | ni aucun identifiant réel. Une facture en garde une copie à sa création.
+    | ni aucun identifiant réel. Une facture en garde une copie à sa création. L'email du vendeur est le
+    | contact du projet (`config/legal.php`).
     */
     'seller' => [
         'name' => 'Mémo_PME Démonstration (société fictive)',
@@ -67,7 +68,6 @@ return [
         'address_lines' => ['12 rue de l’Exemple', '75000 Paris', 'France'],
         'siren' => '000 000 000',
         'vat_number' => 'FR00 000000000',
-        'email' => 'facturation@example.test',
     ],
 
     /*

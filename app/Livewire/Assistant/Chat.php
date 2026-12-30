@@ -19,6 +19,7 @@ use App\Services\Rag\Answering\AnswerSegment;
 use App\Services\Rag\Answering\AnswerTextSegmenter;
 use App\Services\Rag\Answering\AskQuestion;
 use App\Services\Rag\Answering\AskQuestionErrorMessage;
+use App\Services\Rag\Answering\CitedSource;
 use App\Services\Rag\Answering\DocumentReadiness;
 use App\Services\Rag\Answering\Events\AnswerEvent;
 use App\Services\Rag\Answering\Events\AnswerTextCorrected;
@@ -255,7 +256,8 @@ class Chat extends Component
     {
         $writing = false;
         $finalText = '';
-        $citedCount = 0;
+        $citedNumbers = [];
+        $isNotFound = false;
 
         $this->announce(__('assistant.chat.live.started'));
         $this->showProgress(self::STEP_SEARCHING);
@@ -285,9 +287,10 @@ class Chat extends Component
                 $this->output->append($this, 'answer', e($event->text));
             } elseif ($event instanceof AnswerTextCorrected || $event instanceof NotFoundAnswered) {
                 $finalText = $event->text;
+                $isNotFound = $isNotFound || $event instanceof NotFoundAnswered;
                 $this->output->replace($this, 'answer', e($event->text));
             } elseif ($event instanceof SourcesCited) {
-                $citedCount = count($event->sources);
+                $citedNumbers = array_map(static fn (CitedSource $source): int => $source->number, $event->sources);
             }
 
             // Ces trois événements viennent APRÈS le règlement et l'enregistrement : rien à arrêter.
@@ -300,7 +303,10 @@ class Chat extends Component
             }
         }
 
-        $this->announceResult($finalText, $citedCount);
+        // « Introuvable » est annoncé une seule fois, avec le décompte, par `announceProblem()`.
+        if (! $isNotFound) {
+            $this->announceResult($finalText, $citedNumbers);
+        }
 
         return $events->getReturn();
     }
@@ -338,21 +344,27 @@ class Chat extends Component
             MessageStatus::Failed => $answer->error_message ?? __('assistant.errors.unexpected'),
             MessageStatus::Interrupted => __('assistant.chat.interrupted'),
             MessageStatus::Stopped => __('assistant.chat.stopped'),
+            MessageStatus::NotFound => '',
             default => null,
         };
 
         if ($answer !== null && $problem !== null) {
-            $this->announce(trim(rtrim($answer->content).' '.$problem));
+            $cited = $answer->sources()->where('cited', true)->orderBy('citation_number')->pluck('citation_number')->all();
+            $text = $this->withDisplayNumbers(rtrim($answer->content), array_values(array_map(intval(...), $cited)));
+            $this->announce(implode(' ', array_filter([$text, $problem, $answer->refundNotice()], filled(...))));
         }
     }
 
     /**
      * Annonce la réponse terminée aux lecteurs d'écran, puis le nombre de sources citées : le fil n'est plus une
      * région `aria-live`, donc le texte des extraits n'est jamais lu d'office.
+     *
+     * @param  list<int>  $citedNumbers  Numéros de citation, dans l'ordre.
      */
-    private function announceResult(string $text, int $citedCount): void
+    private function announceResult(string $text, array $citedNumbers): void
     {
-        $message = trim($text);
+        $citedCount = count($citedNumbers);
+        $message = $this->withDisplayNumbers(trim($text), $citedNumbers);
 
         if ($message === '') {
             return;
@@ -419,6 +431,24 @@ class Chat extends Component
             $this->announcedStep = $step;
             $this->announce(__('assistant.chat.live.steps.'.($step === self::STEP_READING ? 'reading' : 'writing')));
         }
+    }
+
+    /**
+     * Les mêmes numéros que dans le fil : les sources citées sont lues « 1, 2, 3 ».
+     *
+     * @param  list<int>  $citedNumbers
+     */
+    private function withDisplayNumbers(string $text, array $citedNumbers): string
+    {
+        $displayNumbers = [];
+
+        foreach ($citedNumbers as $index => $number) {
+            $displayNumbers[$number] = $index + 1;
+        }
+
+        $segments = app(AnswerTextSegmenter::class)->segments($text, $citedNumbers, $displayNumbers);
+
+        return implode('', array_column($segments, 'text'));
     }
 
     private function announce(string $message): void
@@ -564,7 +594,8 @@ class Chat extends Component
 
         foreach ($messages as $message) {
             if ($message->role === MessageRole::Assistant) {
-                $segments[$message->id] = $segmenter->segments($message->content, ($sources[$message->id] ?? null)?->citedNumbers() ?? []);
+                $set = $sources[$message->id] ?? null;
+                $segments[$message->id] = $segmenter->segments($message->content, $set?->citedNumbers() ?? [], $set?->displayNumbers() ?? []);
             }
         }
 

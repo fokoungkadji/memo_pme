@@ -65,7 +65,7 @@
             Les mêmes valeurs sont dans le tableau « <a href="#cost-days-title" class="link">Par jour</a> » ci-dessous.
         </p>
         @if ($isCost)
-            <p>Coût de la génération seulement (les embeddings ne sont pas comptés), selon la grille tarifaire : une estimation, pas une facture.</p>
+            <p>Coût de la génération seulement (la préparation de la recherche n’est pas comptée), selon la grille tarifaire : une estimation, pas une facture.</p>
         @endif
         @if ($hasUnknownDay)
             <p>Barre en pointillés : aucune requête de ce jour n’a de coût connu. Ce n’est pas un jour à 0 €.</p>

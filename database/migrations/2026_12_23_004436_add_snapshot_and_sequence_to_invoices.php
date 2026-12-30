@@ -83,7 +83,7 @@ return new class extends Migration
                             'address_lines' => array_values((array) config('billing.seller.address_lines')),
                             'siren' => (string) config('billing.seller.siren'),
                             'vat_number' => (string) config('billing.seller.vat_number'),
-                            'email' => (string) config('billing.seller.email'),
+                            'email' => (string) config('legal.contact_email'),
                         ],
                         'customer' => ['name' => $row->user_name ?? 'Compte supprimé', 'email' => $row->user_email ?? ''],
                         'line' => ['designation' => $row->label, 'quantity' => 1, 'unit_price_cents' => $subtotal],

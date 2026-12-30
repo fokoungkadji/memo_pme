@@ -31,7 +31,7 @@
                         Taille inconnue pour {{ $count($documents['withoutSize']) }} {{ $documents['withoutSize'] > 1 ? 'documents' : 'document' }}
                     @endif
                 </x-stat>
-                <x-stat label="Échecs d’extraction" :value="$count($documents['failed'])"
+                <x-stat label="Échecs de lecture du texte" :value="$count($documents['failed'])"
                         :tone="$documents['failed'] > 0 ? 'danger' : 'default'"
                         :href="route('admin.documents.index', ['statut' => 'failed'])" />
             </div>

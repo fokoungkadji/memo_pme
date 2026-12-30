@@ -48,8 +48,8 @@ class AdminDocumentIndexingTest extends TestCase
         Livewire::actingAs($this->admin)
             ->test(DocumentIndex::class)
             ->assertSee('Contrat de bail')
-            ->assertSee('Indexé')
-            ->assertSeeInOrder(['Morceaux', '3']);
+            ->assertSee('Terminée')
+            ->assertSeeInOrder(['Passages', '3']);
     }
 
     public function test_the_list_can_be_filtered_on_indexing_failures(): void
@@ -74,10 +74,10 @@ class AdminDocumentIndexingTest extends TestCase
 
         Livewire::actingAs($this->admin)
             ->test(ShowDocument::class, ['document' => $document->id])
-            ->assertSee('Indexation')
+            ->assertSee('Préparation de la recherche')
             ->assertSee('Échec')
             ->assertSee(IndexingFailure::AiUnavailable->message())
-            ->assertSee('Relancer l’indexation');
+            ->assertSee('Relancer la préparation');
     }
 
     public function test_an_admin_restarts_the_indexing_of_a_failed_document_and_it_is_logged(): void
@@ -87,8 +87,8 @@ class AdminDocumentIndexingTest extends TestCase
         Livewire::actingAs($this->admin)
             ->test(ShowDocument::class, ['document' => $document->id])
             ->call('reindex')
-            ->assertSee('L’indexation du document a été relancée.')
-            ->assertDontSee('Relancer l’indexation');
+            ->assertSee('La préparation de la recherche a été relancée pour ce document.')
+            ->assertDontSee('Relancer la préparation');
 
         Queue::assertPushed(StartDocumentIndexing::class, fn (StartDocumentIndexing $job): bool => $job->documentId === $document->id);
         $this->assertSame(IndexingStatus::Processing, $document->refresh()->indexing_status);
@@ -115,7 +115,7 @@ class AdminDocumentIndexingTest extends TestCase
 
         Livewire::actingAs($this->admin)
             ->test(ShowDocument::class, ['document' => $document->id])
-            ->assertDontSee('Relancer l’indexation')
+            ->assertDontSee('Relancer la préparation')
             ->call('reindex')
             ->assertHasErrors('action');
 

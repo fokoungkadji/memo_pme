@@ -4,10 +4,16 @@
     @endif
 
     <x-page-header :title="'Bienvenue, '.auth()->user()->name"
-                   description="Votre compte est prêt. Déposez vos documents pour pouvoir bientôt les interroger." />
+                   description="Déposez vos documents, puis posez vos questions à l’assistant." />
 
-    <x-button :href="route('documents.index')" class="mt-6">
-        <x-icon name="document-text" />
-        Gérer mes documents
-    </x-button>
+    <div class="mt-6 flex flex-col gap-3 sm:flex-row">
+        <x-button :href="route('documents.index')">
+            <x-icon name="document-text" />
+            Gérer mes documents
+        </x-button>
+        <x-button variant="secondary" :href="route('assistant')">
+            <x-icon name="chat-bubble-left-right" />
+            Poser une question
+        </x-button>
+    </div>
 </x-layouts.app>

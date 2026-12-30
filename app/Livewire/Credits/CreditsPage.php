@@ -28,7 +28,7 @@ use Livewire\WithPagination;
  * retrouvé dans `config/billing.php` : le montant et le nombre de crédits sont ceux du serveur.
  */
 #[Layout('components.layouts.app')]
-#[Title('Crédits et achats')]
+#[Title('Requêtes et achats')]
 class CreditsPage extends Component
 {
     use LimitsAttempts;

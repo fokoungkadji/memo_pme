@@ -25,7 +25,22 @@ final readonly class SourceView
         public ?string $dateLabel,
         public ?string $excerpt,
         public ?string $passage,
+        public ?int $displayNumber = null,
     ) {}
+
+    /**
+     * Numéro montré à l’utilisateur (`number` reste celui de la citation enregistrée).
+     */
+    public function label(): int
+    {
+        return $this->displayNumber ?? $this->number;
+    }
+
+    public function shownAs(int $displayNumber): self
+    {
+        return new self($this->messageId, $this->number, $this->title, $this->cited, $this->availability,
+            $this->documentUrl, $this->dateLabel, $this->excerpt, $this->passage, $displayNumber);
+    }
 
     /**
      * Identifiant de l'élément de la liste : cible du lien de la citation `[n]` de CE message.

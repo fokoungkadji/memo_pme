@@ -62,7 +62,7 @@ class DocumentListProgressTest extends TestCase
 
         $text = $this->text($this->list());
 
-        foreach (['En attente', 'Lecture du texte', 'Échec de la lecture', 'En attente d’indexation', "Indexation 22\u{00A0}%", 'Échec d’indexation', 'Prêt pour l’assistant'] as $label) {
+        foreach (['En attente', 'Lecture du texte', 'Échec de la lecture', 'En attente de préparation', "Préparation 22\u{00A0}%", 'Échec de la préparation', 'Prêt pour l’assistant'] as $label) {
             $this->assertStringContainsString($label, $text, $label);
         }
     }
@@ -88,7 +88,7 @@ class DocumentListProgressTest extends TestCase
         Cache::put('rag:index-pause:'.$run, now()->getTimestamp(), 600);
         $this->document(['indexing_status' => IndexingStatus::Processing, 'indexing_processed' => 4, 'indexing_total' => 40, 'indexing_run' => $run]);
 
-        $this->assertStringContainsString('Indexation en pause', $this->text($this->list()));
+        $this->assertStringContainsString('Préparation en pause', $this->text($this->list()));
     }
 
     public function test_ready_is_never_shown_without_indexed_at(): void
@@ -126,7 +126,7 @@ class DocumentListProgressTest extends TestCase
 
         $html = $this->list();
 
-        $this->assertStringContainsString('En attente d’indexation', $this->text($html));
+        $this->assertStringContainsString('En attente de préparation', $this->text($html));
         $this->assertStringNotContainsString('wire:poll', $html);
     }
 

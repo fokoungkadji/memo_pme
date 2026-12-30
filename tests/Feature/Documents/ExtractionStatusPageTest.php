@@ -106,14 +106,29 @@ class ExtractionStatusPageTest extends TestCase
     public function test_a_failed_extraction_shows_a_simple_message_and_a_retry_button(): void
     {
         $user = User::factory()->create();
-        $document = Document::factory()->for($user)->failed(ExtractionFailure::ScannedPdf)->create();
+        $document = Document::factory()->for($user)->failed(ExtractionFailure::Corrupted)->create();
 
         $this->actingAs($user)
             ->get(route('documents.show', $document))
             ->assertSee('Échec')
-            ->assertSee('Ce PDF semble être une image scannée : le texte n’a pas pu être lu.')
+            ->assertSee(ExtractionFailure::Corrupted->message())
             ->assertSee('Réessayer')
             ->assertDontSee('wire:poll', false);
+    }
+
+    public function test_a_scanned_or_protected_pdf_says_what_to_do_and_offers_no_retry(): void
+    {
+        $user = User::factory()->create();
+
+        foreach ([ExtractionFailure::ScannedPdf, ExtractionFailure::ProtectedPdf] as $failure) {
+            $document = Document::factory()->for($user)->failed($failure)->create();
+
+            $this->actingAs($user)
+                ->get(route('documents.show', $document))
+                ->assertSee($failure->message())
+                ->assertSee('Déposez une version')
+                ->assertDontSee('Réessayer');
+        }
     }
 
     public function test_a_document_too_heavy_to_read_cannot_be_retried(): void

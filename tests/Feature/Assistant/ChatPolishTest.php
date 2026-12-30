@@ -134,7 +134,7 @@ class ChatPolishTest extends TestCase
 
     public function test_touch_targets_of_citations_and_source_titles_are_enlarged(): void
     {
-        $this->assertStringContainsString('class="link px-1 py-3"', $this->source('resources/views/components/answer-text.blade.php'));
+        $this->assertStringContainsString('class="link -mx-1 px-1 py-3"', $this->source('resources/views/components/answer-text.blade.php'));
         $this->assertStringContainsString('-my-3 inline-block py-3 lg:my-0 lg:py-0', $this->source('resources/views/components/source-item.blade.php'));
     }
 

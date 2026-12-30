@@ -2,6 +2,7 @@
     <p class="text-sm text-muted">
         Un jeton permet à un script ou à un logiciel d’utiliser l’API REST de Mémo_PME à votre place,
         avec seulement les droits que vous choisissez. Gardez-le secret comme un mot de passe.
+        <a href="https://github.com/fokoungkadji/memo_pme/blob/main/docs/api.md" rel="noopener" class="link">Lire la documentation de l’API</a>.
     </p>
 
     @if ($revokedTokenName !== null)
@@ -40,7 +41,7 @@
                     @foreach ($abilityOptions as $ability)
                         <label wire:key="ability-{{ $ability->value }}" class="flex min-h-11 items-center gap-2 text-sm text-ink lg:min-h-0 lg:items-start">
                             <input type="checkbox" wire:model="abilities" value="{{ $ability->value }}" class="size-4 shrink-0 rounded border-line-strong accent-accent lg:mt-0.5">
-                            <span>{{ $ability->label() }} <code class="text-xs text-muted">{{ $ability->value }}</code></span>
+                            <span>{{ $ability->label() }}</span>
                         </label>
                     @endforeach
                 </div>

@@ -26,6 +26,7 @@ use App\Services\Rag\Answering\Events\SourcesCited;
 use App\Services\Rag\Answering\Events\SourcesFound;
 use App\Services\Rag\Answering\Events\StageReached;
 use App\Services\Rag\Answering\Events\TextDelta;
+use App\Services\Rag\Answering\Events\TextHeld;
 use Closure;
 use Generator;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -210,7 +211,12 @@ class AskQuestion
                     $progress->receivedText .= $held;
                     $progress->markFirstText();
                     yield new TextDelta($held);
+
+                    continue;
                 }
+
+                // Sans cet événement, un arrêt demandé pendant que le début est retenu passerait inaperçu.
+                yield new TextHeld;
             }
 
             $progress->generation = $stream->getReturn();

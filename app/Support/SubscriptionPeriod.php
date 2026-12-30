@@ -19,4 +19,16 @@ final class SubscriptionPeriod
             ->addMonthsNoOverflow((int) config('billing.subscription.period_months'))
             ->setTimezone($start->getTimezone());
     }
+
+    /**
+     * Dernier jour entier d'accès, annoncé « inclus » dans l'application comme sur la facture :
+     * la veille du jour où la période expire à Paris.
+     */
+    public static function lastDay(CarbonInterface $end): CarbonImmutable
+    {
+        return CarbonImmutable::instance($end)
+            ->setTimezone((string) config('app.display_timezone'))
+            ->subDay()
+            ->setTimezone($end->getTimezone());
+    }
 }

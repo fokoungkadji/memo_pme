@@ -5,7 +5,7 @@
       x-on:livewire-upload-error="finish()"
       x-on:livewire-upload-cancel="finish()"
       x-on:livewire-upload-progress="update($event)">
-    <x-field for="document_file" label="Fichier" error="file" :help="'TXT, PDF ou DOCX, '.$maxSizeMegabytes.' Mo au maximum.'">
+    <x-field for="document_file" label="Fichier" error="file" :help="'PDF, DOCX ou TXT, '.$maxSizeMegabytes.' Mo au maximum. Les PDF scannés ne sont pas lus.'">
         <x-file-input wire:model="file"
                       accept=".txt,.pdf,.docx,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
 

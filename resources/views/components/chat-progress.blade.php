@@ -37,4 +37,8 @@
             </span>
         </li>
     @endforeach
+
+    @if ($step < 3)
+        <li class="text-xs text-muted">{{ __('assistant.chat.live.slow_hint') }}</li>
+    @endif
 </ol>

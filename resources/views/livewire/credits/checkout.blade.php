@@ -23,6 +23,10 @@
             </div>
         </dl>
 
+        @if ($purchase->type === \App\Enums\PurchaseType::Subscription)
+            <p class="mt-3 text-sm text-muted">{{ \App\Support\Money::format($purchase->amount_cents, $purchase->currency) }} par mois, renouvelé automatiquement, résiliable à tout moment.</p>
+        @endif
+
         @error('payment')
             <x-focus-notice class="mt-4"><x-alert type="error">{{ $message }}</x-alert></x-focus-notice>
         @enderror
@@ -48,6 +52,10 @@
                 @endif
             </div>
 
+            @if ($buyer === null)
+                <p class="mt-4 text-sm text-muted">Enregistrez votre adresse pour pouvoir payer.</p>
+            @endif
+
             <div class="mt-6 flex flex-col gap-3 sm:flex-row">
                 @if ($buyer !== null)
                     <x-button class="w-full sm:w-auto" wire:click="succeed" wire:loading.attr="disabled" wire:target="succeed,fail">
@@ -72,7 +80,7 @@
         </p>
 
         <p class="mt-6">
-            <a href="{{ route('credits.index') }}" class="link text-sm">Retour à Crédits et achats</a>
+            <a href="{{ route('credits.index') }}" class="link text-sm">Retour à Requêtes et achats</a>
         </p>
     </x-card>
 </div>

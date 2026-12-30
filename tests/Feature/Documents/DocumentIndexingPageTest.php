@@ -122,11 +122,11 @@ class DocumentIndexingPageTest extends TestCase
         $this->assertSame(['Terminée', 'Échec', 'Terminée'], $this->stepStates($html));
     }
 
-    public function test_a_first_failed_indexation_keeps_the_ready_step_upcoming(): void
+    public function test_a_first_failed_indexation_says_the_ready_step_did_not_happen(): void
     {
         $html = $this->page(['indexing_status' => IndexingStatus::Failed, 'indexing_failure' => IndexingFailure::Timeout]);
 
-        $this->assertSame(['Terminée', 'Échec', 'À venir'], $this->stepStates($html));
+        $this->assertSame(['Terminée', 'Échec', 'Non effectuée'], $this->stepStates($html));
     }
 
     public function test_an_old_document_still_waiting_says_the_page_no_longer_refreshes(): void
@@ -144,7 +144,7 @@ class DocumentIndexingPageTest extends TestCase
         $text = $this->text($html);
 
         $this->assertStringContainsString('Préparation pour l’assistant', $text);
-        $this->assertMatchesRegularExpression('/Extraction.*Indexation.*Prêt pour l’assistant/su', $text);
+        $this->assertMatchesRegularExpression('/Lecture du texte.*Préparation de la recherche.*Prêt pour l’assistant/su', $text);
         $this->assertStringContainsString('Pas encore utilisable par l’assistant', $text);
         $this->assertStringContainsString('wire:poll', $html);
     }
@@ -157,7 +157,7 @@ class DocumentIndexingPageTest extends TestCase
             'indexing_total' => 179,
         ]);
 
-        $this->assertStringContainsString("Indexation\u{00A0}: 40 / 179 morceaux", $this->text($html));
+        $this->assertStringContainsString("Préparation de la recherche\u{00A0}: 40 / 179 passages", $this->text($html));
         $this->assertStringContainsString('role="progressbar"', $html);
         $this->assertStringContainsString('aria-valuenow="40"', $html);
         $this->assertStringContainsString('aria-valuemax="179"', $html);
@@ -170,7 +170,7 @@ class DocumentIndexingPageTest extends TestCase
         $html = $this->page(['indexing_status' => IndexingStatus::Processing]);
 
         $this->assertStringNotContainsString('role="progressbar"', $html);
-        $this->assertStringContainsString('Indexation en cours…', $this->text($html));
+        $this->assertStringContainsString('Préparation de la recherche en cours…', $this->text($html));
     }
 
     public function test_the_estimate_is_shown_only_when_it_is_reliable(): void
@@ -195,11 +195,11 @@ class DocumentIndexingPageTest extends TestCase
 
         $html = $this->page(['indexing_status' => IndexingStatus::Processing, 'indexing_processed' => 40, 'indexing_total' => 160, 'indexing_run' => $run]);
 
-        $this->assertStringContainsString('Indexation en pause pendant qu’une question est traitée', $this->text($html));
+        $this->assertStringContainsString('Préparation de la recherche en pause pendant qu’une question est traitée', $this->text($html));
         $this->assertStringNotContainsString('Temps restant estimé', $this->text($html));
         $this->assertStringContainsString('aria-valuenow="40"', $html);
         $this->assertStringContainsString('wire:poll.3s', $html);
-        $this->assertSame('Indexation en pause', $this->badgeLabel($html));
+        $this->assertSame('Préparation en pause', $this->badgeLabel($html));
     }
 
     public function test_a_failed_indexation_shows_a_clear_message_and_the_retry_button(): void
@@ -208,7 +208,7 @@ class DocumentIndexingPageTest extends TestCase
         $text = $this->text($html);
 
         $this->assertStringContainsString(IndexingFailure::AiUnavailable->message(), $text);
-        $this->assertStringContainsString('Réessayer l’indexation', $text);
+        $this->assertStringContainsString('Réessayer la préparation', $text);
         $this->assertStringContainsString('Pas encore utilisable par l’assistant', $text);
         $this->assertStringNotContainsString('wire:poll', $html);
         $this->assertDoesNotMatchRegularExpression('/exception|ollama|embed|stack|sql/i', $text);
@@ -228,8 +228,8 @@ class DocumentIndexingPageTest extends TestCase
         $text = $this->text($html);
 
         $this->assertStringContainsString('Ce document peut être interrogé par l’assistant', $text);
-        $this->assertStringContainsString('3 morceaux', $text);
-        $this->assertStringContainsString('Indexé le 24/12/2026 à 13:05', $text);
+        $this->assertStringContainsString('3 passages', $text);
+        $this->assertStringContainsString('Préparé le 24/12/2026 à 13:05', $text);
         $this->assertSame('Prêt pour l’assistant', $this->badgeLabel($html));
         $this->assertStringNotContainsString('wire:poll', $html);
         $this->assertStringNotContainsString('role="progressbar"', $html);
@@ -280,7 +280,7 @@ class DocumentIndexingPageTest extends TestCase
             'indexing_total' => 179,
         ]));
 
-        $this->assertSame('Indexation en cours.', $announcement);
+        $this->assertSame('Préparation de la recherche en cours.', $announcement);
         $this->assertStringNotContainsString('40', $announcement);
         $this->assertStringNotContainsString('179', $announcement);
     }
@@ -291,7 +291,7 @@ class DocumentIndexingPageTest extends TestCase
         $failed = $this->announcement($this->page(['indexing_status' => IndexingStatus::Failed, 'indexing_failure' => IndexingFailure::Unknown]));
 
         $this->assertSame('Le document est prêt pour l’assistant.', $ready);
-        $this->assertSame('L’indexation a échoué.', $failed);
+        $this->assertSame('La préparation de la recherche a échoué.', $failed);
     }
 
     public function test_the_progress_bar_is_not_inside_a_live_region(): void
@@ -311,7 +311,7 @@ class DocumentIndexingPageTest extends TestCase
     {
         $html = $this->page(['extracted_at' => now()->subMinutes(30)]);
 
-        $this->assertSame('En attente d’indexation', $this->badgeLabel($html));
+        $this->assertSame('En attente de préparation', $this->badgeLabel($html));
         $this->assertStringNotContainsString('wire:poll', $html);
     }
 
@@ -338,6 +338,6 @@ class DocumentIndexingPageTest extends TestCase
 
         Livewire::actingAs(User::factory()->create())->test(ShowDocument::class, ['document' => $document->id])->assertNotFound();
         Livewire::actingAs(User::factory()->admin()->create())->test(ShowDocument::class, ['document' => $document->id])->assertNotFound();
-        Livewire::actingAs($this->user)->test(ShowDocument::class, ['document' => $document->id])->assertSee('Réessayer l’indexation');
+        Livewire::actingAs($this->user)->test(ShowDocument::class, ['document' => $document->id])->assertSee('Réessayer la préparation');
     }
 }
