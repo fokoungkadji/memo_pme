@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\PurchaseType;
+use App\Support\NumberFormat;
 use App\Support\Offer;
 
 /**
@@ -33,6 +34,23 @@ class OfferCatalog
         $subscription = config('billing.subscription');
 
         return new Offer($subscription['id'], PurchaseType::Subscription, $subscription['label'], $subscription['requests_per_period'], $subscription['price_cents']);
+    }
+
+    /**
+     * « par mois » ou « tous les 3 mois », d'après la période de l'abonnement.
+     */
+    public function subscriptionPeriodLabel(): string
+    {
+        $months = (int) config('billing.subscription.period_months');
+
+        return $months === 1 ? 'par mois' : 'tous les '.NumberFormat::integer($months)."\u{00A0}mois";
+    }
+
+    public function freeRequestsLabel(): string
+    {
+        $requests = (int) config('billing.free_requests');
+
+        return NumberFormat::integer($requests)."\u{00A0}".($requests > 1 ? 'requêtes offertes' : 'requête offerte');
     }
 
     /**

@@ -7,6 +7,7 @@ use App\Http\Controllers\Auth\VerifyEmailController;
 use App\Http\Controllers\DownloadDocumentController;
 use App\Http\Controllers\DownloadInvoiceController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\LegalController;
 use App\Http\Controllers\StopAnswerController;
 use App\Http\Controllers\ThemeController;
 use App\Livewire\Admin;
@@ -24,6 +25,14 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('throttle:60,1')->group(function (): void {
     // Page d'accueil publique : invités et connectés.
     Route::get('/', HomeController::class)->name('home');
+
+    // Pages légales (tâche 14.2) : publiques, sans session requise.
+    Route::controller(LegalController::class)->name('legal.')->group(function (): void {
+        Route::get('/mentions-legales', 'notice')->name('notice');
+        Route::get('/conditions-generales-de-vente', 'terms')->name('terms');
+        Route::get('/confidentialite', 'privacy')->name('privacy');
+        Route::get('/cookies', 'cookies')->name('cookies');
+    });
 });
 
 // Choix du thème (clair, sombre, système) : invités et connectés, limiteur nommé `theme`.

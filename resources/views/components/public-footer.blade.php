@@ -2,16 +2,15 @@
 
 {{--
     Pied de page public : vendeur fictif (config/billing.php) et mention de démonstration.
-    Les liens légaux n'apparaissent que si leur route existe (pages de la tâche 14.2) :
-    aucun lien mort entre-temps.
+    Liens vers les pages légales (tâche 14.2).
 --}}
 @php
-    $legalLinks = array_filter([
+    $legalLinks = [
         'legal.notice' => 'Mentions légales',
         'legal.terms' => 'Conditions générales de vente',
         'legal.privacy' => 'Politique de confidentialité',
         'legal.cookies' => 'Cookies',
-    ], fn (string $routeName): bool => \Illuminate\Support\Facades\Route::has($routeName), ARRAY_FILTER_USE_KEY);
+    ];
 @endphp
 
 <footer class="border-t border-line bg-surface">
@@ -21,15 +20,13 @@
             <p class="mt-1">Projet de démonstration&nbsp;: aucune vente réelle, aucun paiement prélevé.</p>
         </div>
 
-        @if ($legalLinks !== [])
-            <nav aria-label="Informations légales">
-                <ul class="flex flex-wrap gap-x-4">
-                    @foreach ($legalLinks as $routeName => $label)
-                        <li><a href="{{ route($routeName) }}" class="link inline-flex min-h-11 items-center">{{ $label }}</a></li>
-                    @endforeach
-                </ul>
-            </nav>
-        @endif
+        <nav aria-label="Informations légales">
+            <ul class="flex flex-wrap gap-x-4">
+                @foreach ($legalLinks as $routeName => $label)
+                    <li><a href="{{ route($routeName) }}" class="link inline-flex min-h-11 items-center">{{ $label }}</a></li>
+                @endforeach
+            </ul>
+        </nav>
 
         <x-theme-picker :theme="$theme" variant="compact" standalone class="shrink-0" />
     </div>

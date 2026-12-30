@@ -236,7 +236,7 @@ passe (pas de fixation de session), et invalidée à la déconnexion.
 Deux préférences d'affichage sont gardées dans des cookies non chiffrés
 (`bootstrap/app.php`), car elles ne contiennent rien de sensible et doivent être lues
 même sur une page 404 rendue hors de la session : `sidebar` (seule la valeur `1` est
-reconnue) et `theme` (écrit par le serveur en `HttpOnly`, toute valeur hors de
+reconnue) et `theme` (écrit par le serveur et par le JavaScript des pages d'erreur et publiques, donc sans `HttpOnly` ; toute valeur hors de
 `light`, `dark`, `system` est ignorée, `ThemeRenderingTest`). Le choix du thème d'un
 compte (`users.theme`) n'est écrit que par `POST /theme` : jeton CSRF, limite de débit,
 validation par l'enum `Theme`, colonne hors `#[Fillable]`, retour sans JavaScript
