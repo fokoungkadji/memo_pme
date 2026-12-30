@@ -177,9 +177,10 @@ final class MessageSourceReader
      */
     private function withoutCellSeparators(string $text): string
     {
-        $trimmed = (string) preg_replace('/^[ \t]*\|[ \t]*|[ \t]*\|[ \t]*$/m', '', $text);
+        // Des cellules vides se suivent (« | | ») : toute la série compte pour un seul séparateur.
+        $trimmed = (string) preg_replace('/^[ \t]*(?:\|[ \t]*)+|(?:[ \t]*\|)+[ \t]*$/m', '', $text);
 
-        return str_replace(' | ', ' · ', $trimmed);
+        return (string) preg_replace('/ (?:\| )+/', ' · ', $trimmed);
     }
 
     /**

@@ -24,6 +24,9 @@
             @if ($documents['waitingTooLong'] > 0)
                 <x-alert type="warning" class="mt-3">{{ trans_choice('admin.documents_waiting', $documents['waitingTooLong'], ['count' => $count($documents['waitingTooLong']), 'minutes' => $waitMinutes]) }}</x-alert>
             @endif
+            @if ($documents['stalled'] > 0)
+                <x-alert type="warning" class="mt-3">{{ trans_choice('admin.documents_stalled', $documents['stalled'], ['count' => $count($documents['stalled'])]) }}</x-alert>
+            @endif
             <div class="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
                 <x-stat label="Documents" :value="$count($documents['total'])" :href="route('admin.documents.index')">
                     @foreach ($documents['byType'] as $type => $total)

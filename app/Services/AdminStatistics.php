@@ -72,7 +72,7 @@ class AdminStatistics
     }
 
     /**
-     * @return array{total: int, byType: array<string, int>, bytes: int, withoutSize: int, failed: int, waitingTooLong: int}
+     * @return array{total: int, byType: array<string, int>, bytes: int, withoutSize: int, failed: int, waitingTooLong: int, stalled: int}
      */
     public function documents(): array
     {
@@ -102,6 +102,7 @@ class AdminStatistics
             'withoutSize' => (int) ($row->without_size ?? 0),
             'failed' => (int) ($row->failed ?? 0),
             'waitingTooLong' => app(IndexingStatistics::class)->waitingTooLong(),
+            'stalled' => app(IndexingStatistics::class)->stalled(),
         ];
     }
 

@@ -7,6 +7,7 @@ use App\Enums\MessageRole;
 use App\Enums\MessageStatus;
 use App\Livewire\Admin\ShowDocument as AdminShowDocument;
 use App\Livewire\Admin\ShowUser;
+use App\Livewire\Documents\DocumentIndex;
 use App\Livewire\Documents\ShowDocument;
 use App\Livewire\Documents\UploadDocument;
 use App\Livewire\Profile\DeleteAccount;
@@ -197,6 +198,40 @@ class FinalReviewTest extends TestCase
             ->assertSee('est peut-être arrêté');
     }
 
+    public function test_renaming_a_document_does_not_restart_its_waiting_time(): void
+    {
+        $document = Document::factory()->create(['indexing_status' => IndexingStatus::Pending]);
+
+        $this->travel(11)->minutes();
+        $document->update(['title' => 'Nouveau titre']);
+
+        $this->assertSame(1, app(IndexingStatistics::class)->waitingTooLong());
+    }
+
+    public function test_the_admin_dashboard_warns_about_a_stalled_indexing(): void
+    {
+        $admin = User::factory()->admin()->create();
+        Document::factory()->create(['indexing_status' => IndexingStatus::Processing]);
+
+        $this->actingAs($admin)->get(route('admin.index'))->assertDontSee('sans progrès');
+
+        $this->travel(4)->minutes();
+
+        $this->actingAs($admin)->get(route('admin.index'))->assertSee('1 document sans progrès');
+    }
+
+    public function test_the_document_list_says_that_a_document_is_late(): void
+    {
+        $user = User::factory()->create();
+        Document::factory()->for($user)->pending()->create();
+
+        Livewire::actingAs($user)->test(DocumentIndex::class)->assertDontSee('Traitement retardé');
+
+        $this->travel(11)->minutes();
+
+        Livewire::actingAs($user)->test(DocumentIndex::class)->assertSee('Traitement retardé');
+    }
+
     public function test_ai_check_warns_about_documents_waiting_too_long(): void
     {
         Document::factory()->pending()->create(['title' => 'Contrat secret']);
@@ -236,7 +271,7 @@ class FinalReviewTest extends TestCase
     {
         $user = User::factory()->create();
         $document = Document::factory()->for($user)->indexed()->create();
-        $content = "| Repas | Plafond |\nMidi | 28 euros";
+        $content = "| Repas | Plafond |\nMidi | | 28 euros\n| | Soir";
         $chunk = DocumentChunk::factory()->for($document)->create(['content' => $content, 'end_offset' => mb_strlen($content)]);
         $conversation = Conversation::factory()->for($user)->create();
         $answer = Message::factory()->assistant()->for($conversation)->create(['content' => 'Le plafond [1].', 'role' => MessageRole::Assistant]);
@@ -245,7 +280,7 @@ class FinalReviewTest extends TestCase
 
         $sets = app(MessageSourceReader::class)->forMessages($user, new Collection([$answer]));
 
-        $this->assertSame("Repas · Plafond\nMidi · 28 euros", $sets[$answer->id]->cited[0]->passage);
+        $this->assertSame("Repas · Plafond\nMidi · 28 euros\nSoir", $sets[$answer->id]->cited[0]->passage);
     }
 
     /**
@@ -279,7 +314,7 @@ class FinalReviewTest extends TestCase
     }
 
     /**
-     * Écart 20 : l'email d'un renouvellement ne parle pas d'un « achat ».
+     * Écart 20 : l'email d'un renouvellement ne parle pas d'un « achat ».
      */
     public function test_the_renewal_email_says_the_subscription_was_renewed(): void
     {

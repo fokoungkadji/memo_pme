@@ -76,6 +76,7 @@ return [
         'usable' => 'Ce document peut être interrogé par l’assistant.',
         'not_usable' => 'Pas encore utilisable par l’assistant.',
         'previous_version_updating' => 'Ce document reste utilisable avec sa version précédente pendant la mise à jour.',
+        'delayed_short' => 'Traitement retardé : ouvrez le document pour en savoir plus.',
         'not_watched' => 'La préparation prend plus de temps que prévu. Cette page ne se met plus à jour toute seule : rechargez-la plus tard. Si le document reste en attente, écrivez à :email.',
         'previous_version_failed' => 'Ce document reste utilisable avec sa version précédente.',
         'starting' => 'Préparation de la recherche en cours…',

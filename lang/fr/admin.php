@@ -2,6 +2,7 @@
 
 return [
     // Tableau de bord : documents que le worker de la file n'a pas traités.
+    'documents_stalled' => ':count document sans progrès dans sa préparation : vérifiez le worker de file.|:count documents sans progrès dans leur préparation : vérifiez le worker de file.',
     'documents_waiting' => '{1} :count document attend depuis plus de :minutes minutes : le worker de la file est peut-être arrêté (voir docs/deploy.md, § 9).|[2,*] :count documents attendent depuis plus de :minutes minutes : le worker de la file est peut-être arrêté (voir docs/deploy.md, § 9).',
     'user_deactivated' => 'Le compte a été désactivé : toutes ses sessions ont été fermées.',
     'user_reactivated' => 'Le compte a été réactivé.',

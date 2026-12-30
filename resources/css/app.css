@@ -205,7 +205,6 @@
     }
 }
 
-/* Champ de saisie (input, textarea, select) : voir resources/views/components/input.blade.php. */
 /* Petit lien : zone tactile de 44 px sous lg, sans changer la mise en page (marges opposées). */
 @utility link-tap {
     display: inline-block;
@@ -224,6 +223,7 @@
     min-width: 10rem;
 }
 
+/* Champ de saisie (input, textarea, select) : voir resources/views/components/input.blade.php. */
 @utility form-control {
     display: block;
     width: 100%;

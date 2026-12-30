@@ -269,9 +269,10 @@ sudo -u www-data env HOME=/tmp php artisan documents:index-pending             #
 La commande planifiée `documents:recover-indexing` (cron `schedule:run`, toutes les 10 minutes) passe en échec les indexations bloquées.
 
 **Worker arrêté** : le tableau de bord de l'administration affiche le nombre de documents qui attendent leur lecture ou
-leur préparation depuis plus de 10 minutes (`DOCUMENT_INDEXING_WATCH_MINUTES`), avec une alerte s'il y en a ;
+leur préparation depuis plus de 10 minutes (`DOCUMENT_INDEXING_WATCH_MINUTES`), avec une alerte s'il y en a (et une autre pour les préparations sans progrès) ;
 `php artisan ai:check` écrit alors « ATTN Documents en attente ». Vérifier avec `systemctl status memo-queue`, puis
 `sudo systemctl restart memo-queue`. La page du document, elle, cesse de se rafraîchir et le dit à l'utilisateur.
+
 Aucune variable obligatoire : `RAG_INDEX_PAUSE*` sont facultatives (pause de l'indexation pendant le chat, actives par défaut).
 
 ## 10. Rechargement de PHP-FPM et réponses du chat en cours

@@ -54,7 +54,7 @@
         </ul>
     </section>
 
-    <x-card :title="$subscriptionOffer->label" heading-id="subscription-title" class="mt-8">
+    <x-card title="Abonnement" heading-id="subscription-title" class="mt-8">
         <p class="mt-1 text-sm text-muted">
             {{ \App\Support\NumberFormat::integer($subscriptionOffer->requests) }} requêtes {{ $periodLabel }} pour {{ $subscriptionOffer->formattedPrice() }}.
             Le quota est remis à zéro à chaque renouvellement.
