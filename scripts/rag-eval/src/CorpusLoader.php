@@ -14,6 +14,7 @@ use App\Services\TextExtraction\ExtractionException;
 use App\Services\TextExtraction\TextExtractionService;
 use App\Support\DocumentDateDetector;
 use Illuminate\Support\Facades\Artisan;
+use InvalidArgumentException;
 
 /**
  * Dépose et indexe le corpus de démonstration pour un compte de banc neuf, dans la base de banc
@@ -27,12 +28,22 @@ final class CorpusLoader
      */
     public static function load(string $corpus, string $email, callable $say): User
     {
+        $paths = glob($corpus.'/documents/*') ?: [];
+
+        if ($paths === []) {
+            throw new InvalidArgumentException("Aucun document dans {$corpus}/documents.");
+        }
+
+        if (! is_dir($corpus.'/sources')) {
+            $say('  pas de dossier sources/ : les titres viennent de la première ligne du texte.');
+        }
+
         Artisan::call('migrate:fresh', ['--force' => true]);
         $user = User::factory()->create(['email' => $email]);
         $extractor = app(TextExtractionService::class);
         $detector = new DocumentDateDetector;
 
-        foreach (glob($corpus.'/documents/*') ?: [] as $path) {
+        foreach ($paths as $path) {
             $type = DocumentType::tryFrom(pathinfo($path, PATHINFO_EXTENSION));
 
             try {

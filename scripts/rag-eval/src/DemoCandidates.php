@@ -14,9 +14,10 @@ final class DemoCandidates
     /**
      * @param  list<TrialResult>  $results
      * @param  list<Trial>  $trials
+     * @param  int  $runs  Passes prévues : une mesure interrompue ne donne pas de candidat à moitié mesuré.
      * @return array<string, array{trials: int, meanTotalMs: int, firstPassTotalMs: ?int}>
      */
-    public static function of(array $results, array $trials): array
+    public static function of(array $results, array $trials, int $runs): array
     {
         $refused = [];
 
@@ -35,7 +36,7 @@ final class DemoCandidates
         $candidates = [];
 
         foreach ($byQuestion as $id => $ofQuestion) {
-            $clean = ! isset($refused[$id]) && array_all(
+            $clean = ! isset($refused[$id]) && count($ofQuestion) >= $runs && array_all(
                 $ofQuestion,
                 fn (TrialResult $r): bool => $r->correct && $r->sourceOk !== false && ! $r->inventedCitation,
             );

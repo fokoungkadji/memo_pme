@@ -51,7 +51,7 @@ if ($labels === []) {
     exit(1);
 }
 
-$set = QuestionSet::load(dirname(__DIR__, 2).'/demo/corpus/questions.json');
+$set = QuestionSet::load(questionsFile(load($labels[0])));
 $byId = [];
 
 foreach ($set->questions as $question) {
@@ -80,7 +80,7 @@ if ($options['groups'] !== null) {
 }
 
 if ($options['clean']) {
-    cleanTable(DemoCandidates::of($results, array_map(fn (array $row): Trial => new Trial(...$row), $data['trials'])), $byId);
+    cleanTable(DemoCandidates::of($results, array_map(fn (array $row): Trial => new Trial(...$row), $data['trials']), (int) ($data['runs'] ?? 1)), $byId);
     exit(0);
 }
 
@@ -96,6 +96,29 @@ if ($options['compare'] !== null) {
 
 if ((int) $options['sample'] > 0) {
     sample($data, $byId, (int) $options['sample'], (int) $options['seed']);
+}
+
+/**
+ * Questions du corpus mesuré (--corpus), sinon celles de demo/corpus.
+ *
+ * @param  array<string, mixed>  $data
+ */
+function questionsFile(array $data): string
+{
+    $default = dirname(__DIR__, 2).'/demo/corpus/questions.json';
+    $corpus = $data['corpus'] ?? null;
+
+    if ($corpus === null) {
+        return $default;
+    }
+
+    if (! is_file($corpus.'/questions.json')) {
+        fwrite(STDERR, "Corpus de la mesure introuvable ({$corpus}) : jugée avec les questions de demo/corpus.\n");
+
+        return $default;
+    }
+
+    return $corpus.'/questions.json';
 }
 
 /**
@@ -204,6 +227,16 @@ function lines(QuestionSet $set, array $results): array
  */
 function summaryTable(QuestionSet $set, array $results, ?array $baseline, ?string $baselineLabel): void
 {
+    if ($baseline !== null) {
+        $common = array_intersect_key(
+            array_fill_keys(array_column($results, 'questionId'), true),
+            array_fill_keys(array_column($baseline, 'questionId'), true),
+        );
+        $set = new QuestionSet(array_values(array_filter($set->questions, fn (Question $q): bool => isset($common[$q->id]))));
+        [$results, $baseline] = [only($results, $common), only($baseline, $common)];
+        echo 'Comparaison limitée aux '.count($common).' questions présentes dans les deux mesures.'.PHP_EOL.PHP_EOL;
+    }
+
     $current = lines($set, $results);
     $before = $baseline === null ? null : lines($set, $baseline);
     echo '| Indicateur | Moyenne ± écart-type (min – max) |'.($before === null ? '' : " Référence ({$baselineLabel}) |").PHP_EOL;
