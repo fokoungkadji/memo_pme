@@ -202,6 +202,13 @@
      "answer": ["5 580", "30 %"]},
     {"id": "T10", "category": "table", "question": "Combien coûte le comptoir dans le devis de la boulangerie ?",
      "expected": [{"document": "35-devis-boulangerie.pdf", "anchor": "Comptoir de vente | 1 | 4 200,00 €"}],
-     "answer": ["4 200"]}
+     "answer": ["4 200"]},
+    {"id": "M08", "category": "multi", "question": "Sous quel délai le service après-vente répond-il à une réclamation ?",
+     "preferred": "30-procedure-sav-v2.docx",
+     "expected": [{"document": "30-procedure-sav-v2.docx", "anchor": "dans un délai de 5 jours ouvrés à compter de son enregistrement"}, {"document": "29-procedure-sav-v1.docx", "anchor": "dans un délai de 10 jours ouvrés à compter de son enregistrement"}],
+     "answer": ["5 jours"], "extras": {"ancien délai signalé": "10 jours"}},
+    {"id": "Y10", "category": "synonym", "question": "Que doit envoyer un client dont le meuble est abîmé ?",
+     "expected": [{"document": "30-procedure-sav-v2.docx", "anchor": "Lorsqu'un meuble est abîmé, le client envoie des photos"}],
+     "answer": ["photo"]}
   ]
 }
