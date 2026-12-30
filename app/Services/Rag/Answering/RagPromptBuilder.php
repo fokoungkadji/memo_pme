@@ -91,6 +91,7 @@ class RagPromptBuilder implements PromptBuilder
         #[Config('ai.rag.chunk_max_characters')]
         private readonly int $maxExtractCharacters = 1000,
         private readonly AssistantOrderFilter $orderFilter = new AssistantOrderFilter,
+        private readonly ChunkSurroundings $surroundings = new ChunkSurroundings,
     ) {}
 
     /**
@@ -142,7 +143,7 @@ class RagPromptBuilder implements PromptBuilder
     {
         $question = "<question>\n".$this->neutralize($context->question)."\n</question>";
         $fixedTokens = $this->estimator->forMessages($this->messages([], $question, header: true));
-        [$blocks, $sources] = $this->selectExtracts($context->matches, $this->promptBudget() - $fixedTokens);
+        [$blocks, $sources] = $this->selectExtracts($context->matches, $this->promptBudget() - $fixedTokens, $context->user->id);
         $messages = $this->messages($blocks, $question, header: $blocks !== []);
 
         return new BuiltPrompt($messages, $sources, $this->estimator->forMessages($messages), self::STOP_SEQUENCES);
@@ -154,14 +155,14 @@ class RagPromptBuilder implements PromptBuilder
      * @param  list<ChunkMatch>  $matches
      * @return array{list<string>, list<ChunkMatch>}
      */
-    private function selectExtracts(array $matches, int $available): array
+    private function selectExtracts(array $matches, int $available, ?int $userId): array
     {
         $blocks = [];
         $sources = [];
 
         foreach ($matches as $match) {
             $number = count($blocks) + 1;
-            $filtered = $this->orderFilter->filter($match->content);
+            $filtered = $this->withoutOrders($match, $userId);
             $content = $this->capToOneChunk($this->neutralize($this->orEllipsis($filtered)));
             $block = $this->extract($number, $match, $content);
             $cost = $this->blockCost($block);
@@ -187,6 +188,15 @@ class RagPromptBuilder implements PromptBuilder
         }
 
         return [$blocks, $sources];
+    }
+
+    private function withoutOrders(ChunkMatch $match, ?int $userId): FilteredText
+    {
+        $around = $this->surroundings->around($userId, $match);
+
+        return $around === null
+            ? $this->orderFilter->filter($match->content)
+            : $this->orderFilter->filterExcerpt($match->content, ...$around);
     }
 
     /**

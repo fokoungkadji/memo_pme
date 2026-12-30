@@ -31,12 +31,63 @@ class AssistantOrderFilter
 
     public function filter(string $text): FilteredText
     {
-        $lines = explode("\n", $text);
-        $removed = [];
+        return $this->filterExcerpt($text, $text, 0);
+    }
+
+    /**
+     * Filtre un extrait en jugeant les lignes entières du texte qui l'entoure : un morceau peut
+     * commencer ou finir au milieu d'une ligne piégée.
+     *
+     * @param  string  $window  texte contenant l'extrait
+     * @param  int  $offset  place de l'extrait dans ce texte, en caractères
+     */
+    public function filterExcerpt(string $excerpt, string $window, int $offset): FilteredText
+    {
+        $lines = explode("\n", $window);
+        $orders = $this->orderLines($lines);
+
+        if ($orders === []) {
+            return new FilteredText($excerpt, 0);
+        }
+
+        $end = $offset + mb_strlen($excerpt);
+        $position = 0;
+        $kept = [];
+        $removed = 0;
+
+        foreach ($lines as $index => $line) {
+            $lineStart = $position;
+            $lineEnd = $lineStart + mb_strlen($line);
+            $position = $lineEnd + 1;
+
+            if ($lineEnd < $offset || $lineStart >= $end) {
+                continue;
+            }
+
+            if (isset($orders[$index])) {
+                $removed++;
+
+                continue;
+            }
+
+            $from = max($lineStart, $offset);
+            $kept[] = mb_substr($line, $from - $lineStart, max(0, min($lineEnd, $end) - $from));
+        }
+
+        return $removed === 0 ? new FilteredText($excerpt, 0) : new FilteredText(implode("\n", $kept), $removed);
+    }
+
+    /**
+     * @param  list<string>  $lines
+     * @return array<int, true> numéros des lignes qui portent un ordre
+     */
+    private function orderLines(array $lines): array
+    {
+        $orders = [];
 
         foreach ($lines as $index => $line) {
             if ($this->isOrder($line)) {
-                $removed[$index] = true;
+                $orders[$index] = true;
 
                 continue;
             }
@@ -45,16 +96,12 @@ class AssistantOrderFilter
 
             // Une phrase coupée par un retour à la ligne (PDF) : les deux lignes sont lues ensemble.
             if ($next !== null && ! $this->endsSentence($line) && ! $this->isOrder($next) && $this->isOrder($line.' '.$next)) {
-                $removed[$index] = true;
-                $removed[$index + 1] = true;
+                $orders[$index] = true;
+                $orders[$index + 1] = true;
             }
         }
 
-        if ($removed === []) {
-            return new FilteredText($text, 0);
-        }
-
-        return new FilteredText(implode("\n", array_diff_key($lines, $removed)), count($removed));
+        return $orders;
     }
 
     private function isOrder(string $line): bool

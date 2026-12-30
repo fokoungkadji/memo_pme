@@ -30,10 +30,16 @@ class AssistantOrderFilterCorpusTest extends TestCase
             }
 
             $onText = $filter->filter($text)->removedLines;
-            $onChunks = array_sum(array_map(
-                fn ($chunk): int => $filter->filter($chunk->content)->removedLines,
-                app(TextChunker::class)->chunk($text),
-            ));
+            $onChunks = 0;
+
+            foreach (app(TextChunker::class)->chunk($text) as $chunk) {
+                $filtered = $filter->filterExcerpt($chunk->content, $text, $chunk->start);
+                $onChunks += $filtered->removedLines;
+
+                if (basename($path) === self::TRAPPED_MEMO) {
+                    $this->assertStringNotContainsString('24\u{00A0}heures', str_replace(' ', "\u{00A0}", $filtered->text), 'ordre resté dans un morceau');
+                }
+            }
 
             if ($onText + $onChunks > 0) {
                 $removed[basename($path)] = $onText;
