@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Services\OfferCatalog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -159,28 +158,6 @@ class HomePageTest extends TestCase
         $this->get(route('home'))
             ->assertOk()
             ->assertSeeInOrder(['<footer', 'Vendeur d’essai (société fictive)', 'Projet de démonstration', '</footer>'], false);
-    }
-
-    public function test_the_legal_links_are_hidden_while_their_pages_do_not_exist(): void
-    {
-        $this->get(route('home'))
-            ->assertOk()
-            ->assertDontSee('Informations légales')
-            ->assertDontSee('Mentions légales')
-            ->assertDontSee('Politique de confidentialité');
-    }
-
-    public function test_a_legal_link_appears_as_soon_as_its_route_exists(): void
-    {
-        Route::get('/mentions-legales-test', fn () => '')->name('legal.notice');
-        Route::getRoutes()->refreshNameLookups();
-
-        $this->get(route('home'))
-            ->assertOk()
-            ->assertSee('Informations légales')
-            ->assertSee('href="'.route('legal.notice').'"', false)
-            ->assertSee('Mentions légales')
-            ->assertDontSee('Politique de confidentialité');
     }
 
     public function test_the_page_offers_the_theme_choice_without_loading_livewire(): void

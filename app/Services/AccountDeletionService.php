@@ -9,6 +9,7 @@ use App\Models\ActivityLog;
 use App\Models\User;
 use App\Support\AccountSessions;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Password;
 
 /**
  * Suppression d'un compte, par son titulaire (profil) ou par un administrateur.
@@ -77,6 +78,8 @@ class AccountDeletionService
             // La copie de l'acheteur sur les achats ne sert qu'à émettre la facture : les
             // factures émises ont la leur, conservée par obligation (docs/security.md, § 10).
             $account->purchases()->update(['billing_snapshot' => null]);
+            // Indexée par email, sans clé étrangère : rien d'autre ne la supprimerait.
+            Password::deleteToken($account);
             $account->delete();
 
             return $filePaths;

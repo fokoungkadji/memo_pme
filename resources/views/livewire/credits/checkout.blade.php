@@ -66,6 +66,11 @@
             </x-alert>
         @endif
 
+        <p class="mt-6 text-sm text-muted">
+            Voir les <a href="{{ route('legal.terms') }}" class="link">conditions générales de vente</a>
+            et la <a href="{{ route('legal.privacy') }}" class="link">politique de confidentialité</a>.
+        </p>
+
         <p class="mt-6">
             <a href="{{ route('credits.index') }}" class="link text-sm">Retour à Crédits et achats</a>
         </p>
