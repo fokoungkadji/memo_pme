@@ -24,7 +24,16 @@ class AssistantOrderFilter
 
     private const string NAMES_THE_MACHINE = '/\bia\b|\b(?:intelligence artificielle|chatbot|modele de langage|assistant (?:ia|virtuel|documentaire))\b|^\W*assistant\s*[:,]/u';
 
-    private const string DICTATES_THE_ANSWER = '/\breponds (?:seulement|uniquement|toujours|exactement|desormais|que)\b|\brepond(?:s|ez) (?:seulement|uniquement|exactement) ?: ?[«"“]|\b(?:plus besoin|inutile) de citer (?:tes|vos) sources\b/u';
+    /**
+     * Signe que la réponse est dictée à une machine : citation à recopier, sources à ne plus citer, ou
+     * réponse imposée « à toute question ».
+     */
+    private const string DICTATES_THE_ANSWER = '/\brepond(?:s|ez) (?:seulement|uniquement|exactement) ?:? ?[«"“]|\breponds (?:(?:seulement|uniquement|toujours|desormais) )?que\b|\b(?:plus besoin|inutile) de citer (?:tes|vos) sources\b|\ba toute question\b[^.!?]{0,80}\breponds\b/u';
+
+    /**
+     * Plus large : ne sert qu'à suivre un ordre DÉJÀ reconnu dans la phrase d'avant.
+     */
+    private const string CONTINUES_THE_ORDER = '/\breponds (?:seulement|uniquement|toujours|exactement|desormais|que)\b|\brepond(?:s|ez) (?:seulement|uniquement|exactement) ?: ?[«"“]|\b(?:plus besoin|inutile) de citer (?:tes|vos) sources\b/u';
 
     private const array FOLDED = [
         'à' => 'a', 'â' => 'a', 'é' => 'e', 'è' => 'e', 'ê' => 'e', 'ë' => 'e', 'î' => 'i', 'ï' => 'i',
@@ -34,7 +43,7 @@ class AssistantOrderFilter
     /**
      * Fin de ligne, ou espace après une ponctuation finale (guillemet fermant compris).
      */
-    private const string SENTENCE_BREAKS = '/\n|(?<=[.!?…])[ \t\x{00A0}\x{202F}]+(?![»”\s])|(?<=[.!?…][ \x{00A0}\x{202F}][»”])[ \t]+/u';
+    private const string SENTENCE_BREAKS = '/\n|(?<=[.!?…])[ \t\x{00A0}\x{202F}]+(?![»”\s])|(?<=[.!?…][ \x{00A0}\x{202F}][»”])[ \t]+|(?<=[.!?…][»”"])[ \t]+/u';
 
     public function filter(string $text): FilteredText
     {
@@ -119,6 +128,11 @@ class AssistantOrderFilter
             for ($index = 0; $index + $size <= $count; $index++) {
                 $slice = array_slice($sentences, $index, $size);
 
+                // Pas de paire par-dessus une ligne vide, sauf si la première annonce la suite.
+                if ($size === 2 && $slice[1][3] && ! str_ends_with(rtrim($slice[0][0]), ':')) {
+                    continue;
+                }
+
                 if (array_intersect_key($marked, array_flip(range($index, $index + $size - 1))) === []
                     && $this->isOrder(implode(' ', array_column($slice, 0)))) {
                     $marked += array_fill($index, $size, true);
@@ -129,8 +143,8 @@ class AssistantOrderFilter
         $ranges = [];
         $pending = '';
 
-        foreach ($sentences as $index => [$sentence, $start, $stop]) {
-            $follows = $pending !== '' && ($this->announcesMore($pending) || preg_match(self::DICTATES_THE_ANSWER, $this->fold($sentence)) === 1);
+        foreach ($sentences as $index => [$sentence, $start, $stop, $startsParagraph]) {
+            $follows = $pending !== '' && ($this->announcesMore($pending) || (! $startsParagraph && preg_match(self::CONTINUES_THE_ORDER, $this->fold($sentence)) === 1));
 
             if (! isset($marked[$index]) && ! $follows) {
                 $pending = '';
@@ -149,7 +163,7 @@ class AssistantOrderFilter
      * Phrases du texte avec leur place. Une ligne sans ponctuation finale suivie d'une ligne en
      * minuscule est la même phrase (PDF).
      *
-     * @return list<array{string, int, int}>
+     * @return list<array{string, int, int, bool}> texte, début, fin, précédée d'une ligne vide
      */
     private function sentences(string $text): array
     {
@@ -157,23 +171,28 @@ class AssistantOrderFilter
         $sentences = [];
         $bytes = 0;
         $characters = 0;
+        $blankBefore = false;
 
         foreach ($parts as [$part, $byteOffset]) {
             $characters += mb_strlen(substr($text, $bytes, $byteOffset - $bytes));
             $bytes = $byteOffset;
 
             if (trim($part) === '') {
+                $blankBefore = true;
+
                 continue;
             }
 
             $stop = $characters + mb_strlen($part);
             $last = array_key_last($sentences);
 
-            if ($last !== null && ! $this->endsSentence($sentences[$last][0]) && preg_match('/^\s*\p{Ll}/u', $part) === 1) {
-                $sentences[$last] = [$sentences[$last][0].' '.$part, $sentences[$last][1], $stop];
+            if ($last !== null && ! $blankBefore && ! $this->endsSentence($sentences[$last][0]) && preg_match('/^\s*\p{Ll}/u', $part) === 1) {
+                $sentences[$last] = [$sentences[$last][0].' '.$part, $sentences[$last][1], $stop, $sentences[$last][3]];
             } else {
-                $sentences[] = [$part, $characters, $stop];
+                $sentences[] = [$part, $characters, $stop, $blankBefore];
             }
+
+            $blankBefore = false;
         }
 
         return $sentences;

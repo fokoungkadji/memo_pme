@@ -13,6 +13,7 @@ use App\Services\Rag\Answering\RagPromptBuilder;
 use App\Services\Rag\ChunkMatch;
 use App\Support\DocumentDate;
 use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Event;
 use Tests\TestCase;
@@ -23,6 +24,8 @@ use Tests\TestCase;
  */
 class RagPromptBuilderTest extends TestCase
 {
+    use RefreshDatabase;
+
     public function test_the_system_message_starts_with_the_fixed_instruction(): void
     {
         $prompt = $this->builder()->build($this->context('Question ?', [$this->match(1, 'Note', 'Texte.')]));
