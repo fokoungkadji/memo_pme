@@ -158,18 +158,21 @@ function writePdf(string $target, array $blocks, array $meta): void
     $list = null;
     $careful = ($meta['mise-en-page'] ?? '') === 'soignee';
     $pendingHeadings = '';
+    $listIsKept = false;
 
     foreach ($blocks as $block) {
         $isItem = $block['type'] === 'li';
         $tag = $isItem ? ($block['ordered'] ? 'ol' : 'ul') : null;
 
         if ($list !== null && $list !== $tag) {
-            $html .= "</$list>";
+            $html .= "</$list>".($listIsKept ? '</div>' : '');
             $list = null;
         }
 
         if ($isItem && $list === null) {
-            $html .= $pendingHeadings."<$tag>";
+            // Un titre suivi d'une liste est enfermé avec elle.
+            $listIsKept = $pendingHeadings !== '';
+            $html .= ($listIsKept ? '<div class="keep">' : '').$pendingHeadings."<$tag>";
             $pendingHeadings = '';
             $list = $tag;
         }
@@ -196,8 +199,10 @@ function writePdf(string $target, array $blocks, array $meta): void
     }
 
     if ($list !== null) {
-        $html .= "</$list>";
+        $html .= "</$list>".($listIsKept ? '</div>' : '');
     }
+
+    $html .= $pendingHeadings;
 
     $css = '@page { margin: 2cm 2cm 2.2cm 2cm; } body { font-family: "DejaVu Sans", sans-serif; font-size: 9.5pt; line-height: 1.45; color: #111; }'
         .' h1 { font-size: 16pt; margin: 0 0 8pt; } h2 { font-size: 12pt; margin: 14pt 0 4pt; } h3 { font-size: 10.5pt; margin: 10pt 0 3pt; }'

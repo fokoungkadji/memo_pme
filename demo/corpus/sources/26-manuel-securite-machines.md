@@ -164,7 +164,7 @@ La ponceuse calibre et finit les panneaux et les plateaux. Elle produit la plus 
 - Ne pas passer de pièce portant de la colle fraîche ou de la finition humide.
 - Alterner la position de passage sur la largeur du tapis pour user la bande régulièrement.
 
-La sciure tombée autour de la ponceuse rend le sol très glissant. L'opérateur balaie ou aspire la zone avant de quitter le poste. Le soufflage à l'air comprimé des poussières est interdit : il les remet en suspension.
+La sciure tombée autour de la ponceuse rend le sol très glissant. L'opérateur aspire la zone avant de quitter le poste. Le soufflage à l'air comprimé des poussières est interdit : il les remet en suspension.
 
 ## Annexe E. Aspiration centralisée et compresseur
 

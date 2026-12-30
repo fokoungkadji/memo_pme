@@ -44,7 +44,7 @@ Une demande non retenue reçoit une réponse motivée et reste inscrite pour l'a
 
 ### Secourisme
 
-La formation initiale concerne six salariés volontaires, qui doivent avoir leur certificat avant le 30 avril 2026. Le recyclage maintient les compétences des secouristes déjà formés et dure une journée. L'objectif est qu'un secouriste au moins soit présent à l'atelier à tout moment des horaires habituels.
+La formation initiale concerne six salariés volontaires, qui doivent avoir leur certificat de sauveteur secouriste du travail (SST) avant le 30 avril 2026. Le recyclage maintient les compétences des secouristes déjà formés et dure une journée. L'objectif est qu'un secouriste au moins soit présent à l'atelier à tout moment des horaires habituels.
 
 ### Commande numérique
 

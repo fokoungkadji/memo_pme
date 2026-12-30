@@ -197,6 +197,21 @@ class DemoCorpusTest extends TestCase
      * Une ancre coupée par le découpage (réglages de production : 500, 1 000 au plus, chevauchement 80) ne
      * pourrait jamais être retrouvée par la recherche.
      */
+    /**
+     * json_decode garde seulement la dernière clé répétée, sans erreur.
+     */
+    public function test_no_object_of_the_question_file_repeats_a_key(): void
+    {
+        $json = (string) file_get_contents(self::FOLDER.'questions.json');
+        $object = '/\{(?:[^{}"]|"(?:[^"\\\\]|\\\\.)*")*\}/';
+
+        while (preg_match($object, $json, $found) === 1) {
+            preg_match_all('/"((?:[^"\\\\]|\\\\.)*)"\s*:/', $found[0], $keys);
+            $this->assertSame([], array_values(array_diff_key($keys[1], array_unique($keys[1]))), mb_substr($found[0], 0, 120));
+            $json = substr_replace($json, '0', (int) strpos($json, $found[0]), strlen($found[0]));
+        }
+    }
+
     public function test_every_expected_anchor_is_whole_inside_one_chunk(): void
     {
         $set = QuestionSet::load(self::FOLDER.'questions.json');

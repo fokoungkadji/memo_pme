@@ -74,7 +74,7 @@ dont la gérante fictive est Maëlle Dorival).
 | 41 | `41-procedure-stock-inventaire.txt` | TXT | Stock et inventaire | |
 | 42 | `42-rapport-activite-2025.pdf` | PDF | Rapport d'activité 2025, avec annexes | Reprend les chiffres de la réunion 14 |
 
-22 PDF (dont 1 scanné), 12 DOCX, 8 TXT : **138 692 caractères de texte extrait**, soit 55,5 pages selon la règle
+22 PDF (dont 1 scanné), 12 DOCX, 8 TXT : **138 730 caractères de texte extrait**, soit 55,5 pages selon la règle
 ci-dessous.
 
 ### Comment les pages sont comptées
@@ -93,7 +93,7 @@ page entière.
 |---|---|
 | Pages réelles des 22 PDF (`pdfinfo`) | 59 |
 | Les mêmes, plus les 12 DOCX (19 pages) et les 8 TXT (9 pages) convertis en PDF A4 par LibreOffice | 87 |
-| Règle stricte : 138 692 caractères ÷ 2 500 | 55,5 |
+| Règle stricte : 138 730 caractères ÷ 2 500 | 55,5 |
 
 ### Limite de l'extension du corpus (tâche 25)
 
