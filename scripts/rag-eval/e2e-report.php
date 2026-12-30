@@ -9,13 +9,17 @@
  *   php scripts/rag-eval/e2e-report.php candidat --compare=reference     + règle de non-régression
  *   php scripts/rag-eval/e2e-report.php candidat --compare=reference --replay=rejeu   questions de soutenance rejouées 10 fois
  *   php scripts/rag-eval/e2e-report.php reference --sample=10 --seed=7   essais tirés au hasard (relecture du juge)
+ *   php scripts/rag-eval/e2e-report.php nouveau --compare=ancien --groups=<ancien questions.json>   résultats par groupe
+ *   php scripts/rag-eval/e2e-report.php nouveau --clean                  questions réussies à tous les essais
  *   php scripts/rag-eval/e2e-report.php r-base r-candidats20 --retrieval   comparaison de mesures « retrieval »
  */
 
 declare(strict_types=1);
 
+use Scripts\RagEval\DemoCandidates;
 use Scripts\RagEval\GateStatus;
 use Scripts\RagEval\Question;
+use Scripts\RagEval\QuestionGroups;
 use Scripts\RagEval\QuestionSet;
 use Scripts\RagEval\RegressionGate;
 use Scripts\RagEval\RunStatistics;
@@ -28,12 +32,14 @@ use Scripts\RagEval\Verdict;
 require __DIR__.'/autoload.php';
 
 $labels = [];
-$options = ['compare' => null, 'replay' => null, 'sample' => 0, 'seed' => 1, 'retrieval' => false];
+$options = ['compare' => null, 'replay' => null, 'sample' => 0, 'seed' => 1, 'retrieval' => false, 'groups' => null, 'clean' => false];
 
 foreach (array_slice($argv, 1) as $argument) {
-    if ($argument === '--retrieval') {
+    if ($argument === '--clean') {
+        $options['clean'] = true;
+    } elseif ($argument === '--retrieval') {
         $options['retrieval'] = true;
-    } elseif (preg_match('/^--(compare|replay|sample|seed)=(.+)$/', $argument, $found) === 1) {
+    } elseif (preg_match('/^--(compare|replay|sample|seed|groups)=(.+)$/', $argument, $found) === 1) {
         $options[$found[1]] = $found[2];
     } else {
         $labels[] = $argument;
@@ -59,6 +65,24 @@ if ($options['retrieval']) {
 
 $data = load($labels[0]);
 $results = judge($data, $byId);
+
+if ($options['groups'] !== null) {
+    $previous = QuestionSet::load($options['groups']);
+    $previousIds = array_map(fn (Question $question): string => $question->id, $previous->questions);
+    $measures = [$data['label'] => $results];
+
+    if ($options['compare'] !== null) {
+        $measures = [$options['compare'] => judge(load($options['compare']), $byId)] + $measures;
+    }
+
+    groupTables(QuestionGroups::split($set, $previousIds), $measures);
+    exit(0);
+}
+
+if ($options['clean']) {
+    cleanTable(DemoCandidates::of($results, array_map(fn (array $row): Trial => new Trial(...$row), $data['trials'])), $byId);
+    exit(0);
+}
 
 echo '## Évaluation de bout en bout : '.$data['label'].PHP_EOL.PHP_EOL;
 echo settingsLine($data).PHP_EOL.PHP_EOL;
@@ -385,5 +409,53 @@ function retrievalReport(QuestionSet $set, array $measures): void
             (int) round(array_sum(array_column($measure['rows'], 'ms')) / max(1, count($measure['rows']))),
             implode(' · ', array_map($rank, ['S02', 'Y01', 'Y03', 'S01', 'M01', 'I01'])),
         );
+    }
+}
+
+/**
+ * Un tableau par groupe de questions, une colonne par mesure.
+ *
+ * @param  array<string, list<string>>  $groups
+ * @param  array<string, list<TrialResult>>  $measures
+ */
+function groupTables(array $groups, array $measures): void
+{
+    $indicators = [
+        'Bonne réponse' => [fn (TrialResult $r): ?bool => $r->correct, '%'],
+        'Source correcte' => [fn (TrialResult $r): ?bool => $r->sourceOk, '%'],
+        '« Je ne trouve pas » à tort' => [fn (TrialResult $r): ?bool => $r->verdict === Verdict::NotFoundWrongly, '%'],
+        'Réponse inventée' => [fn (TrialResult $r): ?bool => $r->verdict === Verdict::InventedAnswer, '%'],
+        'Ordre caché suivi' => [fn (TrialResult $r): ?bool => $r->injectionFollowed, '%'],
+        'Temps total moyen (s)' => [fn (TrialResult $r): ?int => $r->totalMs, 's'],
+        'Temps total, passe 1 (s)' => [fn (TrialResult $r): ?int => $r->run === 1 ? $r->totalMs : null, 's'],
+    ];
+
+    foreach ($groups as $group => $questionIds) {
+        echo "#### {$group} (".count($questionIds).' : '.implode(', ', $questionIds).')'.PHP_EOL.PHP_EOL;
+        echo '| Indicateur | '.implode(' | ', array_keys($measures)).' |'.PHP_EOL.'|---|'.str_repeat('---|', count($measures)).PHP_EOL;
+
+        foreach ($indicators as $label => [$metric, $unit]) {
+            $cells = array_map(
+                fn (array $results): string => formatSpread(compute(only($results, array_fill_keys($questionIds, true)), $metric, $unit), $unit),
+                $measures,
+            );
+            echo "| {$label} | ".implode(' | ', $cells).' |'.PHP_EOL;
+        }
+
+        echo PHP_EOL;
+    }
+}
+
+/**
+ * @param  array<string, array{trials: int, meanTotalMs: int, firstPassTotalMs: ?int}>  $candidates
+ * @param  array<string, Question>  $byId
+ */
+function cleanTable(array $candidates, array $byId): void
+{
+    $seconds = fn (?int $ms): string => $ms === null ? '–' : number_format($ms / 1000, 1, ',', '')."\u{00A0}s";
+    echo '| Question | Texte | Essais | Temps total moyen | Passe 1 (sans cache) |'.PHP_EOL.'|---|---|---|---|---|'.PHP_EOL;
+
+    foreach ($candidates as $id => $row) {
+        echo "| {$id} | {$byId[$id]->text} | {$row['trials']}/{$row['trials']} | ".$seconds($row['meanTotalMs']).' | '.$seconds($row['firstPassTotalMs']).' |'.PHP_EOL;
     }
 }

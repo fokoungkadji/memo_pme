@@ -19,6 +19,7 @@
  *   php scripts/rag-eval/bench.php --grid=full --label=full
  *   php scripts/rag-eval/bench.php --grid=base,chunk300 --verify --db=test_rag_eval
  *
+ * --corpus=DOSSIER (documents/, questions.json) : un autre corpus que demo/corpus (tâche 25.3).
  * Sortie : scripts/rag-eval/results/<label>.json (non versionné) ; report.php en fait un tableau.
  * Les vecteurs sont mis en cache (results/embeddings-cache.ser) : relancer ne recalcule rien.
  */
@@ -52,12 +53,12 @@ require __DIR__.'/autoload.php';
 const TOP_K = 4;
 const DEPTH = 10;
 
-$options = ['label' => 'axes', 'grid' => 'axes', 'db' => 'test_rag_eval', 'verify' => false];
+$options = ['label' => 'axes', 'grid' => 'axes', 'db' => 'test_rag_eval', 'verify' => false, 'corpus' => ''];
 
 foreach (array_slice($argv, 1) as $argument) {
     if ($argument === '--verify') {
         $options['verify'] = true;
-    } elseif (preg_match('/^--(label|grid|db)=(.+)$/', $argument, $found) === 1) {
+    } elseif (preg_match('/^--(label|grid|db|corpus)=(.+)$/', $argument, $found) === 1) {
         $options[$found[1]] = $found[2];
     }
 }
@@ -86,8 +87,9 @@ $root = dirname(__DIR__, 2);
 $resultsDir = __DIR__.'/results';
 @mkdir($resultsDir, 0775, true);
 
-$set = QuestionSet::load($root.'/demo/corpus/questions.json');
-$texts = loadCorpus($root.'/demo/corpus/documents');
+$corpus = $options['corpus'] === '' ? $root.'/demo/corpus' : rtrim((string) $options['corpus'], '/');
+$set = QuestionSet::load($corpus.'/questions.json');
+$texts = loadCorpus($corpus.'/documents');
 $cache = new EmbeddingCache($resultsDir.'/embeddings-cache.ser', (string) config('ai.embeddings.model'));
 $embedder = app(EmbeddingGenerator::class);
 $queryPrefix = (string) config('ai.embeddings.query_prefix');

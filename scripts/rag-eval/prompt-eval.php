@@ -73,7 +73,7 @@ $wanted = array_map('trim', explode(',', (string) $options['questions']));
 $questions = array_values(array_filter($set->questions, fn (Question $question): bool => $wanted === ['all'] || in_array($question->id, $wanted, true)));
 
 $user = $options['keep'] ? User::query()->where('email', 'prompt-eval@example.test')->first() : null;
-$user ??= CorpusLoader::load($root, 'prompt-eval@example.test', fn (string $line) => print $line.PHP_EOL);
+$user ??= CorpusLoader::load($root.'/demo/corpus', 'prompt-eval@example.test', fn (string $line) => print $line.PHP_EOL);
 $rows = [];
 
 $runs = max(1, (int) $options['runs']);
