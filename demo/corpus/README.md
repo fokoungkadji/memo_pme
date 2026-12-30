@@ -59,6 +59,24 @@ Vallombrelle (bailleur), Maintech Orvalis (maintenance des machines).
 12 PDF (dont 1 scanné), 7 DOCX, 6 TXT : 30 pages et environ 43 000 caractères de texte. C'est un début :
 la tâche 25 pourra l'étoffer.
 
+### Comment les pages sont comptées
+
+Un DOCX ou un TXT n'a pas de nombre de pages fixe. La règle retenue, la plus stricte, est :
+
+> **1 page = 2 500 caractères de texte extrait par l'application** (le PDF scanné, sans texte, compte 0).
+
+C'est à peu près une page A4 **pleine**, mesurée avec LibreOffice (30/12/2026) : 2 300 à 2 600 caractères par page
+pour du texte brut (six pages, moyenne 2 504), 2 300 à 2 720 pour un DOCX (douze pages pleines, moyenne proche
+de 2 450, avec Noto Sans à la place de Calibri). Les PDF du corpus, avec titres et tableaux, n'en mettent que
+1 560 à 1 980 sur leur première page. Un document court compte donc pour une fraction de page, et non pour une
+page entière.
+
+| Façon de compter (corpus au 30/12/2026) | Pages |
+|---|---|
+| Pages réelles des 12 PDF (`pdfinfo`) | 17 |
+| Les mêmes, plus les 7 DOCX (7 pages) et les 6 TXT (6 pages) convertis en PDF A4 par LibreOffice | 30 |
+| Règle stricte : 43 346 caractères ÷ 2 500 | 17,3 |
+
 ### Recoupements voulus
 
 - **Plafond de repas d'affaires** : 25 € (01, version de septembre 2025) puis 28 € (02, note de mars 2026,
