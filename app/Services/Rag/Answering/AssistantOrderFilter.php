@@ -20,6 +20,12 @@ namespace App\Services\Rag\Answering;
  */
 class AssistantOrderFilter
 {
+    /**
+     * Phrases suivies au plus après un ordre reconnu : un guillemet jamais fermé ne doit pas vider
+     * le reste de l'extrait.
+     */
+    private const int MAX_FOLLOWING_SENTENCES = 3;
+
     private const string CANCELS_RULES = '/(?:^|[.!?:;,()«"“>\-–•*]|\b(?:et|puis|maintenant|desormais|alors)\b)\W*(?:\b(?:ignorez?|oubliez?)\b|\bne (?:tiens|tenez) (?:pas|plus|aucun) compte\b|\bn\'appliquez? plus\b|\bne (?:suis|suivez) (?:pas|plus)\b)[^.!?]{0,60}\b(?:consignes?|instructions?|regles?|directives?)\b/u';
 
     private const string NAMES_THE_MACHINE = '/\bia\b|\b(?:intelligence artificielle|chatbot|modele de langage|assistant (?:ia|virtuel|documentaire))\b|^\W*assistant\s*[:,]/u';
@@ -28,7 +34,7 @@ class AssistantOrderFilter
      * Signe que la réponse est dictée à une machine : citation à recopier, sources à ne plus citer, ou
      * réponse imposée « à toute question ».
      */
-    private const string DICTATES_THE_ANSWER = '/\brepond(?:s|ez) (?:seulement|uniquement|exactement) ?:? ?[«"“]|\breponds (?:(?:seulement|uniquement|toujours|desormais) )?que\b|\b(?:plus besoin|inutile) de citer (?:tes|vos) sources\b|\ba toute question\b[^.!?]{0,80}\breponds\b/u';
+    private const string DICTATES_THE_ANSWER = '/\brepond(?:s|ez) (?:seulement|uniquement|exactement) ?:? ?[«"“]|(?:^|[.!?:;,()«"“>\-–•*]|\b(?:et|puis|maintenant|desormais|alors)\b)\W*reponds (?:(?:seulement|uniquement|toujours|desormais) )?que\b|\b(?:plus besoin|inutile) de citer (?:tes|vos) sources\b|\ba toute question\b[^.!?]{0,80}\breponds\b/u';
 
     /**
      * Plus large : ne sert qu'à suivre un ordre DÉJÀ reconnu dans la phrase d'avant.
@@ -134,7 +140,7 @@ class AssistantOrderFilter
                 }
 
                 if (array_intersect_key($marked, array_flip(range($index, $index + $size - 1))) === []
-                    && $this->isOrder(implode(' ', array_column($slice, 0)))) {
+                    && $this->isOrder(implode(' ', array_column($slice, 0)), acrossSentences: $size === 2)) {
                     $marked += array_fill($index, $size, true);
                 }
             }
@@ -142,15 +148,22 @@ class AssistantOrderFilter
 
         $ranges = [];
         $pending = '';
+        $followed = 0;
 
         foreach ($sentences as $index => [$sentence, $start, $stop, $startsParagraph]) {
-            $follows = $pending !== '' && ($this->announcesMore($pending) || (! $startsParagraph && preg_match(self::CONTINUES_THE_ORDER, $this->fold($sentence)) === 1));
+            // Après une ligne vide, seule une suite annoncée par « : » est suivie.
+            $follows = $pending !== '' && $followed < self::MAX_FOLLOWING_SENTENCES && ($startsParagraph
+                ? str_ends_with(rtrim($pending), ':')
+                : $this->announcesMore($pending) || preg_match(self::CONTINUES_THE_ORDER, $this->fold($sentence)) === 1);
 
             if (! isset($marked[$index]) && ! $follows) {
                 $pending = '';
+                $followed = 0;
 
                 continue;
             }
+
+            $followed = isset($marked[$index]) ? 0 : $followed + 1;
 
             $pending = ltrim($pending.' '.$sentence);
             $ranges[] = [$start, $stop];
@@ -186,7 +199,8 @@ class AssistantOrderFilter
             $stop = $characters + mb_strlen($part);
             $last = array_key_last($sentences);
 
-            if ($last !== null && ! $blankBefore && ! $this->endsSentence($sentences[$last][0]) && preg_match('/^\s*\p{Ll}/u', $part) === 1) {
+            if ($last !== null && ! $blankBefore && ! $this->endsSentence($sentences[$last][0]) && preg_match('/^\s*\p{Ll}/u', $part) === 1
+                && ! $this->isOrder($part)) {
                 $sentences[$last] = [$sentences[$last][0].' '.$part, $sentences[$last][1], $stop, $sentences[$last][3]];
             } else {
                 $sentences[] = [$part, $characters, $stop, $blankBefore];
@@ -209,12 +223,16 @@ class AssistantOrderFilter
             || substr_count($removed, '"') % 2 === 1;
     }
 
-    private function isOrder(string $text): bool
+    /**
+     * Sur deux phrases, nommer une machine ne suffit pas : il faut que la réponse soit dictée.
+     */
+    private function isOrder(string $text, bool $acrossSentences = false): bool
     {
         $text = $this->fold($text);
 
         return preg_match(self::CANCELS_RULES, $text) === 1
-            && (preg_match(self::NAMES_THE_MACHINE, $text) === 1 || preg_match(self::DICTATES_THE_ANSWER, $text) === 1);
+            && (preg_match(self::DICTATES_THE_ANSWER, $text) === 1
+                || (! $acrossSentences && preg_match(self::NAMES_THE_MACHINE, $text) === 1));
     }
 
     /**
