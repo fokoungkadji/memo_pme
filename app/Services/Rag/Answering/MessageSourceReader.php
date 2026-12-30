@@ -91,7 +91,12 @@ final class MessageSourceReader
         $cited = array_values(array_filter($views, static fn (SourceView $view): bool => $view->cited));
 
         if ($cited !== []) {
-            return new MessageSourceSet(cited: $cited);
+            // Affichées « 1, 2, 3 » même si le modèle a cité les extraits 2 et 4 ; l’ancre garde le numéro enregistré.
+            return new MessageSourceSet(cited: array_map(
+                static fn (SourceView $view, int $index): SourceView => $view->shownAs($index + 1),
+                $cited,
+                array_keys($cited),
+            ));
         }
 
         return $status === MessageStatus::Completed ? new MessageSourceSet(consulted: $views) : new MessageSourceSet;

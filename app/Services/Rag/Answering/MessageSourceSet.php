@@ -24,6 +24,20 @@ final readonly class MessageSourceSet
     }
 
     /**
+     * @return array<int, int> Numéro affiché de chaque source citée, par numéro de citation.
+     */
+    public function displayNumbers(): array
+    {
+        $numbers = [];
+
+        foreach ($this->cited as $source) {
+            $numbers[$source->number] = $source->label();
+        }
+
+        return $numbers;
+    }
+
+    /**
      * @return list<int>
      */
     public function citedNumbers(): array

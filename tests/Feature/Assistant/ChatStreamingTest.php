@@ -105,7 +105,7 @@ class ChatStreamingTest extends TestCase
 
         $failed = $this->assistantMessage();
         $this->assertSame(MessageStatus::Failed, $failed->status);
-        $this->assertSame($failed->error_message, $this->output->lastReplacement('announce'));
+        $this->assertSame($failed->error_message.' '.__('assistant.chat.not_counted'), $this->output->lastReplacement('announce'));
     }
 
     public function test_the_text_from_the_model_is_escaped_before_it_is_sent_to_the_browser(): void
@@ -248,6 +248,30 @@ class ChatStreamingTest extends TestCase
         $this->assertSame(4, $user->fresh()->free_requests_left);
     }
 
+    public function test_a_stop_while_the_start_of_the_answer_is_held_never_shows_the_not_found_sentence(): void
+    {
+        $user = $this->chatUser();
+        $this->actingAs($user);
+        // Le début est retenu tant qu’il peut devenir « je ne trouve pas » : rien n’est diffusé, l’arrêt doit quand même être vu.
+        $this->useGenerator(new CallbackAnswerGenerator(
+            ['Je ne trouve pas ', 'cette information ', 'dans vos documents.'],
+            function (int $index) use ($user): void {
+                if ($index === 0) {
+                    (new ChatStopSignal)->request($user, self::TOKEN);
+                }
+            },
+        ));
+
+        Livewire::test(Chat::class)->set('question', 'Ma question')->call('send', self::TOKEN)->assertSet('question', 'Ma question');
+
+        $answer = $this->assistantMessage();
+        $this->assertSame(MessageStatus::Stopped, $answer->status);
+        $this->assertSame('', $answer->content);
+        $this->assertSame('', $this->output->appended('answer'));
+        $this->assertNotContains(e(NoSourcesReason::NothingFound->message()), array_column($this->output->sent, 'html'));
+        $this->assertSame(5, $user->fresh()->free_requests_left);
+    }
+
     public function test_a_stop_during_the_text_keeps_the_partial_answer_and_the_request(): void
     {
         $user = $this->chatUser();
@@ -349,7 +373,7 @@ class ChatStreamingTest extends TestCase
         $this->assertSame(MessageStatus::Interrupted, $failed->status);
         $this->assertSame('Début ', $failed->content);
         $this->assertSame(5, $user->fresh()->free_requests_left, 'Une réponse interrompue par une erreur rend la requête.');
-        $this->assertSame('Début '.__('assistant.chat.interrupted'), $this->output->lastReplacement('announce'));
+        $this->assertSame('Début '.__('assistant.chat.interrupted').' '.__('assistant.chat.not_counted'), $this->output->lastReplacement('announce'));
         $this->assertStringContainsString('data-message-id="'.$failed->id.'"', $test->html(), 'Le bouton « Réessayer » est proposé.');
 
         $test->assertSet('question', 'Ma question');

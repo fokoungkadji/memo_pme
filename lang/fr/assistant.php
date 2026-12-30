@@ -55,6 +55,8 @@ return [
         'stopping' => 'Arrêt en cours…',
         'stop_hint' => 'Échap pour arrêter la réponse.',
         'retry' => 'Réessayer',
+        'not_counted' => 'Aucune requête décomptée.',
+        'not_found_hint' => 'Essayez d’autres mots, ou vérifiez que le document est prêt.',
         'live' => [
             'started' => 'Réponse en cours.',
             'steps' => [
@@ -63,6 +65,7 @@ return [
                 'writing' => 'Rédaction de la réponse',
             ],
             'queue' => '{1} :count question avant la vôtre|[2,*] :count questions avant la vôtre',
+            'slow_hint' => 'La réponse peut mettre près d’une minute à commencer.',
             'sources_cited' => '{1} :count source citée.|[2,*] :count sources citées.',
         ],
         'buy_requests' => 'Voir les crédits et achats',

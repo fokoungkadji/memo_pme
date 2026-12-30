@@ -15,6 +15,9 @@ enum StepState: string
     case Upcoming = 'upcoming';
     case Failed = 'failed';
 
+    /** Une étape précédente a échoué : elle n’aura pas lieu. */
+    case Skipped = 'skipped';
+
     public function label(): string
     {
         return __('documents.progress.step_states.'.$this->value);

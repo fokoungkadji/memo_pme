@@ -53,7 +53,7 @@
                         <div x-show="!editing" class="relative">
                             <a x-ref="link" href="{{ route('assistant.conversation', $conversation) }}" data-leave-link
                                data-current="{{ $isCurrent ? 'true' : 'false' }}" @if ($isCurrent) aria-current="page" @endif
-                               class="flex min-h-11 min-w-0 flex-col justify-center rounded-md py-1.5 pr-24 pl-3 transition-colors hover:bg-hover data-[current=true]:bg-accent-soft lg:min-h-10 lg:pr-3">
+                               class="flex min-h-11 min-w-0 flex-col justify-center rounded-md py-1.5 pr-24 pl-3 transition-colors hover:bg-hover data-[current=true]:bg-accent-soft lg:min-h-10 lg:pr-20">
                                 <span x-ref="title" @if (! $hasTitle) data-untitled="true" @endif class="truncate text-sm font-medium text-ink">{{ $title }}</span>
                                 <span class="truncate text-xs text-muted">
                                     @if ($isCurrent)<span class="sr-only">{{ __('assistant.history.current') }}</span>@endif
@@ -63,7 +63,7 @@
                                 </span>
                             </a>
 
-                            <div class="absolute top-1/2 right-1 flex -translate-y-1/2 items-center gap-0.5 lg:rounded-md lg:bg-hover lg:opacity-0 lg:transition-opacity lg:group-focus-within:opacity-100 lg:group-hover:opacity-100">
+                            <div class="absolute top-1/2 right-1 flex -translate-y-1/2 items-center gap-0.5">
                                 <button type="button" x-ref="renameButton" x-on:click="startRename()"
                                         aria-label="{{ __('assistant.history.rename') }} : {{ $title }}"
                                         class="grid size-11 place-items-center rounded-md text-muted transition-colors hover:bg-hover hover:text-ink lg:size-9">

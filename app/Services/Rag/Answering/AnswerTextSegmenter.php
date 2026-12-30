@@ -16,9 +16,10 @@ final class AnswerTextSegmenter
 
     /**
      * @param  list<int>  $linkableNumbers  Numéros des sources citées affichées sous la réponse.
+     * @param  array<int, int>  $displayNumbers  Numéro à écrire à la place d'un numéro de citation.
      * @return list<AnswerSegment>
      */
-    public function segments(string $text, array $linkableNumbers): array
+    public function segments(string $text, array $linkableNumbers, array $displayNumbers = []): array
     {
         if ($text === '' || $linkableNumbers === []) {
             return $text === '' ? [] : [new AnswerSegment($text)];
@@ -35,7 +36,7 @@ final class AnswerTextSegmenter
 
         foreach ($groups[0] as [$group, $offset]) {
             $this->append($segments, substr($text, $cursor, $offset - $cursor));
-            $this->appendGroup($segments, substr($text, $offset, strlen($group)), $linkableNumbers);
+            $this->appendGroup($segments, substr($text, $offset, strlen($group)), $linkableNumbers, $displayNumbers);
             $cursor = $offset + strlen($group);
         }
 
@@ -47,8 +48,9 @@ final class AnswerTextSegmenter
     /**
      * @param  list<AnswerSegment>  $segments
      * @param  list<int>  $linkableNumbers
+     * @param  array<int, int>  $displayNumbers
      */
-    private function appendGroup(array &$segments, string $group, array $linkableNumbers): void
+    private function appendGroup(array &$segments, string $group, array $linkableNumbers, array $displayNumbers): void
     {
         $pieces = preg_split('/(\d+)/', $group, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [$group];
 
@@ -62,7 +64,7 @@ final class AnswerTextSegmenter
             $number = $this->toNumber($piece);
 
             if ($number !== null && in_array($number, $linkableNumbers, true)) {
-                $segments[] = new AnswerSegment($piece, $number);
+                $segments[] = new AnswerSegment((string) ($displayNumbers[$number] ?? $piece), $number);
             } else {
                 $this->append($segments, $piece);
             }

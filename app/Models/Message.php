@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\AnswerOutcome;
 use App\Enums\MessageRole;
 use App\Enums\MessageStatus;
 use Database\Factories\MessageFactory;
@@ -42,6 +43,37 @@ class Message extends Model
             'role' => MessageRole::class,
             'status' => MessageStatus::class,
         ];
+    }
+
+    /**
+     * Vrai si la requête de cette réponse a été rendue (règle unique : AnswerOutcome::keepsRequest()).
+     */
+    public function requestWasRefunded(): bool
+    {
+        $outcome = match ($this->status) {
+            MessageStatus::Failed => AnswerOutcome::Failed,
+            MessageStatus::Interrupted => AnswerOutcome::Interrupted,
+            MessageStatus::Stopped => AnswerOutcome::fromStop($this->content),
+            MessageStatus::NotFound => AnswerOutcome::NotFound,
+            default => null,
+        };
+
+        return $outcome !== null && ! $outcome->keepsRequest();
+    }
+
+    /**
+     * Ce qui est ajouté sous une réponse dont la requête a été rendue (chaîne vide sinon).
+     */
+    public function refundNotice(): string
+    {
+        if (! $this->requestWasRefunded()) {
+            return '';
+        }
+
+        // Le conseil ne vaut que pour la phrase « je ne trouve pas », pas pour un document en préparation.
+        $hint = $this->status === MessageStatus::NotFound && $this->content === __('assistant.not_found.nothing_found');
+
+        return __('assistant.chat.not_counted').($hint ? ' '.__('assistant.chat.not_found_hint') : '');
     }
 
     /**

@@ -1,8 +1,8 @@
 @props(['progress'])
 
 {{--
-    Les trois étapes d'un document, d'un coup d'œil : Extraction, Indexation, Prêt pour l'assistant.
-    Chaque étape a une icône ET un libellé d'état (Terminée, En cours, En attente, À venir, Échec) : la
+    Les trois étapes d'un document, d'un coup d'œil : Lecture du texte, Préparation de la recherche, Prêt pour l'assistant.
+    Chaque étape a une icône ET un libellé d'état (Terminée, En cours, En attente, À venir, Échec, Non effectuée) : la
     couleur n'est jamais le seul signal. L'étape en cours ou en attente porte aria-current="step".
 --}}
 @php
@@ -43,7 +43,7 @@
                     'mt-0.5 text-xs',
                     'text-success' => $state === StepState::Done,
                     'text-accent' => $isActive,
-                    'text-muted' => $state === StepState::Upcoming,
+                    'text-muted' => $state === StepState::Upcoming || $state === StepState::Skipped,
                     'font-medium text-danger' => $state === StepState::Failed,
                 ])>{{ $state->label() }}</p>
             </div>

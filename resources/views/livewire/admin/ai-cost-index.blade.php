@@ -20,7 +20,7 @@
     <x-admin-nav current="ai-costs" class="mt-6" />
 
     <x-alert type="info" class="mt-6">
-        Coût de la génération seulement : les embeddings (la recherche et l’indexation des documents) ne sont pas comptés. C’est une estimation selon la
+        Coût de la génération seulement : la préparation de la recherche (documents et questions) n’est pas comptée. C’est une estimation selon la
         <a href="{{ route('admin.ai-pricing.index') }}" class="link">grille tarifaire</a>, pas une facture. Les tokens viennent de la réponse du modèle ; quand elle n’en donne pas, le coût est estimé à partir du texte et marqué « Estimé ».
     </x-alert>
 

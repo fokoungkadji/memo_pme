@@ -338,11 +338,12 @@ class Chat extends Component
             MessageStatus::Failed => $answer->error_message ?? __('assistant.errors.unexpected'),
             MessageStatus::Interrupted => __('assistant.chat.interrupted'),
             MessageStatus::Stopped => __('assistant.chat.stopped'),
+            MessageStatus::NotFound => '',
             default => null,
         };
 
         if ($answer !== null && $problem !== null) {
-            $this->announce(trim(rtrim($answer->content).' '.$problem));
+            $this->announce(implode(' ', array_filter([rtrim($answer->content), $problem, $answer->refundNotice()], filled(...))));
         }
     }
 
@@ -564,7 +565,8 @@ class Chat extends Component
 
         foreach ($messages as $message) {
             if ($message->role === MessageRole::Assistant) {
-                $segments[$message->id] = $segmenter->segments($message->content, ($sources[$message->id] ?? null)?->citedNumbers() ?? []);
+                $set = $sources[$message->id] ?? null;
+                $segments[$message->id] = $segmenter->segments($message->content, $set?->citedNumbers() ?? [], $set?->displayNumbers() ?? []);
             }
         }
 

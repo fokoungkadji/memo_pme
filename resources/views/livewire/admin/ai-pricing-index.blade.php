@@ -9,7 +9,7 @@
     <x-admin-nav current="ai-pricing" class="mt-6" />
 
     <x-alert type="info" class="mt-6">
-        Coût de la génération seulement : les embeddings (la recherche et l’indexation des documents) ne sont pas comptés. C’est une estimation, pas une facture : l’IA tourne sur la machine de l’application.
+        Coût de la génération seulement : la préparation de la recherche (documents et questions) n’est pas comptée. C’est une estimation, pas une facture : l’IA tourne sur la machine de l’application.
         Modifier un prix ne change jamais le coût des requêtes déjà enregistrées.
     </x-alert>
 
@@ -108,7 +108,7 @@
 
         <form wire:submit="save" x-data="focusFirstInvalid" x-on:submit="watchSubmit" class="mt-4 space-y-5" novalidate>
             <x-field for="pricing_model" label="Modèle" error="model"
-                     help="Le nom que donne Ollama, par exemple llama3.2. Un modèle déjà dans la grille remplit ses prix. Les embeddings n’ont pas de prix.">
+                     help="Le nom que donne Ollama, par exemple llama3.2. Un modèle déjà dans la grille remplit ses prix. Le modèle de préparation de la recherche n’a pas de prix.">
                 <x-input type="text" wire:model.blur="model" list="pricing-models" maxlength="255" required
                          autocomplete="off" autocapitalize="off" spellcheck="false" />
                 <datalist id="pricing-models">

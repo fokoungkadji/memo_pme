@@ -102,7 +102,7 @@ class RetryIndexingTest extends TestCase
 
         $this->actingAs($user)->get(route('documents.show', $document))
             ->assertOk()
-            ->assertSee('16 / 72 morceaux')
+            ->assertSee('16 / 72 passages')
             ->assertSee('wire:poll.3s', false);
     }
 

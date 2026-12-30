@@ -16,8 +16,8 @@
     class="source-item rounded-md px-2 py-2 scroll-mt-24 focus-visible:outline-2 focus-visible:outline-focus">
     <div class="flex min-w-0 items-start gap-2">
         <span class="mt-0.5 inline-flex min-w-6 shrink-0 justify-center rounded-full bg-accent-soft px-1.5 text-xs font-semibold text-accent tabular-nums">
-            <span aria-hidden="true">{{ $source->number }}</span>
-            <span class="sr-only">{{ __('assistant.sources.number', ['number' => $source->number]) }}</span>
+            <span aria-hidden="true">{{ $source->label() }}</span>
+            <span class="sr-only">{{ __('assistant.sources.number', ['number' => $source->label()]) }}</span>
         </span>
 
         <div class="min-w-0 flex-1 space-y-1">

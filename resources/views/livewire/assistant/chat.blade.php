@@ -130,6 +130,10 @@
                                         <p class="text-sm text-muted">{{ __('assistant.chat.stopped') }}</p>
                                     @endif
 
+                                    @if ($message->requestWasRefunded())
+                                        <p class="text-sm text-muted">{{ $message->refundNotice() }}</p>
+                                    @endif
+
                                     @isset($sources[$message->id])
                                         <x-message-sources :set="$sources[$message->id]" :message-id="$message->id" />
                                     @endisset
