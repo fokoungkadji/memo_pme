@@ -61,9 +61,9 @@ Compte rendu : `docs/comptes-rendus/25.1.md`
 
 ---
 
-## - [ ] 25.2 Nouveaux documents
+## - [x] 25.2 Nouveaux documents
 
-État : à faire · Difficulté : moyenne · Dépend de : 25.1
+État : terminée le 30/12/2026, PR #100 · Difficulté : moyenne · Dépend de : 25.1
 
 - Rédiger et produire les documents validés en 25.1, dans leurs formats (PDF avec texte sélectionnable, DOCX, TXT), avec une mise en page réaliste (titres, tableaux, numérotation, en-têtes).
 - Mettre à jour `questions.json` (nouvelles questions et éléments attendus) et `DemoCorpusTest` (nombre de documents, nombre de pages, ancres des questions présentes dans un seul morceau).
