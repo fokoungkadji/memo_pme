@@ -138,7 +138,7 @@
             @if ($member === null)
                 <x-button :href="route('register')" class="mt-4 w-full sm:w-auto">Créer un compte</x-button>
             @elseif ($isVerified)
-                <x-button :href="route('credits.index')" variant="secondary" class="mt-4 w-full sm:w-auto">Voir mes crédits</x-button>
+                <x-button :href="route('credits.index')" variant="secondary" class="mt-4 w-full sm:w-auto">Voir mes requêtes</x-button>
             @endif
         </div>
     </section>

@@ -73,6 +73,25 @@ class OnboardingTextsTest extends TestCase
         $this->assertSame($user->email, $user->fresh()->email);
     }
 
+    public function test_an_account_with_an_older_form_of_address_can_still_change_its_name(): void
+    {
+        $user = User::factory()->create(['email' => 'josé@exemple.fr']);
+
+        Livewire::actingAs($user)->test(UpdateProfile::class)
+            ->set('name', 'José Martin')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertSame('José Martin', $user->fresh()->name);
+    }
+
+    public function test_an_unverified_administrator_sees_no_administration_link(): void
+    {
+        $this->actingAs(User::factory()->admin()->unverified()->create())
+            ->get(route('profile'))
+            ->assertDontSee('href="'.route('admin.index').'"', false);
+    }
+
     public function test_the_validation_email_welcomes_a_new_account(): void
     {
         $user = User::factory()->unverified()->create();

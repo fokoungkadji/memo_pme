@@ -49,3 +49,5 @@ Ces points ne sont pas affirmés par une source : ce sont nos choix.
 - Le suivi de l'IA (sans texte) et les achats n'ont pas de durée de conservation.
 - Aucune purge des factures de plus de 10 ans, aucun export automatique des données.
 - Les transferts de données hors de l'Union européenne par Brevo n'ont pas été vérifiés.
+
+- 30/12/2026 (tâche 14.3) : la page « Crédits et achats » s’appelle « Requêtes et achats » ; les conditions de vente reprennent ce nom.

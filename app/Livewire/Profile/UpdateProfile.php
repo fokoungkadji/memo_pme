@@ -74,9 +74,13 @@ class UpdateProfile extends Component
         $this->name = trim($this->name);
         $this->email = Str::lower(trim($this->email));
 
+        // La règle plus stricte ne vaut que pour une nouvelle adresse : un compte plus ancien doit
+        // pouvoir changer son nom.
+        $emailRule = $this->email === Str::lower($user->email) ? 'email' : 'email:rfc,filter';
+
         $validated = $this->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['bail', 'required', 'string', 'max:'.User::EMAIL_MAX_LENGTH, 'email:rfc,filter', Rule::unique('users', 'email')->ignore($user->id)],
+            'email' => ['bail', 'required', 'string', 'max:'.User::EMAIL_MAX_LENGTH, $emailRule, Rule::unique('users', 'email')->ignore($user->id)],
         ], [
             'email.unique' => __('profile.email_taken'),
         ]);

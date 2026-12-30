@@ -11,12 +11,14 @@ use App\Livewire\Assistant\Chat;
 use App\Livewire\Assistant\LiveOutput;
 use App\Models\AiRequest;
 use App\Models\Conversation;
+use App\Models\DocumentChunk;
 use App\Models\Message;
 use App\Models\User;
 use App\Services\Rag\Answering\AnswerContext;
 use App\Services\Rag\Answering\Contracts\AnswerGenerator;
 use App\Services\Rag\Answering\Contracts\ChunkRetriever;
 use App\Services\Rag\Answering\RagPromptBuilder;
+use App\Services\Rag\ChunkMatch;
 use App\Support\ChatStopSignal;
 use App\Support\ClientConnection;
 use Closure;
@@ -92,6 +94,32 @@ class ChatStreamingTest extends TestCase
         foreach ($this->output->sent as $item) {
             $this->assertStringNotContainsString('Le plafond des repas est de 25 euros.', (string) $item['html'], 'Le texte de l’extrait n’est jamais envoyé aux lecteurs d’écran.');
         }
+    }
+
+    public function test_the_announced_citations_use_the_numbers_shown_in_the_thread(): void
+    {
+        $this->actingAs($this->chatUser());
+        $this->useGenerator(new CallbackAnswerGenerator(['Le plafond est de 25 euros [2].']));
+        $existing = DocumentChunk::query()->firstOrFail();
+        $document = $existing->document()->firstOrFail();
+        $first = new ChunkMatch($existing->id, $document->id, $document->title, 0, $existing->content, 0, 37, null, 0.2);
+        $chunk = DocumentChunk::factory()->for($document)->create(['position' => 1, 'content' => 'Second passage.', 'end_offset' => 15]);
+        $second = new ChunkMatch($chunk->id, $document->id, $document->title, 1, $chunk->content, 0, 15, null, 0.3);
+        $this->app->instance(ChunkRetriever::class, new class([$first, $second]) implements ChunkRetriever
+        {
+            /** @param list<ChunkMatch> $matches */
+            public function __construct(private readonly array $matches) {}
+
+            public function retrieve(AnswerContext $context): array
+            {
+                return $this->matches;
+            }
+        });
+
+        Livewire::test(Chat::class)->set('question', 'Quel est le plafond ?')->call('send', self::TOKEN);
+
+        $announced = (string) $this->output->lastReplacement('announce');
+        $this->assertSame('Le plafond est de 25 euros [1]. 1 source citée.', $announced);
     }
 
     public function test_a_failed_answer_is_announced_with_the_message_shown_in_the_thread(): void

@@ -97,10 +97,10 @@
                     @endif
                     <x-sidebar-link :href="route('profile')" icon="user-circle" label="Profil"
                                     :active="request()->routeIs('profile')" />
-                    @can('access-admin')
+                    @if ($user?->hasVerifiedEmail() && $user->can('access-admin'))
                         <x-sidebar-link :href="route('admin.index')" icon="shield-check" label="Administration"
                                         :active="request()->routeIs('admin.*')" />
-                    @endcan
+                    @endif
                 </ul>
             </nav>
 
