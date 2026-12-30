@@ -95,9 +95,9 @@ Compte rendu : `docs/comptes-rendus/14.3.md`
 
 ---
 
-## - [ ] 14.4 Recette finale de toute l'interface
+## - [x] 14.4 Recette finale de toute l'interface
 
-État : à faire · Difficulté : moyenne · Dépend de : 14.1 à 14.3
+État : terminée le 30/12/2026, PR #94 · Difficulté : moyenne · Dépend de : 14.1 à 14.3
 
 - Temps 1 : recette stricte de toutes les pages, sans rien corriger, liste numérotée OK/KO avec une capture par KO. S'arrêter et montrer la liste à Bezout.
 - À couvrir : toutes les pages publiques, utilisateur et admin, en clair ET en sombre, à 1280 px, 768 px et 375 px (dont le sombre à 1280 px et le clair à 768 px, notés comme non testés lors de recettes précédentes), clavier seul, arbre d'accessibilité de Chrome, zoom équivalent à 200 % et 400 % (640 px et 320 px de large), cibles tactiles, prefers-reduced-motion, console et réseau sans erreur.
