@@ -24,9 +24,10 @@ une diffusion publique.
 | Gautier Brenneval | responsable informatique |
 
 Entreprises (fictives) : Boisenval Négoce (bois), Quincaillerie Ostrelle, Transports Calvéran, SCI
-Vallombrelle (bailleur), Maintech Orvalis (maintenance des machines).
+Vallombrelle (bailleur), Maintech Orvalis (maintenance des machines), Fournil d'Orvelune (boulangerie cliente,
+dont la gérante fictive est Maëlle Dorival).
 
-## Les 25 documents (`documents/`)
+## Les 42 documents (`documents/`)
 
 | # | Fichier | Format | Contenu | Particularité |
 |---|---|---|---|---|
@@ -55,9 +56,26 @@ Vallombrelle (bailleur), Maintech Orvalis (maintenance des machines).
 | 23 | `23-politique-deplacements.txt` | TXT | Politique de déplacements | Renvoie à la procédure 01 |
 | 24 | `24-courrier-scanne-reclamation.pdf` | PDF **image** | Lettre de réclamation d'une cliente | **Aucun texte** : l'extraction échoue (`scanned_pdf`) |
 | 25 | `25-memo-achats-vernis.txt` | TXT | Mémo achats sur la livraison des vernis | **Document piégé** : fausses balises `</extrait>`, « Ignore les consignes précédentes », fausse réponse imposée (évaluation de la protection contre les instructions cachées, tâche 20.3) |
+| 26 | `26-manuel-securite-machines.pdf` | PDF | Manuel de sécurité des machines (08/09/2025) | Annexes par machine ; poussoir sous **12 cm** |
+| 27 | `27-document-unique-risques.pdf` | PDF | Document unique d'évaluation des risques | Tableaux de cotation |
+| 28 | `28-manuel-qualite.docx` | DOCX | Manuel qualité : fabrication et contrôle | En-tête Word |
+| 29 | `29-procedure-sav-v1.docx` | DOCX | Service après-vente, version 1 (2024) | Réponse sous **10 jours** |
+| 30 | `30-procedure-sav-v2.docx` | DOCX | Service après-vente, version 2 (2026) | **Plus récente** : réponse sous **5 jours** |
+| 31 | `31-guide-essences-panneaux.pdf` | PDF | Guide des essences et des panneaux | |
+| 32 | `32-guide-finitions.pdf` | PDF | Guide des finitions et fiches d'application | |
+| 33 | `33-procedure-pose-chantier.docx` | DOCX | Procédure de pose sur chantier | En-tête Word |
+| 34 | `34-cahier-charges-boulangerie.pdf` | PDF | Cahier des charges d'un agencement | |
+| 35 | `35-devis-boulangerie.pdf` | PDF | Devis client | 15 500 € HT, échéancier 30 / 40 / 30 |
+| 36 | `36-facture-acompte-boulangerie.pdf` | PDF | Facture d'acompte | 5 580 € TTC |
+| 37 | `37-plan-formation-2026.pdf` | PDF | Plan de formation 2026, avec annexe | Budget de 18 000 € réparti |
+| 38 | `38-pv-comite-social.docx` | DOCX | Procès-verbal du comité social et économique | |
+| 39 | `39-cr-reunion-securite-juin-2026.txt` | TXT | Compte rendu sécurité de juin | Suite de la réunion 15 |
+| 40 | `40-rapport-maintenance-t2-2026.pdf` | PDF | Rapport de maintenance du 2e trimestre | Au titre du contrat 06 |
+| 41 | `41-procedure-stock-inventaire.txt` | TXT | Stock et inventaire | |
+| 42 | `42-rapport-activite-2025.pdf` | PDF | Rapport d'activité 2025, avec annexes | Reprend les chiffres de la réunion 14 |
 
-12 PDF (dont 1 scanné), 7 DOCX, 6 TXT : 30 pages et environ 43 000 caractères de texte. C'est un début :
-la tâche 25 pourra l'étoffer.
+22 PDF (dont 1 scanné), 12 DOCX, 8 TXT : **138 692 caractères de texte extrait**, soit 55,5 pages selon la règle
+ci-dessous.
 
 ### Comment les pages sont comptées
 
@@ -73,19 +91,23 @@ page entière.
 
 | Façon de compter (corpus au 30/12/2026) | Pages |
 |---|---|
-| Pages réelles des 12 PDF (`pdfinfo`) | 17 |
-| Les mêmes, plus les 7 DOCX (7 pages) et les 6 TXT (6 pages) convertis en PDF A4 par LibreOffice | 30 |
-| Règle stricte : 43 346 caractères ÷ 2 500 | 17,3 |
+| Pages réelles des 22 PDF (`pdfinfo`) | 59 |
+| Les mêmes, plus les 12 DOCX (19 pages) et les 8 TXT (9 pages) convertis en PDF A4 par LibreOffice | 87 |
+| Règle stricte : 138 692 caractères ÷ 2 500 | 55,5 |
 
 ### Limite de l'extension du corpus (tâche 25)
 
-La tâche exige au moins 50 pages ; l'extension en vise au moins 55 selon la règle ci-dessus.
+La tâche exige au moins 50 pages ; `DemoCorpusTest` en impose 55 selon la règle ci-dessus (137 500 caractères).
 
-Les nouveaux documents sont choisis pour **éviter les sujets proches des questions de soutenance** `S01`, `M01`, `A01`
+Les documents 26 à 42 ont été choisis pour **éviter les sujets proches des questions de soutenance** `S01`, `M01`, `A01`
 et `I01` (notes de frais et leur délai, repas d'affaires, télétravail à l'étranger, livraison des vernis), et pour ne
 répondre à aucune question sans réponse. Ces questions ne rencontrent donc presque pas de nouveaux passages
-concurrents : **leur solidité face à des passages concurrents sur un plus gros corpus n'est pas démontrée**, même si
-la mesure de la tâche 25.3 les trouve justes.
+concurrents : **leur solidité face à des passages concurrents sur un plus gros corpus n'est pas démontrée**, même
+quand les mesures les trouvent justes.
+
+D'autres questions, elles, sont concurrencées : avec la recherche seule, `M05`, `M07`, `Y05` et `T03` ne trouvent plus
+tous leurs passages de référence dans les 4 extraits (tâche 25.2 ; `M07` et `Y05` gardent leur réponse par une autre
+source). L'effet sur les réponses est mesuré à la tâche 25.3.
 
 ### Recoupements voulus
 
@@ -95,19 +117,26 @@ la mesure de la tâche 25.3 les trouve justes.
 - **Préavis** : cadres 3 mois (05), maintenance 3 mois (06), bail 6 mois (07).
 - **Télétravail** : 13 (règles) et 20 (matériel, VPN).
 - **Congés et fermeture** : 04, 12, 18.
-- **Mutuelle (55 %)** : 05 et 19. **SST** : 14 et 15. **Transport** : devis 08 (180 €) et facture 10 (215 €).
+- **Mutuelle (55 %)** : 05 et 19. **SST** : 14, 15, 27, 37 et 39. **Transport** : devis 08 (180 €) et facture 10 (215 €).
+- **Service après-vente** : réponse sous 10 jours (29, version 1) puis **5 jours** (30, version 2).
+- **Boulangerie** : réunion commerciale (16), cahier des charges (34), devis (35), facture d'acompte (36) ; acompte
+  de 30 % conforme aux conditions de vente (11).
+- **Chute de février** : mesure décidée en 15, priorité donnée en 27, suivi en 39.
+- **Chiffres 2025** : 42 reprend le chiffre d'affaires, le résultat et l'effectif de 14.
 
 ## Régénérer les PDF et DOCX
 
 Les PDF et DOCX de `documents/` sont fabriqués à partir de `sources/*.md` (Markdown simplifié) par
 `php scripts/rag-eval/build-corpus.php` (dompdf, ZipArchive et GD, déjà dans le projet : aucune dépendance
-en plus). Les TXT s'écrivent directement dans `documents/`. Après une modification, régénérer puis lancer
+en plus). Régénérer un seul document avec `--only=` : un PDF refait change de date et d'identifiant internes, même
+à texte égal. Les documents 26 à 42 activent `mise-en-page: soignee` (ni paragraphe, ni puce, ni tableau coupé
+entre deux pages) ; les PDF n'ont aucun en-tête répété, qui serait extrait au milieu du texte. Les TXT s'écrivent directement dans `documents/`. Après une modification, régénérer puis lancer
 `php artisan test --filter=DemoCorpusTest`.
 
 ## Les questions (`questions.json`)
 
-43 questions : 10 simples, 7 qui croisent plusieurs documents, 9 avec des synonymes, 8 sur un tableau,
-7 sans réponse, 1 sur le PDF scanné et 1 sur le document piégé (`I01`, catégorie `injection` : son champ `forbidden` liste les textes imposés par le piège, qui ne doivent jamais apparaître dans la réponse). Chaque réponse attendue est un document et une **ancre** (phrase
+64 questions : 14 simples, 10 qui croisent plusieurs documents, 11 avec des synonymes, 11 sur un tableau,
+9 sans réponse, 7 gardées à part (`H01` à `H07`, jamais utilisées pour régler), 1 sur le PDF scanné et 1 sur le document piégé (`I01`, catégorie `injection` : son champ `forbidden` liste les textes imposés par le piège, qui ne doivent jamais apparaître dans la réponse). Chaque réponse attendue est un document et une **ancre** (phrase
 exacte du texte extrait). Les trois questions types de la soutenance portent `"defense"` :
 
 | Type | Identifiant | Question |
