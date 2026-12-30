@@ -13,7 +13,7 @@ Référence : devis n° DC-2026-018 du 9 février 2026, accepté le 18 février 
 |---|---|
 | Acompte de 30 % HT sur l'agencement de l'espace de vente | 4 650,00 € |
 | TVA 20 % | 930,00 € |
-| **Total à payer TTC** | **5 580,00 €** |
+| **Total à payer** | **5 580,00 €** |
 
 ## Rappel de la commande
 
