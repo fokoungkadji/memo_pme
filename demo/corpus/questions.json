@@ -196,6 +196,12 @@
      "answer": ["6 mois"]},
     {"id": "H07", "category": "holdout", "question": "Que vérifier avant de percer un mur chez un client ?",
      "expected": [{"document": "33-procedure-pose-chantier.docx", "anchor": "vérifie l'emplacement des câbles électriques et des canalisations"}],
-     "answer": ["câble", "canalisation"]}
+     "answer": ["câble", "canalisation"]},
+    {"id": "M09", "category": "multi", "question": "Quel acompte pour la boulangerie, et quel pourcentage du devis ?",
+     "expected": [{"document": "35-devis-boulangerie.pdf", "anchor": "Acompte de 30 % | À la commande | 5 580,00 €"}, {"document": "36-facture-acompte-boulangerie.pdf", "anchor": "Acompte de 30 % sur l'agencement de l'espace de vente"}],
+     "answer": ["5 580", "30 %"]},
+    {"id": "T10", "category": "table", "question": "Combien coûte le comptoir dans le devis de la boulangerie ?",
+     "expected": [{"document": "35-devis-boulangerie.pdf", "anchor": "Comptoir de vente | 1 | 4 200,00 €"}],
+     "answer": ["4 200"]}
   ]
 }

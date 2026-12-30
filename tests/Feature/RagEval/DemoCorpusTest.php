@@ -35,6 +35,7 @@ class DemoCorpusTest extends TestCase
         'Transports Calvéran',
         'SCI Vallombrelle',
         'Maintech Orvalis',
+        'Fournil d\'Orvelune',
     ];
 
     /**
