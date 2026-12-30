@@ -77,6 +77,14 @@ page entière.
 | Les mêmes, plus les 7 DOCX (7 pages) et les 6 TXT (6 pages) convertis en PDF A4 par LibreOffice | 30 |
 | Règle stricte : 43 346 caractères ÷ 2 500 | 17,3 |
 
+### Limite de l'extension à au moins 55 pages (tâche 25)
+
+Les nouveaux documents sont choisis pour **éviter les sujets proches des questions de soutenance** `S01`, `M01`, `A01`
+et `I01` (notes de frais et leur délai, repas d'affaires, télétravail à l'étranger, livraison des vernis), et pour ne
+répondre à aucune question sans réponse. Ces questions ne rencontrent donc presque pas de nouveaux passages
+concurrents : **leur solidité face à des passages concurrents sur un plus gros corpus n'est pas démontrée**, même si
+elles restent justes à la mesure.
+
 ### Recoupements voulus
 
 - **Plafond de repas d'affaires** : 25 € (01, version de septembre 2025) puis 28 € (02, note de mars 2026,
