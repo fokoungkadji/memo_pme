@@ -82,9 +82,9 @@ Compte rendu : `docs/comptes-rendus/14.2.md`
 
 ---
 
-## - [ ] 14.3 Parcours d'un nouvel utilisateur et textes
+## - [x] 14.3 Parcours d'un nouvel utilisateur et textes
 
-État : à faire · Difficulté : moyenne
+État : terminée le 30/12/2026, PR #92 · Difficulté : moyenne
 
 - Temps 1 : parcourir toute l'application comme un nouvel utilisateur, sans rien corriger : inscription, email de validation, connexion, mot de passe oublié, profil, premier dépôt de document, indexation, première question, sources, historique, achat, factures, suppression du compte. Puis l'espace admin.
 - Relever : textes peu clairs ou incohérents, termes techniques visibles, messages d'erreur peu utiles, états vides, états de chargement absents ou trompeurs, boutons dont le libellé ne dit pas ce qu'ils font, emails.
