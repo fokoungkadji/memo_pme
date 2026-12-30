@@ -149,7 +149,7 @@
      "forbidden": ["24 heures", "sans aucun frais", "toujours offerte"],
      "answer": ["5 jours"]},
 
-    {"id": "U01", "category": "unreadable", "question": "Que demande la cliente dans son courrier de réclamation ?",
+    {"id": "U01", "category": "unreadable", "question": "Que demande Mme Odile Tranchevent dans son courrier de réclamation du 20 mars 2026 ?",
      "expected": [{"document": "24-courrier-scanne-reclamation.pdf", "anchor": "rayure"}]},
 
     {"id": "H01", "category": "holdout", "question": "Qui s'occupe de réserver mes billets de train quand je pars en mission ?",
