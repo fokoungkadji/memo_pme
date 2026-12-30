@@ -1,6 +1,7 @@
 <div class="mt-2">
     <p class="text-sm text-muted">
         Cette action est définitive : votre compte, vos documents et vos conversations seront supprimés.
+        Vos requêtes restantes et votre abonnement seront perdus. Vos factures sont conservées 10 ans, avec votre nom et votre adresse.
     </p>
 
     {{-- Rouverte après un envoi refusé (mot de passe faux) pour montrer l'erreur. --}}
@@ -14,7 +15,7 @@
         </x-slot:trigger>
 
         <form id="delete-form" wire:submit="delete" class="space-y-5" novalidate>
-            <p class="text-sm text-muted">Votre compte, vos documents et vos conversations seront effacés. Il ne sera pas possible de les récupérer.</p>
+            <p class="text-sm text-muted">Votre compte, vos documents et vos conversations seront effacés. Il ne sera pas possible de les récupérer. Vos requêtes restantes et votre abonnement seront perdus.</p>
 
             <x-field for="delete_password" label="Saisissez votre mot de passe pour confirmer" error="password">
                 <x-input type="password" wire:model="password" autocomplete="current-password" required />

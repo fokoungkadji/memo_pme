@@ -16,7 +16,7 @@ class ForgotPasswordTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const SAME_MESSAGE = 'Si un compte existe pour cette adresse, un lien de réinitialisation vient d’être envoyé.';
+    private const SAME_MESSAGE = 'Si un compte existe pour cette adresse, un lien de réinitialisation vient d’être envoyé (un envoi par minute au plus).';
 
     protected function setUp(): void
     {

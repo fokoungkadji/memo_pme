@@ -43,7 +43,7 @@
 
     <h2>4. Abonnement et résiliation</h2>
     <p>
-        L’abonnement se renouvelle automatiquement {{ $renewalPeriod }}. Il se résilie à tout moment depuis la page Crédits
+        L’abonnement se renouvelle automatiquement {{ $renewalPeriod }}. Il se résilie à tout moment depuis la page Requêtes
         et achats. Il reste utilisable jusqu’à la fin de la période en cours, puis s’arrête.
     </p>
 

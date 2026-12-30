@@ -60,7 +60,7 @@ class Register extends Component
 
             $validated = $this->validate([
                 'name' => ['required', 'string', 'max:255'],
-                'email' => ['bail', 'required', 'string', 'max:'.User::EMAIL_MAX_LENGTH, 'email', 'unique:users,email'],
+                'email' => ['bail', 'required', 'string', 'max:'.User::EMAIL_MAX_LENGTH, 'email:rfc,filter', 'unique:users,email'],
                 'password' => [...self::newPasswordRules(), 'confirmed'],
             ]);
         } catch (ValidationException $exception) {

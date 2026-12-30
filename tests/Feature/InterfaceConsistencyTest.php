@@ -30,7 +30,7 @@ class InterfaceConsistencyTest extends TestCase
         $this->assertStringContainsString('Packs de requêtes', $main);
         $this->assertStringContainsString('consommées en dernier', $main);
         $this->assertStringNotContainsString('consommés', $main);
-        $this->assertDoesNotMatchRegularExpression('/\bcrédits?\b/iu', str_replace('Crédits et achats', '', $main));
+        $this->assertDoesNotMatchRegularExpression('/\bcrédits?\b/iu', str_replace('Requêtes et achats', '', $main));
 
         Livewire::actingAs(User::factory()->admin()->create())
             ->test(ShowUser::class, ['user' => $user->id])

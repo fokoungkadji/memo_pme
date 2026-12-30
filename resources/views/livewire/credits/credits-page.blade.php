@@ -4,7 +4,7 @@
 @endphp
 
 <div>
-    <x-page-header title="Crédits et achats" description="Chaque question posée à l’assistant consomme une requête : d’abord vos requêtes offertes, puis votre abonnement, puis vos requêtes achetées." />
+    <x-page-header title="Requêtes et achats" description="Chaque question posée à l’assistant consomme une requête : d’abord vos requêtes offertes, puis votre abonnement, puis vos requêtes achetées." />
 
     {{-- Message d'une action (paiement, résiliation), sous le titre ; il reçoit le focus après la redirection. --}}
     @foreach ($flashMessages as $flash)
@@ -18,11 +18,11 @@
     <section class="mt-6" aria-labelledby="balance-title">
         <h2 id="balance-title" class="sr-only">Mon solde</h2>
         <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <x-stat label="Requêtes disponibles" :value="\App\Support\NumberFormat::integer($balance->total())">au total, toutes sources confondues</x-stat>
+            <x-stat label="Requêtes disponibles" :value="\App\Support\NumberFormat::integer($balance->total())">au total</x-stat>
             <x-stat label="Requêtes offertes" :value="\App\Support\NumberFormat::integer($balance->freeRequests)">consommées en premier</x-stat>
             <x-stat label="Abonnement" :value="\App\Support\NumberFormat::integer($balance->subscriptionRequests)">
                 @if ($balance->subscriptionEndsAt !== null)
-                    jusqu’au {{ $balance->subscriptionEndsAt->timezone($displayTimezone)->format('d/m/Y') }}
+                    jusqu’au {{ \App\Support\SubscriptionPeriod::lastDay($balance->subscriptionEndsAt)->timezone($displayTimezone)->format('d/m/Y') }} inclus
                 @else
                     aucun abonnement en cours
                 @endif
@@ -72,7 +72,13 @@
                 </div>
                 <div>
                     <dt class="text-muted">{{ $subscription->status === \App\Enums\SubscriptionStatus::Cancelled ? 'Fin' : 'Prochain renouvellement' }}</dt>
-                    <dd class="tabular-nums text-ink">{{ $subscription->current_period_ends_at->timezone($displayTimezone)->format('d/m/Y') }}</dd>
+                    <dd class="tabular-nums text-ink">
+                        @if ($subscription->status === \App\Enums\SubscriptionStatus::Cancelled)
+                            {{ \App\Support\SubscriptionPeriod::lastDay($subscription->current_period_ends_at)->timezone($displayTimezone)->format('d/m/Y') }} inclus
+                        @else
+                            {{ $subscription->current_period_ends_at->timezone($displayTimezone)->format('d/m/Y') }}
+                        @endif
+                    </dd>
                 </div>
                 <div>
                     <dt class="text-muted">Requêtes restantes</dt>
@@ -90,7 +96,7 @@
                         </x-button>
                     </x-slot:trigger>
 
-                    <p class="text-sm text-muted">L’abonnement ne sera plus renouvelé. Vos requêtes restantes restent utilisables jusqu’au {{ $subscription->current_period_ends_at->timezone($displayTimezone)->format('d/m/Y') }}, sans remboursement.</p>
+                    <p class="text-sm text-muted">L’abonnement ne sera plus renouvelé. Vos requêtes restantes restent utilisables jusqu’au {{ \App\Support\SubscriptionPeriod::lastDay($subscription->current_period_ends_at)->timezone($displayTimezone)->format('d/m/Y') }} inclus, sans remboursement.</p>
 
                     <x-slot:actions>
                         <x-button variant="secondary" x-on:click="cancel()">Garder l’abonnement</x-button>

@@ -84,7 +84,7 @@ class Login extends Component
         if (! $user->is_active) {
             $this->hitRateLimiters();
             event(new InactiveAccountLoginAttempted($user));
-            $this->addError('email', __('auth.inactive'));
+            $this->addError('email', __('auth.inactive', ['email' => config('legal.contact_email')]));
             $this->reset('password');
 
             return;

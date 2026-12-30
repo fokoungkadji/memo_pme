@@ -34,7 +34,7 @@ class EmailChangedNotification extends Notification
             ->subject(__('mail.email_changed.subject', ['app' => $app]))
             ->greeting(__('mail.greeting'))
             ->line(__('mail.email_changed.intro', ['app' => $app, 'date' => $date]))
-            ->line(__('mail.email_changed.warning', ['app' => $app]))
+            ->line(__('mail.email_changed.warning', ['app' => $app, 'email' => config('legal.contact_email')]))
             ->salutation(__('mail.salutation', ['app' => $app]));
     }
 }

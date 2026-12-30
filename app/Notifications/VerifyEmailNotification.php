@@ -2,6 +2,9 @@
 
 namespace App\Notifications;
 
+use App\Enums\ActivityAction;
+use App\Models\ActivityLog;
+use App\Models\User;
 use App\Support\VerificationLinkToken;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -25,11 +28,23 @@ class VerifyEmailNotification extends VerifyEmail
         return (new MailMessage)
             ->subject(__('mail.verify.subject', ['app' => $app]))
             ->greeting(__('mail.greeting'))
-            ->line(__('mail.verify.intro', ['app' => $app]))
+            ->line(__($this->hasChangedAddress($notifiable) ? 'mail.verify.intro_changed' : 'mail.verify.intro', ['app' => $app]))
             ->action(__('mail.verify.action'), $this->verificationUrl($notifiable))
             ->line(__('mail.verify.expiry', ['count' => config('auth.verification.expire', 60)]))
             ->line(__('mail.verify.ignore'))
             ->salutation(__('mail.salutation', ['app' => $app]));
+    }
+
+    /**
+     * Le journal dit si l'adresse de ce compte a déjà été changée : la réponse vaut aussi pour
+     * un email redemandé plus tard.
+     */
+    private function hasChangedAddress(User $user): bool
+    {
+        return ActivityLog::query()
+            ->where('user_id', $user->getKey())
+            ->where('action', ActivityAction::EmailChanged)
+            ->exists();
     }
 
     /**

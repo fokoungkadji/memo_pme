@@ -104,7 +104,7 @@ final readonly class InvoiceData
             sellerAddressLines: $addressLines,
             sellerSiren: (string) config('billing.seller.siren'),
             sellerVatNumber: (string) config('billing.seller.vat_number'),
-            sellerEmail: (string) config('billing.seller.email'),
+            sellerEmail: (string) config('legal.contact_email'),
             customerName: $buyer->companyName ?? $buyer->name,
             customerEmail: $buyer->email,
             designation: $purchase->label,
@@ -162,7 +162,7 @@ final readonly class InvoiceData
 
         $previousEnd = is_string($previousEnd) ? CarbonImmutable::parse($previousEnd, 'UTC') : null;
         $isRenewal = $previousEnd !== null && SubscriptionPeriod::endFrom($previousEnd)->getTimestamp() === $endsAt->getTimestamp();
-        $lastDay = $endsAt->setTimezone((string) config('app.display_timezone'))->subDay()->utc();
+        $lastDay = SubscriptionPeriod::lastDay($endsAt)->utc();
 
         return [$isRenewal ? $previousEnd : $paidAt, $lastDay];
     }

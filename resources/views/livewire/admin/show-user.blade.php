@@ -68,11 +68,11 @@
                         @if ($subscription === null)
                             Aucun
                         @elseif ($subscription->status === \App\Enums\SubscriptionStatus::Cancelled)
-                            Résilié, utilisable jusqu’au {{ $subscription->current_period_ends_at->timezone($timezone)->format('d/m/Y') }}
-                            · <span class="tabular-nums">{{ \App\Support\NumberFormat::integer($subscription->requests_left) }} requêtes restantes sur {{ \App\Support\NumberFormat::integer($subscription->requests_per_period) }}</span>
+                            Résilié, utilisable jusqu’au {{ \App\Support\SubscriptionPeriod::lastDay($subscription->current_period_ends_at)->timezone($timezone)->format('d/m/Y') }} inclus
+                            · <span class="tabular-nums">{{ \App\Support\NumberFormat::integer($subscription->requests_left) }} {{ $subscription->requests_left > 1 ? 'requêtes restantes' : 'requête restante' }} sur {{ \App\Support\NumberFormat::integer($subscription->requests_per_period) }}</span>
                         @else
                             Actif, prochain renouvellement le {{ $subscription->current_period_ends_at->timezone($timezone)->format('d/m/Y') }}
-                            · <span class="tabular-nums">{{ \App\Support\NumberFormat::integer($subscription->requests_left) }} requêtes restantes sur {{ \App\Support\NumberFormat::integer($subscription->requests_per_period) }}</span>
+                            · <span class="tabular-nums">{{ \App\Support\NumberFormat::integer($subscription->requests_left) }} {{ $subscription->requests_left > 1 ? 'requêtes restantes' : 'requête restante' }} sur {{ \App\Support\NumberFormat::integer($subscription->requests_per_period) }}</span>
                         @endif
                     </dd>
 

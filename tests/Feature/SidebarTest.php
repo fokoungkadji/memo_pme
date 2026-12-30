@@ -26,7 +26,7 @@ class SidebarTest extends TestCase
             ->assertSee('href="'.route('assistant').'"', false)
             ->assertSee('href="'.route('credits.index').'"', false)
             ->assertSee('href="'.route('profile').'"', false)
-            ->assertSeeInOrder(['Documents', 'Assistant', 'Crédits et achats', 'Profil']);
+            ->assertSeeInOrder(['Documents', 'Assistant', 'Requêtes et achats', 'Profil']);
     }
 
     public function test_the_administration_link_is_hidden_from_a_regular_user(): void

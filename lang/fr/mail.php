@@ -7,6 +7,7 @@ return [
     'verify' => [
         'subject' => 'Validez votre adresse email — :app',
         'intro' => 'Bienvenue sur :app. Pour activer votre compte, confirmez que cette adresse email est bien la vôtre.',
+        'intro_changed' => 'Confirmez votre nouvelle adresse email pour continuer à utiliser :app.',
         'action' => 'Valider mon adresse email',
         'expiry' => 'Ce lien est valable :count minutes. Vous pourrez en demander un nouveau depuis l’application.',
         'ignore' => 'Si vous n’avez pas créé de compte ou modifié votre adresse, ignorez ce message : rien ne sera fait.',
@@ -31,6 +32,6 @@ return [
     'email_changed' => [
         'subject' => 'Votre adresse email a été modifiée — :app',
         'intro' => 'L’adresse email de votre compte :app a été remplacée le :date. Ce message est envoyé à votre ancienne adresse, qui ne recevra plus les emails du compte.',
-        'warning' => 'Si vous n’êtes pas à l’origine de ce changement, votre compte est peut-être utilisé par quelqu’un d’autre : contactez l’administrateur de :app sans attendre.',
+        'warning' => 'Si vous n’êtes pas à l’origine de ce changement, votre compte est peut-être utilisé par quelqu’un d’autre : écrivez sans attendre à l’administrateur de :app (:email).',
     ],
 ];

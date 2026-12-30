@@ -26,7 +26,7 @@
             @if ($invoice->xml_path !== null)
                 <x-button size="sm" variant="secondary" :href="$xmlUrl">
                     <x-icon name="arrow-down-tray" size="size-4" />
-                    <span class="sr-only">Télécharger la facture électronique {{ $invoice->number }} au format </span>XML
+                    Facture électronique (XML)<span class="sr-only"> {{ $invoice->number }}</span>
                 </x-button>
             @endif
         </div>

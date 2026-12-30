@@ -68,7 +68,7 @@ return [
             'slow_hint' => 'La réponse peut mettre près d’une minute à commencer.',
             'sources_cited' => '{1} :count source citée.|[2,*] :count sources citées.',
         ],
-        'buy_requests' => 'Voir les crédits et achats',
+        'buy_requests' => 'Voir les requêtes et achats',
         'first_question' => [
             'title' => 'Posez votre première question',
             'text' => 'L’assistant répond à partir de vos documents, et seulement à partir d’eux. Choisissez un exemple ou écrivez votre question.',
