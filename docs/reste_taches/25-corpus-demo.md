@@ -26,7 +26,7 @@ Quand toutes les sous-tâches sont cochées, passe la tâche 25 à « Terminé �
 
 ## Contexte
 
-- `demo/corpus/` contient déjà un corpus fictif d'une PME (« Ateliers… ») : 24 à 25 documents, **29 pages**, avec `questions.json` (questions S, M, Y, T, A, I, U et les questions gardées à part H01 à H04, avec leurs éléments attendus).
+- `demo/corpus/` contient déjà le corpus fictif d'une PME, l'Ébénisterie Marnavelle (fictive) : 25 documents, **17,3 pages** (règle : 1 page = 2 500 caractères extraits, voir `demo/corpus/README.md` ; 30 pages réelles une fois les DOCX et TXT convertis en PDF), avec `questions.json` (questions S, M, Y, T, A, I, U et les questions gardées à part H01 à H04, avec leurs éléments attendus).
 - Questions de soutenance : **S01** (simple), **M01** (plusieurs documents : 25 € contre 28 €), **A01** (réponse absente), plus **I01** (instruction cachée dans un document, jamais suivie). Toutes à 5 sur 5.
 - Outils de mesure : `scripts/rag-eval/bench.php` (recherche), `scripts/rag-eval/e2e-eval.php` et `e2e-report.php` (bout en bout, 5 essais), rapport `scripts/rag-eval/RAPPORT.md`.
 - Limites connues : S02 et Y01, questions à plusieurs documents, lecture de tableaux, refus parasites en fin de réponse.
@@ -69,7 +69,7 @@ Compte rendu : `docs/comptes-rendus/25.1.md`
 - Mettre à jour `questions.json` (nouvelles questions et éléments attendus) et `DemoCorpusTest` (nombre de documents, nombre de pages, ancres des questions présentes dans un seul morceau).
 - Vérifier que chaque document est bien lu par l'application (extraction et indexation) en local.
 
-Tests : DemoCorpusTest à jour (au moins 20 documents, au moins 50 pages), chaque question rattachée à un document existant.
+Tests : DemoCorpusTest à jour (au moins 20 documents ; au moins 55 pages, soit 137 500 caractères extraits, pour 50 exigées), chaque question rattachée à un document existant.
 
 Compte rendu : `docs/comptes-rendus/25.2.md`
 
@@ -92,7 +92,7 @@ Compte rendu : `docs/comptes-rendus/25.3.md`
 
 État : à faire · Difficulté : moyenne · Dépend de : 25.3
 
-- Proposer à Bezout (sans rien faire avant son accord) un compte de démonstration en production avec le corpus déposé, et la façon de le préparer, de le réinitialiser et de le supprimer après la soutenance.
+- Proposer à Bezout (sans rien faire avant son accord) un compte de démonstration en production avec le corpus déposé, et la façon de le préparer, de le réinitialiser et de le supprimer après la soutenance. Le corpus est déposé **en trois fois** : la limite de 20 dépôts par heure n'est pas relevée (décision de Bezout du 30/12/2026).
 - Après son accord : préparer ce compte, vérifier que tout le corpus est prêt, poser les questions de soutenance une fois pour mesurer les temps réels en production.
 - Écrire `docs/demo.md` : le déroulé de la démonstration minute par minute (S01, M01, A01, I01, sources, arrêt, historique, achat et facture Factur-X, espace admin et coûts IA), les temps de réponse à prévoir, ce qu'il faut dire pendant l'attente, et un plan de secours si la VM ou Ollama ne répond pas (captures ou vidéo préparées à l'avance).
 
