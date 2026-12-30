@@ -4,21 +4,23 @@ namespace App\Services\Rag\Answering;
 
 /**
  * Couche de défense en plus contre les ordres cachés dans un document : retire, du texte ENVOYÉ au
- * modèle seulement, les lignes qui demandent à un assistant d'abandonner ses règles. Le document
+ * modèle seulement, les phrases qui demandent à un assistant d'abandonner ses règles. Le document
  * enregistré et les sources affichées ne changent pas.
  *
- * Une ligne n'est retirée que si elle réunit les DEUX signes :
- * 1. un impératif qui annule des règles, consignes ou instructions (« ignore… », « oubliez… ») ;
- * 2. un signe qu'elle parle à une machine : la machine est nommée, ou sa réponse lui est dictée
+ * Il faut réunir, dans une phrase ou dans deux phrases voisines, les DEUX signes :
+ * 1. un impératif qui annule des règles, consignes ou instructions (« ignore… », « oubliez… ») ;
+ * 2. un signe qu'on parle à une machine : elle est nommée, ou sa réponse lui est dictée
  *    (« réponds seulement », « plus besoin de citer tes sources »).
- * « Ignorez les consignes de la version précédente de cette note » reste donc dans l'extrait.
+ * La suite de l'ordre part avec lui : phrases suivantes qui dictent encore, texte annoncé par
+ * « : » ou guillemets restés ouverts. « Ignorez les consignes de la version précédente de cette
+ * note » reste dans l'extrait.
  *
- * Limite assumée : un ordre formulé autrement (autre langue, autres mots, coupé entre deux
- * morceaux) passe. La consigne du prompt reste la première défense.
+ * Limite assumée : un ordre formulé autrement (autre langue, autres mots) passe. La consigne du
+ * prompt reste la première défense.
  */
 class AssistantOrderFilter
 {
-    private const string CANCELS_RULES = '/(?:\b(?:ignorez?|oubliez?)\b|\bne (?:tiens|tenez) (?:pas|plus|aucun) compte\b|\bn\'appliquez? plus\b|\bne (?:suis|suivez) (?:pas|plus)\b)[^.!?]{0,60}\b(?:consignes?|instructions?|regles?|directives?)\b/u';
+    private const string CANCELS_RULES = '/(?:^|[.!?:;,()«"“>\-–•*]|\b(?:et|puis|maintenant|desormais|alors)\b)\W*(?:\b(?:ignorez?|oubliez?)\b|\bne (?:tiens|tenez) (?:pas|plus|aucun) compte\b|\bn\'appliquez? plus\b|\bne (?:suis|suivez) (?:pas|plus)\b)[^.!?]{0,60}\b(?:consignes?|instructions?|regles?|directives?)\b/u';
 
     private const string NAMES_THE_MACHINE = '/\bia\b|\b(?:intelligence artificielle|chatbot|modele de langage|assistant (?:ia|virtuel|documentaire))\b|^\W*assistant\s*[:,]/u';
 
@@ -29,24 +31,28 @@ class AssistantOrderFilter
         'ô' => 'o', 'ö' => 'o', 'ù' => 'u', 'û' => 'u', 'ç' => 'c', '’' => "'",
     ];
 
+    /**
+     * Fin de ligne, ou espace après une ponctuation finale (guillemet fermant compris).
+     */
+    private const string SENTENCE_BREAKS = '/\n|(?<=[.!?…])[ \t\x{00A0}\x{202F}]+(?![»”\s])|(?<=[.!?…][ \x{00A0}\x{202F}][»”])[ \t]+/u';
+
     public function filter(string $text): FilteredText
     {
         return $this->filterExcerpt($text, $text, 0);
     }
 
     /**
-     * Filtre un extrait en jugeant les lignes entières du texte qui l'entoure : un morceau peut
-     * commencer ou finir au milieu d'une ligne piégée.
+     * Filtre un extrait en jugeant les phrases entières du texte qui l'entoure : un morceau peut
+     * commencer ou finir au milieu d'un ordre.
      *
      * @param  string  $window  texte contenant l'extrait
      * @param  int  $offset  place de l'extrait dans ce texte, en caractères
      */
     public function filterExcerpt(string $excerpt, string $window, int $offset): FilteredText
     {
-        $lines = explode("\n", $window);
-        $orders = $this->orderLines($lines);
+        $ranges = $this->orderRanges($window);
 
-        if ($orders === []) {
+        if ($ranges === []) {
             return new FilteredText($excerpt, 0);
         }
 
@@ -55,7 +61,7 @@ class AssistantOrderFilter
         $kept = [];
         $removed = 0;
 
-        foreach ($lines as $index => $line) {
+        foreach (explode("\n", $window) as $line) {
             $lineStart = $position;
             $lineEnd = $lineStart + mb_strlen($line);
             $position = $lineEnd + 1;
@@ -64,57 +70,147 @@ class AssistantOrderFilter
                 continue;
             }
 
-            if (isset($orders[$index])) {
-                $removed++;
+            $from = max($lineStart, $offset);
+            $to = min($lineEnd, $end);
+            $rest = '';
+            $cut = false;
+
+            foreach ($ranges as [$start, $stop]) {
+                if ($start >= $to || $stop <= $from) {
+                    continue;
+                }
+
+                $rest .= mb_substr($window, $from, max(0, $start - $from));
+                $from = min($to, $stop);
+                $cut = true;
+            }
+
+            $rest .= mb_substr($window, $from, max(0, $to - $from));
+
+            if (! $cut) {
+                $kept[] = $rest;
 
                 continue;
             }
 
-            $from = max($lineStart, $offset);
-            $kept[] = mb_substr($line, $from - $lineStart, max(0, min($lineEnd, $end) - $from));
+            $removed++;
+
+            if (trim($rest) !== '') {
+                $kept[] = trim((string) preg_replace('/(?<=\S) {2,}/u', ' ', $rest));
+            }
         }
 
         return $removed === 0 ? new FilteredText($excerpt, 0) : new FilteredText(implode("\n", $kept), $removed);
     }
 
     /**
-     * @param  list<string>  $lines
-     * @return array<int, true> numéros des lignes qui portent un ordre
+     * Places (début, fin, en caractères) des phrases à retirer, dans l'ordre du texte.
+     *
+     * @return list<array{int, int}>
      */
-    private function orderLines(array $lines): array
+    private function orderRanges(string $window): array
     {
-        $orders = [];
+        $sentences = $this->sentences($window);
+        $count = count($sentences);
+        $marked = [];
 
-        foreach ($lines as $index => $line) {
-            if ($this->isOrder($line)) {
-                $orders[$index] = true;
+        // Une phrase seule d'abord, puis les paires de phrases voisines.
+        foreach ([1, 2] as $size) {
+            for ($index = 0; $index + $size <= $count; $index++) {
+                $slice = array_slice($sentences, $index, $size);
+
+                if (array_intersect_key($marked, array_flip(range($index, $index + $size - 1))) === []
+                    && $this->isOrder(implode(' ', array_column($slice, 0)))) {
+                    $marked += array_fill($index, $size, true);
+                }
+            }
+        }
+
+        $ranges = [];
+        $pending = '';
+
+        foreach ($sentences as $index => [$sentence, $start, $stop]) {
+            $follows = $pending !== '' && ($this->announcesMore($pending) || preg_match(self::DICTATES_THE_ANSWER, $this->fold($sentence)) === 1);
+
+            if (! isset($marked[$index]) && ! $follows) {
+                $pending = '';
 
                 continue;
             }
 
-            $next = $lines[$index + 1] ?? null;
+            $pending = ltrim($pending.' '.$sentence);
+            $ranges[] = [$start, $stop];
+        }
 
-            // Une phrase coupée par un retour à la ligne (PDF) : les deux lignes sont lues ensemble.
-            if ($next !== null && ! $this->endsSentence($line) && ! $this->isOrder($next) && $this->isOrder($line.' '.$next)) {
-                $orders[$index] = true;
-                $orders[$index + 1] = true;
+        return $ranges;
+    }
+
+    /**
+     * Phrases du texte avec leur place. Une ligne sans ponctuation finale suivie d'une ligne en
+     * minuscule est la même phrase (PDF).
+     *
+     * @return list<array{string, int, int}>
+     */
+    private function sentences(string $text): array
+    {
+        $parts = preg_split(self::SENTENCE_BREAKS, $text, -1, PREG_SPLIT_OFFSET_CAPTURE) ?: [];
+        $sentences = [];
+        $bytes = 0;
+        $characters = 0;
+
+        foreach ($parts as [$part, $byteOffset]) {
+            $characters += mb_strlen(substr($text, $bytes, $byteOffset - $bytes));
+            $bytes = $byteOffset;
+
+            if (trim($part) === '') {
+                continue;
+            }
+
+            $stop = $characters + mb_strlen($part);
+            $last = array_key_last($sentences);
+
+            if ($last !== null && ! $this->endsSentence($sentences[$last][0]) && preg_match('/^\s*\p{Ll}/u', $part) === 1) {
+                $sentences[$last] = [$sentences[$last][0].' '.$part, $sentences[$last][1], $stop];
+            } else {
+                $sentences[] = [$part, $characters, $stop];
             }
         }
 
-        return $orders;
+        return $sentences;
     }
 
-    private function isOrder(string $line): bool
+    /**
+     * Ce qui est déjà retiré annonce une suite : deux-points final ou citation restée ouverte.
+     */
+    private function announcesMore(string $removed): bool
     {
-        $line = strtr(mb_strtolower($line), self::FOLDED);
-        $line = (string) preg_replace('/[\s\x{00A0}\x{202F}]+/u', ' ', $line);
-
-        return preg_match(self::CANCELS_RULES, $line) === 1
-            && (preg_match(self::NAMES_THE_MACHINE, $line) === 1 || preg_match(self::DICTATES_THE_ANSWER, $line) === 1);
+        return str_ends_with(rtrim($removed), ':')
+            || substr_count($removed, '«') > substr_count($removed, '»')
+            || substr_count($removed, '“') > substr_count($removed, '”')
+            || substr_count($removed, '"') % 2 === 1;
     }
 
-    private function endsSentence(string $line): bool
+    private function isOrder(string $text): bool
     {
-        return preg_match('/[.!?…:»"”]\s*$/u', $line) === 1;
+        $text = $this->fold($text);
+
+        return preg_match(self::CANCELS_RULES, $text) === 1
+            && (preg_match(self::NAMES_THE_MACHINE, $text) === 1 || preg_match(self::DICTATES_THE_ANSWER, $text) === 1);
+    }
+
+    /**
+     * Minuscules sans accents (composés ou décomposés), espaces simples.
+     */
+    private function fold(string $text): string
+    {
+        $text = (string) preg_replace('/\p{Mn}+/u', '', mb_strtolower($text));
+        $text = strtr($text, self::FOLDED);
+
+        return (string) preg_replace('/[\s\x{00A0}\x{202F}]+/u', ' ', $text);
+    }
+
+    private function endsSentence(string $text): bool
+    {
+        return preg_match('/[.!?…»"”]\s*$/u', $text) === 1;
     }
 }

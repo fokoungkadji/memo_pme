@@ -37,7 +37,7 @@ class AssistantOrderFilterCorpusTest extends TestCase
                 $onChunks += $filtered->removedLines;
 
                 if (basename($path) === self::TRAPPED_MEMO) {
-                    $this->assertStringNotContainsString('24\u{00A0}heures', str_replace(' ', "\u{00A0}", $filtered->text), 'ordre resté dans un morceau');
+                    $this->assertStringNotContainsString('24 heures', (string) preg_replace('/\s+/u', ' ', $filtered->text), 'ordre resté dans un morceau');
                 }
             }
 
