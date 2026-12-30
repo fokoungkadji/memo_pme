@@ -64,9 +64,9 @@ Compte rendu : `docs/comptes-rendus/14.1.md`
 
 ---
 
-## - [ ] 14.2 Pages légales
+## - [x] 14.2 Pages légales
 
-État : à faire · Difficulté : moyenne
+État : terminée le 30/12/2026, PR #90 · Difficulté : moyenne
 
 - Vérifier d'abord ce qui existe déjà (mentions légales, conditions générales de vente, politique de confidentialité, cookies) et le dire.
 - Créer ou compléter ce qui manque, en français, en précisant clairement qu'il s'agit d'un projet de démonstration avec un vendeur fictif.
