@@ -175,6 +175,27 @@
      "answer": ["15"]},
     {"id": "M10", "category": "multi", "question": "Après la chute de février, quelle mesure a été décidée, et quelle est la priorité de ce risque dans le document unique ?",
      "expected": [{"document": "15-cr-reunion-securite-mars-2026.txt", "anchor": "Nettoyage du sol de l'atelier à la fin de chaque journée"}, {"document": "27-document-unique-risques.pdf", "anchor": "classé en priorité 1 depuis l'accident du 11 février 2026"}],
-     "answer": ["fin de chaque journée|chaque jour|quotidien", "priorité 1"]}
+     "answer": ["fin de chaque journée|chaque jour|quotidien", "priorité 1"]},
+    {"id": "S12", "category": "simple", "question": "Combien de temps attendre entre deux couches de vernis ?",
+     "expected": [{"document": "32-guide-finitions.pdf", "anchor": "Entre deux couches de vernis, attendre 4 heures"}],
+     "answer": ["4 heures"]},
+    {"id": "S13", "category": "simple", "question": "Combien de personnes au minimum pour poser une cuisine ?",
+     "expected": [{"document": "33-procedure-pose-chantier.docx", "anchor": "La pose d'une cuisine se fait à 2 personnes au minimum"}],
+     "answer": ["2 personnes|deux personnes"]},
+    {"id": "S14", "category": "simple", "question": "Quand a lieu l'inventaire complet du stock ?",
+     "expected": [{"document": "41-procedure-stock-inventaire.txt", "anchor": "a lieu une fois par an, en décembre"}],
+     "answer": ["décembre"]},
+    {"id": "Y11", "category": "synonym", "question": "Quel bois choisir près d'un évier ?",
+     "expected": [{"document": "31-guide-essences-panneaux.pdf", "anchor": "Nous la recommandons pour le bois massif placé près d'un évier"}],
+     "answer": ["iroko"]},
+    {"id": "H05", "category": "holdout", "question": "Que signe le client quand la pose est terminée ?",
+     "expected": [{"document": "33-procedure-pose-chantier.docx", "anchor": "le client signe le procès-verbal de réception"}],
+     "answer": ["procès-verbal de réception"]},
+    {"id": "H06", "category": "holdout", "question": "Combien de temps garde-t-on les chutes de bois réutilisables ?",
+     "expected": [{"document": "41-procedure-stock-inventaire.txt", "anchor": "Les chutes de bois réutilisables sont conservées 6 mois"}],
+     "answer": ["6 mois"]},
+    {"id": "H07", "category": "holdout", "question": "Que vérifier avant de percer un mur chez un client ?",
+     "expected": [{"document": "33-procedure-pose-chantier.docx", "anchor": "vérifie l'emplacement des câbles électriques et des canalisations"}],
+     "answer": ["câble", "canalisation"]}
   ]
 }
