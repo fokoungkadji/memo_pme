@@ -44,9 +44,9 @@ Quand toutes les sous-tâches sont cochées, passe la tâche 25 à « Terminé �
 
 ---
 
-## - [ ] 25.1 État des lieux et plan d'extension
+## - [x] 25.1 État des lieux et plan d'extension
 
-État : à faire · Difficulté : facile
+État : terminée le 30/12/2026, PR #96 · Difficulté : facile
 
 Pas de nouveau document dans cette sous-tâche : un état des lieux et une proposition.
 
