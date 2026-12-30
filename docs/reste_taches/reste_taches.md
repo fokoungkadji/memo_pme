@@ -7,15 +7,16 @@ Mis à jour le 30/12/2026. Ce fichier remplace le tableau Notion tant que l'espa
 | Tâche | État |
 |---|---|
 | 1 à 13, 15 à 19 | Terminées |
-| 14 (finition) | En cours (voir `14-finition.md`) |
+| 14 (finition) | Terminée (voir `14-finition.md`) |
 | 20.1 à 20.8 (RAG) | Terminées |
 | 21.1 à 21.5 (interface du chat) | Terminées |
 | 22 (coûts IA) | Terminée (voir `22-couts-ia.md`) |
 | 23 (facture XML) | Terminée (voir `23-facture-xml.md`) |
-| 25, 26, 27 | Pas commencées |
+| 25 (corpus de démonstration) | En cours (voir `25-corpus-demo.md`) |
+| 26, 27 | Pas commencées |
 | 24 et 24.5 (HTTPS, déploiement automatique) | Terminées |
 
-Les comptes rendus des tâches faites après le 26/12 sont dans `docs/comptes-rendus/` (20.7, 20.8, 21.1 à 21.5, 22.1 à 22.6, 23.1 à 23.5, correctifs de sécurité). Chaque tâche découpée a son fichier de suivi dans `docs/reste_taches/`.
+Les comptes rendus des tâches faites après le 26/12 sont dans `docs/comptes-rendus/` (20.7, 20.8, 21.1 à 21.5, 22.1 à 22.6, 23.1 à 23.5, 14.1 à 14.4, correctifs de sécurité). Chaque tâche découpée a son fichier de suivi dans `docs/reste_taches/`.
 
 ## À faire, dans l'ordre
 
@@ -27,14 +28,13 @@ Grille tarifaire, coût figé à chaque requête, page Coûts IA, graphique, exp
 
 Factur-X (PDF/A-3 avec XML CII EN 16931) après chaque achat, validée par veraPDF et Mustang, recette stricte. Détail dans `23-facture-xml.md`.
 
-### 14. Finition (en cours)
+### 14. Finition — terminée
 
 Page d'accueil, pages légales, parcours d'un nouvel utilisateur, recette finale de toute l'interface. Détail dans `14-finition.md`.
 
-### 25. Corpus de démonstration
+### 25. Corpus de démonstration (en cours)
 
-- Porter le corpus à « plusieurs dizaines de pages » (29 pages aujourd'hui, 24 à 25 documents).
-- Garder les questions de soutenance S01, M01, A01 et I01 qui passent à 5 sur 5.
+Extension du corpus à au moins 50 pages, réévaluation complète du RAG, compte de démonstration en production et guide de soutenance. Détail dans `25-corpus-demo.md`.
 
 ### 26. Documentation et présentation
 
