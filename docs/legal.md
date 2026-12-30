@@ -19,12 +19,11 @@ Registre des sources des pages `/mentions-legales`, `/conditions-generales-de-ve
 
 Légifrance, la CNIL et economie.gouv.fr refusent la lecture automatique (erreur 403) : aucune de leurs pages n'a été lue par l'outil.
 
-## 2. À confirmer sur le texte officiel
+## 2. Texte fourni par le responsable du projet
 
-| Sujet | Source à lire | Ce qui en dépend |
-|---|---|---|
-| Éditeur non professionnel | [LCEN, article 1-1, II](https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000049568614), issu de la [loi 2024-449, JORFARTI000049563632](https://www.legifrance.gouv.fr/jorf/article_jo/JORFARTI000049563632) | ne publier que le nom de l'éditeur, sans domicile ni téléphone |
-| Exceptions à la rétractation | [code de la consommation (chercher l’article L221-28)](https://www.legifrance.gouv.fr/codes/texte_lc/LEGITEXT000006069565/) | la note « pour un particulier » des CGV, dont le contenu numérique |
+Légifrance refusant la lecture automatique, le contenu ci-dessous a été fourni par le responsable du projet le 30/12/2026 ; l'outil ne l'a pas lu lui-même.
+
+- **LCEN, article 1-1, II** (loi SREN n° 2024-449 du 21 mai 2024, [Journal officiel, JORFARTI000049563632](https://www.legifrance.gouv.fr/jorf/article_jo/JORFARTI000049563632)) : les personnes éditant à titre non professionnel peuvent, pour préserver leur anonymat, ne tenir à la disposition du public que le nom, la dénomination ou la raison sociale et l'adresse de l'hébergeur. L'éditeur publie en plus son nom, ce qui va au-delà de ce minimum ; il ne publie ni domicile ni téléphone.
 
 ## 3. Choix et interprétations du projet
 
@@ -35,6 +34,8 @@ Ces points ne sont pas affirmés par une source : ce sont nos choix.
 - **Bases légales RGPD** : contrat (compte, documents, assistant, achats), obligation légale (factures), intérêt légitime (journal, limites, coût).
 - **CGV réservées aux professionnels.** L'extension de certains droits à de très petites entreprises (L221-3) n'est pas traitée : texte non lu.
 - **Aucun médiateur nommé** : aucun n'est désigné.
+- **Exceptions à la rétractation** : la page dit seulement « des exceptions prévues par la loi » (code de la consommation, article L221-28, non lu). L'exception du contenu numérique n'est pas détaillée : les CGV visent les professionnels, et qualifier des crédits de requêtes de « contenu numérique » ou de « service » est une question juridique que le projet ne tranche pas.
+- **Contact** : l'adresse email dédiée au projet (`legal.contact_email`), sans adresse postale de contact.
 
 ## 4. Vérifications dans l'application (30/12/2026)
 
@@ -44,7 +45,7 @@ Ces points ne sont pas affirmés par une source : ce sont nos choix.
 
 ## 5. Limites connues
 
-- La suppression d'un compte laisse l'adresse email dans la table des demandes de réinitialisation si une demande n'a pas été utilisée (dit sur la page).
+- Une demande de réinitialisation faite pour un compte jamais supprimé reste en base après son expiration (60 minutes) : aucune purge planifiée.
 - Le suivi de l'IA (sans texte) et les achats n'ont pas de durée de conservation.
 - Aucune purge des factures de plus de 10 ans, aucun export automatique des données.
 - Les transferts de données hors de l'Union européenne par Brevo n'ont pas été vérifiés.

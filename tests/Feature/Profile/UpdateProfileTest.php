@@ -18,6 +18,7 @@ use Illuminate\Session\Middleware\AuthenticateSession;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
@@ -723,5 +724,19 @@ class UpdateProfileTest extends TestCase
             ->assertSet('saved', false)
             ->assertDontSee('vient de vous être envoyé')
             ->assertSee('Votre adresse email n’est pas encore validée.');
+    }
+
+    public function test_changing_the_email_removes_the_reset_request_of_the_old_address(): void
+    {
+        $user = User::factory()->create(['email' => 'ancienne@example.com']);
+        Password::createToken($user);
+
+        Livewire::actingAs($user)->test(UpdateProfile::class)
+            ->set('email', 'nouvelle@example.com')
+            ->set('current_password', self::PASSWORD)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseMissing('password_reset_tokens', ['email' => 'ancienne@example.com']);
     }
 }

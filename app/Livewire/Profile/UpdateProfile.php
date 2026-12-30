@@ -17,6 +17,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -133,6 +134,11 @@ class UpdateProfile extends Component
      */
     private function persist(User $user, array $validated, bool $emailChanged): bool
     {
+        // Avant `fill()` : la demande de réinitialisation est rangée sous l'ancienne adresse.
+        if ($emailChanged) {
+            Password::deleteToken($user);
+        }
+
         $user->fill($validated);
 
         if ($emailChanged) {

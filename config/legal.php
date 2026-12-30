@@ -20,11 +20,9 @@ return [
         'phone' => '+33 (0)1 44 08 01 01',
     ],
 
-    /*
-    | Adresse postale pour exercer les droits sur les données personnelles. Variable
-    | facultative : absente ou vide, l'adresse du projet ci-dessous est publiée.
-    */
-    'contact_address' => env('LEGAL_CONTACT_ADDRESS') ?: '14/16 rue Voltaire, 94270 Le Kremlin-Bicêtre, France',
+    // Adresse email dédiée au projet, seul contact publié : pour toute question et pour
+    // exercer les droits sur les données personnelles. Aucune adresse postale de contact.
+    'contact_email' => 'bezout@epita.fr',
 
     // Date affichée en tête des pages : à changer avec leur contenu.
     'updated_on' => '30 décembre 2026',

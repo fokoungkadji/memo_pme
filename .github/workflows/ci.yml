@@ -132,7 +132,6 @@ jobs:
           DOCUMENT_MAX_SIZE_KB=10240
           DOCUMENT_INDEXING_WATCH_MINUTES=
           BILLING_GATEWAY=simulated
-          LEGAL_CONTACT_ADDRESS=
           EOF
           php artisan key:generate
 

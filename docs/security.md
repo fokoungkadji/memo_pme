@@ -316,7 +316,8 @@ L'en-tête `X-Powered-By` (version de PHP) est retiré. En développement, quand
   incident de sécurité ; au-delà, l'adresse IP n'a plus d'utilité.
 - **Suppression d'un compte** (par son titulaire ou par un administrateur,
   `AccountDeletionService`) : le compte, ses documents, leurs fichiers, ses sessions et ses
-  jetons disparaissent. Ses lignes du journal sont gardées (traçabilité de la sécurité) mais
+  jetons disparaissent, ainsi que sa demande de réinitialisation de mot de passe (aussi effacée
+  quand il change d'email). Ses lignes du journal sont gardées (traçabilité de la sécurité) mais
   ne le désignent plus (`user_id` vide) ; le titre de ses documents, qui peut être personnel
   (« Bilan médical… »), y est remplacé par « Document supprimé », dans ses lignes comme dans
   celles des administrateurs qui les ont consultés. Les documents du compte sont ceux qu'il a

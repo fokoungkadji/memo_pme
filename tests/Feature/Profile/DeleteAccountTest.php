@@ -13,6 +13,7 @@ use App\Models\Purchase;
 use App\Models\User;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
@@ -302,5 +303,20 @@ class DeleteAccountTest extends TestCase
 
         $this->assertDatabaseMissing('users', ['id' => $user->id]);
         $this->assertGuest();
+    }
+
+    public function test_deleting_the_account_removes_its_password_reset_request_only(): void
+    {
+        $user = $this->userWithKnownPassword();
+        $other = User::factory()->create();
+        Password::createToken($user);
+        Password::createToken($other);
+
+        Livewire::actingAs($user)->test(DeleteAccount::class)
+            ->set('password', self::PASSWORD)
+            ->call('delete');
+
+        $this->assertDatabaseMissing('password_reset_tokens', ['email' => $user->email]);
+        $this->assertDatabaseHas('password_reset_tokens', ['email' => $other->email]);
     }
 }

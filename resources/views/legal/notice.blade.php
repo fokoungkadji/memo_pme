@@ -16,10 +16,7 @@
     </p>
 
     <h2>Contact</h2>
-    <p>
-        Par courrier, à l’attention de {{ config('legal.publisher.name') }}, projet {{ config('app.name') }}&nbsp;:
-        {{ config('legal.contact_address') }}.
-    </p>
+    <p>Par email, au sujet du projet {{ config('app.name') }}&nbsp;: <a href="mailto:{{ config('legal.contact_email') }}" class="link">{{ config('legal.contact_email') }}</a>.</p>
 
     <h2>Vendeur affiché sur les offres et les factures</h2>
     <p>

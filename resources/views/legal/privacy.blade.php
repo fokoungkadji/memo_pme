@@ -4,8 +4,8 @@
 
     <h2>Responsable du traitement et contact</h2>
     <p>
-        {{ config('legal.publisher.name') }}, {{ config('legal.publisher.quality') }}. Contact par courrier, à l’attention de
-        {{ config('legal.publisher.name') }}, projet {{ config('app.name') }}&nbsp;: {{ config('legal.contact_address') }}.
+        {{ config('legal.publisher.name') }}, {{ config('legal.publisher.quality') }}. Contact par email&nbsp;:
+        <a href="mailto:{{ config('legal.contact_email') }}" class="link">{{ config('legal.contact_email') }}</a>.
     </p>
 
     <h2>Données enregistrées</h2>
@@ -75,13 +75,12 @@
     </ul>
 
     <h2>Suppression du compte</h2>
-    <p>Depuis la page Profil, avec votre mot de passe. Sont effacés&nbsp;: le compte, l’adresse de facturation, les documents et leurs fichiers, les conversations, les sessions et les jetons d’API.</p>
+    <p>Depuis la page Profil, avec votre mot de passe. Sont effacés&nbsp;: le compte, l’adresse de facturation, les documents et leurs fichiers, les conversations, les sessions, les jetons d’API et les demandes de réinitialisation du mot de passe.</p>
     <p>Restent&nbsp;:</p>
     <ul>
         <li>les factures, avec votre nom, votre email et les informations de facturation qu’elles portent&nbsp;;</li>
         <li>les achats et le suivi de l’IA, qui ne sont plus rattachés à un compte&nbsp;;</li>
-        <li>le journal, détaché du compte et sans les titres de vos documents, mais avec l’adresse IP jusqu’à sa purge&nbsp;;</li>
-        <li>si vous avez demandé une réinitialisation de mot de passe sans l’utiliser, votre adresse email dans la table de ces demandes.</li>
+        <li>le journal, détaché du compte et sans les titres de vos documents, mais avec l’adresse IP jusqu’à sa purge.</li>
     </ul>
     <p>Supprimer un document ne modifie pas les anciennes réponses qui le reprenaient&nbsp;: supprimez la conversation pour les effacer.</p>
 
@@ -89,7 +88,7 @@
     <p>
         Vous disposez des droits d’accès, de rectification, d’effacement, de limitation, d’opposition et de portabilité de vos
         données. Vous pouvez déjà modifier votre profil et supprimer vos documents, vos conversations ou votre compte. Il n’existe
-        pas d’export automatique&nbsp;: pour toute autre demande, écrivez à l’adresse ci-dessus. Une réponse vous est due sous un mois.
+        pas d’export automatique&nbsp;: pour toute autre demande, écrivez à l’adresse email ci-dessus. Une réponse vous est due sous un mois.
     </p>
     <p>
         Vous pouvez aussi adresser une réclamation à la CNIL (Commission nationale de l’informatique et des libertés),

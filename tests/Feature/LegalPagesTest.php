@@ -82,19 +82,25 @@ class LegalPagesTest extends TestCase
     }
 
     #[DataProvider('pages')]
-    public function test_no_email_address_is_published(string $route, string $title): void
+    public function test_the_only_email_address_published_is_the_project_contact(string $route, string $title): void
     {
         $text = $this->visibleText($this->get(route($route))->assertOk());
+        preg_match_all('/[\w.+-]+@[\w-]+(\.[\w-]+)+/u', $text, $matches);
 
         $this->assertStringContainsString($title, $text);
-        $this->assertDoesNotMatchRegularExpression('/[\w.+-]+@[\w-]+\.\w+/u', $text);
+        $this->assertSame([], array_values(array_diff($matches[0], [config('legal.contact_email')])));
     }
 
-    public function test_the_privacy_policy_gives_the_configured_contact_address(): void
+    public function test_the_notice_and_the_privacy_policy_give_the_configured_contact_email_and_no_postal_one(): void
     {
-        config()->set('legal.contact_address', 'Adresse d’essai');
+        config()->set('legal.contact_email', 'contact-essai@example.test');
 
-        $this->get(route('legal.privacy'))->assertOk()->assertSee('Adresse d’essai');
+        foreach (['legal.notice', 'legal.privacy'] as $route) {
+            $this->get(route($route))
+                ->assertOk()
+                ->assertSee('href="mailto:contact-essai@example.test"', false)
+                ->assertDontSee('courrier');
+        }
     }
 
     public function test_the_privacy_policy_states_the_real_processing(): void
