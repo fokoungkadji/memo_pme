@@ -23,6 +23,7 @@
  * --set=clé=valeur[,clé=valeur] change un réglage ai.rag.* pour cette mesure (jamais le .env). Les réglages
  * du découpage (chunk_*) imposent une nouvelle indexation : --keep est refusé s'ils diffèrent de la base.
  * --questions : all (défaut), tuning (sans les questions gardées à part), holdout, ou une liste d'ids.
+ * --corpus=DOSSIER (documents/, sources/, questions.json) : un autre corpus que demo/corpus (tâche 25.3).
  * Sortie : results/e2e-<label>.json, écrit après chaque essai (une mesure coupée garde ses essais).
  */
 
@@ -47,12 +48,12 @@ require __DIR__.'/autoload.php';
 const EMAIL = 'e2e-eval@example.test';
 const INDEX_SETTINGS = ['ai.rag.chunk_characters', 'ai.rag.chunk_max_characters', 'ai.rag.chunk_overlap_characters', 'ai.embeddings.model'];
 
-$options = ['label' => 'e2e', 'db' => 'test_rag_eval', 'questions' => 'all', 'runs' => '5', 'keep' => false, 'mode' => 'answers', 'set' => ''];
+$options = ['label' => 'e2e', 'db' => 'test_rag_eval', 'questions' => 'all', 'runs' => '5', 'keep' => false, 'mode' => 'answers', 'set' => '', 'corpus' => ''];
 
 foreach (array_slice($argv, 1) as $argument) {
     if ($argument === '--keep') {
         $options['keep'] = true;
-    } elseif (preg_match('/^--(label|db|questions|runs|mode|set)=(.*)$/', $argument, $found) === 1) {
+    } elseif (preg_match('/^--(label|db|questions|runs|mode|set|corpus)=(.*)$/', $argument, $found) === 1) {
         $options[$found[1]] = $found[2];
     } else {
         fwrite(STDERR, "Option inconnue : {$argument}\n");
@@ -84,9 +85,11 @@ $overrides = applyOverrides($options['set']);
 
 $root = dirname(__DIR__, 2);
 @mkdir(__DIR__.'/results', 0775, true);
-$set = QuestionSet::load($root.'/demo/corpus/questions.json');
+$corpus = $options['corpus'] === '' ? $root.'/demo/corpus' : rtrim($options['corpus'], '/');
+$set = QuestionSet::load($corpus.'/questions.json');
 $questions = selectQuestions($set, $options['questions']);
 $indexSettings = array_combine(INDEX_SETTINGS, array_map(fn (string $key): mixed => config($key), INDEX_SETTINGS));
+$indexSettings['corpus'] = realpath($corpus);
 $markerPath = __DIR__.'/results/.index-'.$options['db'].'.json';
 
 $user = null;
@@ -105,7 +108,7 @@ if ($options['keep']) {
 if ($user === null) {
     @unlink($markerPath);
     $started = microtime(true);
-    $user = CorpusLoader::load($root, EMAIL, fn (string $line) => print $line.PHP_EOL);
+    $user = CorpusLoader::load($corpus, EMAIL, fn (string $line) => print $line.PHP_EOL);
     file_put_contents($markerPath, json_encode($indexSettings));
     printf("Indexation : %.1f s, %d morceaux.\n", microtime(true) - $started, DB::table('document_chunks')->count());
 }
@@ -113,6 +116,7 @@ if ($user === null) {
 $output = __DIR__.'/results/e2e-'.$options['label'].'.json';
 $meta = [
     'label' => $options['label'],
+    'corpus' => $corpus,
     'mode' => $options['mode'],
     'generated' => date('c'),
     'model' => config('ai.llm.model'),

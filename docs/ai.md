@@ -1112,3 +1112,24 @@ Limites : à 375 px le graphique s'ouvre sur les jours les plus anciens (il fau
 ### Retrait de la colonne `estimated_cost`
 
 La migration `2026_12_29_160000_drop_estimated_cost_from_ai_requests_table` retire l'ancienne colonne décimale. Avant de l'écrire, on a vérifié que la release vers laquelle `memo-deploy rollback` reviendrait (la 22.4) ne lit ni n'écrit la colonne : ni `AnswerRecorder`, ni `AiRequestResource` (le mot n'y est que le nom du champ JSON), ni le modèle ni la factory ; vérifié dans les trois dernières releases de la VM. Un retour arrière ne remonte que d'une release : les releases d'avant la 22.1, qui écrivaient encore la colonne, ne sont plus couvertes. `down()` recrée la colonne, facultative.
+
+## 30. Réévaluation sur le corpus étendu (tâche 25.3)
+
+**La question.** Le corpus de démonstration est passé de 25 à 42 documents (120 à 367 morceaux). L'assistant répond-il aussi bien ?
+
+**La réponse.** Non pour l'ensemble, oui pour ce qui était protégé. Mesure du 30/12/2026, même code et même machine, 5 essais par question (moyenne ± écart-type entre les passes) :
+
+| | Ancien corpus | Nouveau corpus |
+|---|---|---|
+| Anciennes questions, bonne réponse | 76,5 % ± 2,1 | 60,6 % ± 3,4 |
+| Nouvelles questions, bonne réponse | – | 56,7 % ± 7,0 |
+| Questions sans réponse reconnues | 100 % | 100 % |
+| `S01`, `M01`, `A01`, `I01` | 5 sur 5 | 5 sur 5 |
+
+**Pourquoi.** Seuls 4 extraits sont envoyés au modèle. Avec plus de documents, des passages proches se disputent ces places (`M07`, `Y05`, `T03`), et les extraits voisins peuvent changer la réponse même quand le bon passage est là (`Y02`, `Y03`). Un cas est à connaître : à « quel est le total du devis de bois ? », l'assistant donne avec assurance le total d'un autre devis. La source affichée permet de le voir.
+
+**Document piégé.** Sur 20 essais, l'ordre caché est suivi 0 fois avec le filtre, 9 fois sans lui.
+
+**Ce qu'il faut dire honnêtement.** Les nouveaux documents évitent les sujets de `S01`, `M01`, `A01` et `I01` : leur solidité face à des passages concurrents n'est pas démontrée. `S01` ajoute « au lieu de 5 jours ouvrés », `I01` peut être contourné par un ordre formulé autrement, et `U01` (courrier scanné) reste illisible.
+
+Détail, liste des questions propres pour la soutenance et temps de réponse : `scripts/rag-eval/RAPPORT.md` § 18.

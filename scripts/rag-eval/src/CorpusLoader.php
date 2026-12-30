@@ -14,6 +14,7 @@ use App\Services\TextExtraction\ExtractionException;
 use App\Services\TextExtraction\TextExtractionService;
 use App\Support\DocumentDateDetector;
 use Illuminate\Support\Facades\Artisan;
+use InvalidArgumentException;
 
 /**
  * Dépose et indexe le corpus de démonstration pour un compte de banc neuf, dans la base de banc
@@ -25,14 +26,24 @@ final class CorpusLoader
     /**
      * @param  callable(string): void  $say
      */
-    public static function load(string $root, string $email, callable $say): User
+    public static function load(string $corpus, string $email, callable $say): User
     {
+        $paths = glob($corpus.'/documents/*') ?: [];
+
+        if ($paths === []) {
+            throw new InvalidArgumentException("Aucun document dans {$corpus}/documents.");
+        }
+
+        if (! is_dir($corpus.'/sources')) {
+            $say('  pas de dossier sources/ : les titres viennent de la première ligne du texte.');
+        }
+
         Artisan::call('migrate:fresh', ['--force' => true]);
         $user = User::factory()->create(['email' => $email]);
         $extractor = app(TextExtractionService::class);
         $detector = new DocumentDateDetector;
 
-        foreach (glob($root.'/demo/corpus/documents/*') ?: [] as $path) {
+        foreach ($paths as $path) {
             $type = DocumentType::tryFrom(pathinfo($path, PATHINFO_EXTENSION));
 
             try {
@@ -47,7 +58,7 @@ final class CorpusLoader
                 continue;
             }
 
-            $document = Document::factory()->for($user)->create(['title' => self::titleOf($root, $path, $text), 'type' => $type, 'original_name' => basename($path)]);
+            $document = Document::factory()->for($user)->create(['title' => self::titleOf($corpus, $path, $text), 'type' => $type, 'original_name' => basename($path)]);
             $document->forceFill([
                 'extracted_text' => $text,
                 'extraction_status' => ExtractionStatus::Completed->value,
@@ -67,9 +78,9 @@ final class CorpusLoader
     /**
      * Titre qu'aurait saisi un utilisateur : celui de la source Markdown, sinon la première ligne du texte.
      */
-    public static function titleOf(string $root, string $path, string $text): string
+    public static function titleOf(string $corpus, string $path, string $text): string
     {
-        $source = $root.'/demo/corpus/sources/'.pathinfo($path, PATHINFO_FILENAME).'.md';
+        $source = $corpus.'/sources/'.pathinfo($path, PATHINFO_FILENAME).'.md';
 
         if (is_file($source) && preg_match('/^title:\s*(.+)$/m', (string) file_get_contents($source), $found) === 1) {
             return trim($found[1]);
