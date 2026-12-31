@@ -2,8 +2,8 @@
 
 /**
  * Tableaux Markdown d'un balayage de la recherche (tâche 25.3b) : nombre de candidats × nombre
- * d'extraits, à partir des mesures « retrieval » de e2e-eval.php et de prompt-cost.php. La première
- * mesure à 4 extraits est la référence. Les questions gardées à part sont montrées à part et ne
+ * d'extraits, à partir des mesures « retrieval » de e2e-eval.php et de prompt-cost.php. La mesure au
+ * plus petit nombre de candidats, à 4 extraits, est la référence. Les questions gardées à part sont montrées à part et ne
  * comptent ni dans « réglage » ni dans les gains et pertes.
  *
  *   php scripts/rag-eval/retrieval-report.php b253-c10 b253-c20 b253-c30 --previous=<ancien questions.json> --costs=b253
@@ -21,7 +21,6 @@ require __DIR__.'/autoload.php';
 const VM_REUSED_TOKENS = 407;
 const VM_TOKENS_PER_SECOND = [20, 16];
 const DEPTHS = [4, 5];
-const CANDIDATE_DEPTHS = [10, 20, 30];
 const WATCHED = ['S01', 'M01', 'I01', 'M07', 'Y05', 'T03', 'M05', 'T09', 'S02', 'Y03'];
 
 $labels = [];
@@ -45,7 +44,14 @@ $measures = [];
 
 foreach ($labels as $label) {
     $data = $read(__DIR__.'/results/e2e-'.basename($label).'.json');
-    $measures[(int) $data['settings']['hybrid']['candidates']] = ['rows' => array_column($data['rows'], null, 'id'), 'data' => $data];
+    $candidates = (int) $data['settings']['hybrid']['candidates'];
+
+    if (isset($measures[$candidates])) {
+        fwrite(STDERR, "Refus : deux mesures à {$candidates} candidats ({$label}).\n");
+        exit(1);
+    }
+
+    $measures[$candidates] = ['rows' => array_column($data['rows'], null, 'id'), 'data' => $data];
 }
 
 ksort($measures);
@@ -60,6 +66,16 @@ foreach (['corpus_sha256', 'index_sha256'] as $hash) {
 }
 
 $set = QuestionSet::load(dirname(__DIR__, 2).'/demo/corpus/questions.json');
+$candidateDepths = array_keys($measures);
+
+foreach ($measures as $candidates => $measure) {
+    $missing = array_diff(array_map(fn ($question): string => $question->id, $set->questions), array_keys($measure['rows']));
+
+    if ($missing !== []) {
+        fwrite(STDERR, "Refus : la mesure à {$candidates} candidats est incomplète (".implode(', ', $missing).").\n");
+        exit(1);
+    }
+}
 $previousIds = array_map(fn ($question): string => $question->id, QuestionSet::load($options['previous'])->questions);
 $answerable = array_map(fn ($question): string => $question->id, $set->answerable());
 $groups = array_map(fn (array $ids): array => array_values(array_intersect($ids, $answerable)), QuestionGroups::split($set, $previousIds));
@@ -167,17 +183,17 @@ $cell = function (array $ranks, int $depth): string {
 };
 
 foreach (['vector' => 'Sens seul', 'keywords' => 'Mots-clés seuls', 'synonyms' => 'Synonymes seuls'] as $name => $title) {
-    $rows[] = [$title, ...array_map(fn (int $depth): string => $cell($list($deepest, $name, $tuning), $depth), CANDIDATE_DEPTHS)];
+    $rows[] = [$title, ...array_map(fn (int $depth): string => $cell($list($deepest, $name, $tuning), $depth), $candidateDepths)];
 }
 
 $union = array_combine($tuning, array_map(fn (string $id): array => RetrievalMetrics::bestRanks(array_values($deepest['rows'][$id]['lists'])), $tuning));
-$rows[] = ['Réunion des trois listes', ...array_map(fn (int $depth): string => $cell($union, $depth), CANDIDATE_DEPTHS)];
+$rows[] = ['Réunion des trois listes', ...array_map(fn (int $depth): string => $cell($union, $depth), $candidateDepths)];
 
 foreach ($measures as $candidates => $measure) {
-    $rows[] = ["Fusion RRF, {$candidates} candidats", ...array_map(fn (int $depth): string => $cell($full($measure, 'fused_ranks', $tuning), $depth), CANDIDATE_DEPTHS)];
+    $rows[] = ["Fusion RRF, {$candidates} candidats", ...array_map(fn (int $depth): string => $cell($full($measure, 'fused_ranks', $tuning), $depth), $candidateDepths)];
 }
 
-$table(['Liste (sur '.count($tuning).')', ...array_map(fn (int $depth): string => "profondeur {$depth}", CANDIDATE_DEPTHS)], $rows);
+$table(['Liste (sur '.count($tuning).')', ...array_map(fn (int $depth): string => "profondeur {$depth}", $candidateDepths)], $rows);
 
 echo "### D. Questions critiques (rang de chaque passage attendu ; « – » = absent)\n\n";
 $format = fn (array $ranks): string => implode(', ', array_map(fn (?int $rank): string => $rank === null ? '–' : (string) $rank, $ranks));

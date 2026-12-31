@@ -287,10 +287,22 @@ function conditions(string $corpus): array
     return [
         'php' => PHP_VERSION,
         'mariadb' => (string) DB::selectOne('SELECT VERSION() AS v')->v,
-        'ollama' => Http::timeout(5)->get(rtrim((string) config('ai.embeddings.url'), '/').'/api/version')->json('version'),
-        'commit' => trim((string) shell_exec('git -C '.escapeshellarg(dirname(__DIR__, 2)).' rev-parse --short HEAD')),
+        'ollama' => ollamaVersion(),
+        'commit' => trim((string) shell_exec('git -C '.escapeshellarg(dirname(__DIR__, 2)).' describe --always --dirty')),
         'corpus_sha256' => hash('sha256', implode('', array_map(fn (string $file): string => basename($file).hash_file('sha256', $file), $files))),
         'index_sha256' => hash_final($index),
         'documents' => Document::query()->count(),
     ];
+}
+
+/**
+ * Simple information sur la mesure : un Ollama injoignable ne l'arrête pas.
+ */
+function ollamaVersion(): ?string
+{
+    try {
+        return Http::timeout(5)->get(rtrim((string) config('ai.embeddings.url'), '/').'/api/version')->json('version');
+    } catch (Throwable) {
+        return null;
+    }
 }

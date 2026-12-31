@@ -17,12 +17,16 @@ use App\Services\Rag\KeywordSearch;
 use App\Services\Rag\ReciprocalRankFusion;
 use App\Services\Rag\VectorSearch;
 use Closure;
+use InvalidArgumentException;
 use RuntimeException;
 
 /**
  * La recherche d'une question, étape par étape, avec les vraies classes (tâche 25.3b) : rang des
  * passages attendus dans chacune des trois listes, après la fusion RRF, puis parmi les extraits que
  * RagPromptBuilder enverrait vraiment pour chaque nombre d'extraits demandé. Temps en millisecondes.
+ *
+ * Le rang est cherché dans le contenu entier du morceau : un extrait que le prompt filtre ou raccourcit
+ * (hors budget) compte comme reçu.
  */
 final readonly class RetrievalProbe
 {
@@ -37,11 +41,18 @@ final readonly class RetrievalProbe
      * @param  list<int>  $topKs
      * @return array<string, mixed>
      *
+     * @throws InvalidArgumentException S'il y a moins de candidats que d'extraits : les listes ne seraient
+     *                                  plus celles de HybridChunkRetriever.
      * @throws RuntimeException Si la fusion refaite ici diffère de celle de HybridChunkRetriever.
      */
     public function probe(User $user, Question $question, array $topKs, int $repeats): array
     {
-        $candidates = max((int) config('ai.rag.hybrid.candidates'), ...$topKs);
+        $candidates = (int) config('ai.rag.hybrid.candidates');
+
+        if ($candidates < max($topKs)) {
+            throw new InvalidArgumentException("Il faut au moins autant de candidats ({$candidates}) que d'extraits (".max($topKs).').');
+        }
+
         [$vector, $embedMs] = $this->timed(fn (): array => $this->embedder->embed($question->text), 1);
         $lists = $this->lists($user, $question->text, $vector, $candidates);
         $fused = (new ReciprocalRankFusion((int) config('ai.rag.hybrid.rrf_k')))->fuse(array_values($lists), [

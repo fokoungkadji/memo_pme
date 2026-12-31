@@ -9,6 +9,7 @@ use App\Models\Document;
 use App\Models\DocumentChunk;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
+use InvalidArgumentException;
 use Scripts\RagEval\Question;
 use Scripts\RagEval\RetrievalProbe;
 use Tests\Feature\TruncatesTablesAfterEach;
@@ -78,6 +79,15 @@ class RetrievalProbeTest extends TestCase
         $this->probe();
 
         $this->assertSame(0, CreditReservation::query()->count());
+    }
+
+    public function test_it_refuses_fewer_candidates_than_extracts(): void
+    {
+        config(['ai.rag.hybrid.candidates' => 4]);
+
+        $this->expectException(InvalidArgumentException::class);
+
+        $this->probe();
     }
 
     /**

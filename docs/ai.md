@@ -1149,6 +1149,8 @@ Détail, liste des questions propres pour la soutenance et temps de réponse : 
 | 30 / 4 | 38 | 1 / 5 | 38 s | rejetée |
 | 30 / 5 | 38 | 1 / 5 | 45 s | rejetée |
 
+« Gagnée » ou « perdue » : une question qui reçoit au moins un passage attendu en plus ou en moins ; elle peut garder les autres.
+
 **Le constat principal.** Les bons passages sont trouvés (pour 45 questions sur 47 dans au moins une des trois listes de 10), mais la fusion les classe trop bas pour 4 d'entre elles. La piste d'évolution est un reclassement des passages (reranker), dont le temps devra être mesuré sur la VM ; elle n'a pas été essayée.
 
 **Limite connue, à éviter en démonstration.** À « quel est le total du devis de bois ? » (`T03`), l'assistant répond 4 440 €, tiré du devis de la boulangerie, au lieu de 8 623,20 €.

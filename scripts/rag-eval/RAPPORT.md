@@ -786,7 +786,7 @@ Critère : 5 essais sur 5 avec la bonne réponse et la bonne source, sans ancie
 
 ### Protocole
 
-Corpus actuel (41 documents lisibles, 367 morceaux, 64 questions), base `test_rag_eval`, MariaDB 13.1.2, Ollama 0.40 en local. Six configurations : 10, 20 ou 30 candidats par liste avant la fusion RRF, 4 ou 5 extraits envoyés. Les 7 questions gardées à part ne comptent ni dans le choix ni dans les gains et pertes. La référence (10 / 4) rejouée donne les rangs et les extraits de la 25.3.
+Corpus actuel (41 documents lisibles, 367 morceaux, 64 questions), base `test_rag_eval`, MariaDB 13.1.2, Ollama 0.40 en local. Six configurations : 10, 20 ou 30 candidats par liste avant la fusion RRF, 4 ou 5 extraits envoyés. Les 7 questions gardées à part ne comptent ni dans le choix ni dans les gains et pertes. La référence (10 / 4) rejouée donne les rangs et les extraits de la 25.3. Les mesures datent d'avant le commit du banc (`5fc65a5` plus les fichiers de cette tâche).
 
 ```bash
 for c in 10 20 30; do php scripts/rag-eval/e2e-eval.php --mode=retrieval --label=b253-c$c --keep --set=ai.rag.hybrid.candidates=$c; done
@@ -800,7 +800,7 @@ php scripts/rag-eval/hybrid-timing.php --db=test_rag_timing --volumes=1000,10000
 
 ### Les six configurations
 
-47 questions de réglage. Rappel : au moins un bon passage parmi les extraits envoyés. Tokens et lecture locale mesurés (médianes) ; les secondes sur la VM sont une **estimation** (début du prompt réutilisé, 407 tokens, puis 20 tokens/s).
+47 questions de réglage. Rappel : au moins un bon passage parmi les extraits envoyés. « Gagnée » ou « perdue » : au moins un passage attendu en plus ou en moins (M06 perdue garde l'un de ses passages), d'où des écarts avec les colonnes de rappel. Tokens et lecture locale mesurés (médianes) ; les secondes sur la VM sont une **estimation** (début du prompt réutilisé, 407 tokens, puis 20 tokens/s).
 
 | Candidats / extraits | Anciennes (34) | Réglage (47) | Tous les passages | MRR | Gagnées | Perdues | Tokens | VM, estimé | Verdict |
 |---|---|---|---|---|---|---|---|---|---|
