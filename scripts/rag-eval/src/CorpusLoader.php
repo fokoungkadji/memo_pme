@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\Rag\IndexingDispatcher;
 use App\Services\TextExtraction\ExtractionException;
 use App\Services\TextExtraction\TextExtractionService;
+use App\Support\DemoCorpus;
 use App\Support\DocumentDateDetector;
 use Illuminate\Support\Facades\Artisan;
 use InvalidArgumentException;
@@ -58,7 +59,7 @@ final class CorpusLoader
                 continue;
             }
 
-            $document = Document::factory()->for($user)->create(['title' => self::titleOf($corpus, $path, $text), 'type' => $type, 'original_name' => basename($path)]);
+            $document = Document::factory()->for($user)->create(['title' => DemoCorpus::titleOf($corpus, $path, $text), 'type' => $type, 'original_name' => basename($path)]);
             $document->forceFill([
                 'extracted_text' => $text,
                 'extraction_status' => ExtractionStatus::Completed->value,
@@ -73,19 +74,5 @@ final class CorpusLoader
         $say('Corpus indexé : '.Document::query()->whereNotNull('indexed_at')->count().' documents.');
 
         return $user;
-    }
-
-    /**
-     * Titre qu'aurait saisi un utilisateur : celui de la source Markdown, sinon la première ligne du texte.
-     */
-    public static function titleOf(string $corpus, string $path, string $text): string
-    {
-        $source = $corpus.'/sources/'.pathinfo($path, PATHINFO_FILENAME).'.md';
-
-        if (is_file($source) && preg_match('/^title:\s*(.+)$/m', (string) file_get_contents($source), $found) === 1) {
-            return trim($found[1]);
-        }
-
-        return mb_substr(trim(strtok($text, "\n") ?: basename($path)), 0, 120);
     }
 }
