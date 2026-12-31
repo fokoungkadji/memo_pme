@@ -9,7 +9,7 @@ use App\Support\NumberFormat;
 use Illuminate\Contracts\View\View;
 
 /**
- * Pages légales publiques (tâche 14.2). Les durées, prix et noms viennent de la
+ * Pages légales publiques. Les durées, prix et noms viennent de la
  * configuration et du code : la page ne peut pas diverger de ce que fait l'application.
  */
 class LegalController extends Controller

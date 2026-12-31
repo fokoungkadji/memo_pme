@@ -389,7 +389,7 @@ const paginationLinks = () => ({
  * Formulaire Livewire dont une soumission refusée par le serveur place le focus sur le premier champ en
  * erreur (`aria-invalid="true"`). Sans cela, le bouton de soumission perdait le focus quand Livewire
  * remplaçait le formulaire : il retombait sur <body> et un clavier devait retabuler depuis le haut de la page.
- * Le crochet n'écoute que la requête de cette soumission, puis s'arrête (tâche 22.6).
+ * Le crochet n'écoute que la requête de cette soumission, puis s'arrête.
  */
 const focusFirstInvalid = () => ({
     watchSubmit() {
@@ -745,8 +745,8 @@ const CONNECTION_MESSAGES = {
     server: 'Une erreur est survenue. Réessayez dans un instant.',
 };
 
-/** Au-delà, une requête Livewire est abandonnée : large, car une réponse du modèle local peut durer 45 à 90 s. */
-// Le chat (tâche 21.2) garde sa requête ouverte pendant toute la réponse : attente dans la file (90 s au plus), puis le modèle (150 s au plus).
+/** Au-delà, une requête Livewire est abandonnée. La page du chat a son propre délai, plus long. */
+// Le chat garde sa requête ouverte pendant toute la réponse : attente dans la file (90 s au plus), puis le modèle (150 s au plus par défaut, docs/ai.md § 20).
 const REQUEST_TIMEOUT_MS = 180000;
 const CHAT_REQUEST_TIMEOUT_MS = 450000;
 
@@ -822,7 +822,7 @@ document.addEventListener('livewire:init', () => {
 });
 
 /**
- * Page du chat (tâche 21.1) : défilement, saisie et verrou d'envoi.
+ * Page du chat (docs/ai.md § 20) : défilement, saisie et verrou d'envoi.
  *
  * - Défilement : la page suit le bas du fil tant que l'utilisateur est près du bas ; s'il remonte lire
  *   un ancien message, elle ne bouge plus et un bouton propose de revenir aux derniers messages.
@@ -871,7 +871,7 @@ const chatPage = () => ({
             this.scrollToBottom();
         }
 
-        // Tout ajout au fil (message, et plus tard texte reçu en direct) suit le bas si l'on y est.
+        // Tout ajout au fil (message, texte reçu en direct) suit le bas si l'on y est.
         this.observer = new MutationObserver(() => this.followLatest());
         this.observer.observe(this.$refs.log, { childList: true, subtree: true, characterData: true });
         // La réponse en direct (étapes, texte reçu mot par mot) fait aussi défiler la page quand on suit le bas.
@@ -1038,7 +1038,7 @@ const chatPage = () => ({
         }
     },
 
-    // --- Réponse en direct (tâche 21.2) ------------------------------------------------------
+    // --- Réponse en direct (docs/ai.md § 20) ------------------------------------------------------
 
     // Jeton propre à chaque envoi : « Arrêter » vise CETTE réponse, jamais la suivante ni celle d'un autre onglet.
     newToken() {
@@ -1140,7 +1140,7 @@ const chatPage = () => ({
         }
     },
 
-    // --- Historique des conversations (tâche 21.4) -------------------------------------------
+    // --- Historique des conversations (docs/ai.md § 24) -------------------------------------------
 
     get conversationsOpenState() {
         return this.conversationsOpen ? 'true' : 'false';
@@ -1275,7 +1275,7 @@ const chatPage = () => ({
 });
 
 /**
- * Liste des conversations (tâche 21.4) : annonces pour les lecteurs d'écran et « Afficher plus ». L'état du
+ * Liste des conversations (docs/ai.md § 24) : annonces pour les lecteurs d'écran et « Afficher plus ». L'état du
  * tiroir (mobile) est celui de `chatPage`, qui entoure la liste. Les textes passent par des attributs data-*.
  */
 const conversationList = () => ({
@@ -1307,7 +1307,7 @@ const conversationList = () => ({
         }
 
         // La racine de la liste est gardée AVANT l'attente : après la réponse de Livewire, la liste est redessinée et
-        // `$root` n'est plus fiable (même défaut qu'à la tâche 21.4).
+        // `$root` n'est plus fiable (comme toute référence Alpine après un `await`).
         const root = this.$root;
         const before = root.querySelectorAll('[data-conversation-row]').length;
 

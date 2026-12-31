@@ -9,11 +9,11 @@ use Carbon\CarbonImmutable;
 
 /**
  * Calcule le coût des requêtes IA dont le coût n'est pas encore calculé (`cost_status` NULL : lignes
- * enregistrées avant la tâche 22.1, ou calcul en panne). Utilisé par la commande `ai:compute-costs`.
+ * enregistrées avant le calcul du coût, ou calcul en panne). Utilisé par la commande `ai:compute-costs`.
  *
- * Règles (tâche 22.5) :
+ * Règles (docs/ai.md § 29) :
  * - le prix est celui en vigueur à la date de la requête ;
- * - la grille commence au déploiement de la 22.1 : une requête plus ancienne que la première ligne de son
+ * - la grille commence au déploiement du calcul du coût : une requête plus ancienne que la première ligne de son
  *   modèle n'a aucun prix « en vigueur » à sa date, elle reçoit la première ligne du modèle (la grille de
  *   départ), et le rapport les compte à part ;
  * - les tokens sont ceux lus dans la réponse de l'API ; la requête n'a gardé ni le prompt ni le texte, donc

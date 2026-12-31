@@ -11,7 +11,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Supprime une conversation de l'assistant (tâche 21.4).
+ * Supprime une conversation de l'assistant (docs/ai.md § 24).
  *
  * Disparaissent avec elle (cascade en base) : ses messages, les sources de ces messages. Restent :
  * les lignes `ai_requests` (sans texte, `message_id` à NULL, pour le suivi des coûts), les réservations

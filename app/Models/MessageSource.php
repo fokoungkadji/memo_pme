@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Un extrait envoyé au modèle pour une réponse (tâche 20.4). Aucun champ n'est assignable en
+ * Un extrait envoyé au modèle pour une réponse (docs/ai.md § 17). Aucun champ n'est assignable en
  * masse : seul `AnswerRecorder` écrit ces lignes. Le texte de l'extrait n'est JAMAIS copié ici :
  * on garde le titre du document (au moment de la réponse), le numéro de citation, les positions
  * et le score. `document_chunk_id` et `document_id` passent à NULL quand le morceau ou le document

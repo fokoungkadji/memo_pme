@@ -9,7 +9,7 @@ use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
 /**
- * Calcule le coût des requêtes IA qui n'en ont pas encore (tâche 22.5), au prix de la grille à la date de
+ * Calcule le coût des requêtes IA qui n'en ont pas encore (docs/ai.md § 29), au prix de la grille à la date de
  * chaque requête ; les requêtes plus anciennes que la grille reçoivent le prix de départ de leur modèle
  * (`--dry-run` en donne le nombre). Sûre à relancer : une ligne déjà calculée n'est jamais modifiée.
  * Le résumé ne contient ni compte, ni modèle, ni montant.

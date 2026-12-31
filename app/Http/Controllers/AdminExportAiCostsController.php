@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Gate;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * Export CSV de la page « Coûts IA » (tâche 22.4). Les critères viennent de l'adresse et sont lus par la
+ * Export CSV de la page « Coûts IA » (docs/ai.md § 28). Les critères viennent de l'adresse et sont lus par la
  * même classe que la page (`AiCostFilterReader`) : le fichier contient exactement ce que la page compte.
  *
  * Le Gate est redemandé ici en plus du middleware de la route. Le fichier contient des données personnelles

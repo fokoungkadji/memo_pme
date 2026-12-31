@@ -10,7 +10,7 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 /**
  * GET /api/v1/ai/history : les requêtes IA du propriétaire du jeton, les plus récentes
- * d'abord, une ligne par réponse de l'assistant (tâche 20.4).
+ * d'abord, une ligne par réponse de l'assistant (docs/api.md).
  */
 class AiHistoryController extends Controller
 {

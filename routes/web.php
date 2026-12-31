@@ -26,7 +26,7 @@ Route::middleware('throttle:60,1')->group(function (): void {
     // Page d'accueil publique : invités et connectés.
     Route::get('/', HomeController::class)->name('home');
 
-    // Pages légales (tâche 14.2) : publiques, sans session requise.
+    // Pages légales (docs/legal.md) : publiques, sans session requise.
     Route::controller(LegalController::class)->name('legal.')->group(function (): void {
         Route::get('/mentions-legales', 'notice')->name('notice');
         Route::get('/conditions-generales-de-vente', 'terms')->name('terms');
@@ -79,7 +79,7 @@ Route::middleware(['throttle:60,1', 'auth', 'auth.session', 'active', 'no-store'
             ->where('document', $documentId)
             ->name('documents.download');
 
-        // Crédits et paiement simulé (tâche 15).
+        // Requêtes et achats, paiement simulé.
         Route::get('/credits', Credits\CreditsPage::class)->name('credits.index');
         Route::get('/credits/paiement/{purchase}', Credits\Checkout::class)
             ->where('purchase', $documentId)
@@ -91,18 +91,18 @@ Route::middleware(['throttle:60,1', 'auth', 'auth.session', 'active', 'no-store'
             ->where('purchase', $documentId)
             ->name('credits.invoice.xml');
 
-        // Assistant (tâche 21) : une conversation neuve, ou une conversation existante (404 si elle
+        // Assistant (docs/ai.md § 20) : une conversation neuve, ou une conversation existante (404 si elle
         // n'appartient pas au compte). Le chat ne rend que les conversations de l'utilisateur connecté.
         Route::get('/assistant', Assistant\Chat::class)->name('assistant');
         Route::get('/assistant/{conversation}', Assistant\Chat::class)
             ->where('conversation', $documentId)
             ->name('assistant.conversation');
-        // Bouton « Arrêter » (tâche 21.2) : drapeau d'arrêt de la réponse en cours (limiteur nommé).
+        // Bouton « Arrêter » (docs/ai.md § 20) : drapeau d'arrêt de la réponse en cours (limiteur nommé).
         Route::post('/assistant/arret', StopAnswerController::class)
             ->middleware('throttle:assistant-stop')
             ->name('assistant.stop');
 
-        // Espace d'administration (tâche 13) : administrateurs actifs seulement. Livewire
+        // Espace d'administration (docs/security.md § 6) : administrateurs actifs seulement. Livewire
         // rejoue `can:` sur ses requêtes, et chaque composant redemande le Gate (AuthorizesAdmin).
         Route::middleware('can:access-admin')->prefix('administration')->name('admin.')->group(function () use ($documentId): void {
             Route::get('/', Admin\Dashboard::class)->name('index');
@@ -123,7 +123,7 @@ Route::middleware(['throttle:60,1', 'auth', 'auth.session', 'active', 'no-store'
                 ->name('purchases.invoice.xml');
             Route::get('/tarifs-ia', Admin\AiPricingIndex::class)->name('ai-pricing.index');
             Route::get('/couts-ia', Admin\AiCostIndex::class)->name('ai-costs.index');
-            // Export CSV des coûts IA (tâche 22.4) : données personnelles, limite de débit propre et journal.
+            // Export CSV des coûts IA (docs/security.md § 16) : données personnelles, limite de débit propre et journal.
             Route::get('/couts-ia/export', AdminExportAiCostsController::class)
                 ->middleware('throttle:ai-cost-export')
                 ->name('ai-costs.export');

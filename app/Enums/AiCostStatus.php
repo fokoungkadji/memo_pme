@@ -3,8 +3,8 @@
 namespace App\Enums;
 
 /**
- * État du coût estimé d'une requête IA (tâche 22.1). Colonne `ai_requests.cost_status` ; NULL tant que
- * le coût n'a pas été calculé (lignes antérieures à la tâche, ou calcul en panne).
+ * État du coût estimé d'une requête IA (docs/ai.md § 26). Colonne `ai_requests.cost_status` ; NULL tant que
+ * le coût n'a pas été calculé (lignes antérieures au calcul du coût, ou calcul en panne).
  *
  * Le coût affiché est celui de la génération seulement : les embeddings ne sont pas comptés.
  */

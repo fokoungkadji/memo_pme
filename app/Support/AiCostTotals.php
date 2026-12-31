@@ -3,7 +3,7 @@
 namespace App\Support;
 
 /**
- * Totaux d'un ensemble de requêtes IA (tâche 22.3). `costMicros` ne compte QUE les coûts connus :
+ * Totaux d'un ensemble de requêtes IA (docs/ai.md § 27). `costMicros` ne compte QUE les coûts connus :
  * une requête sans coût (`withoutCost`) n'y vaut jamais 0, elle est comptée à part pour que le total
  * ne soit pas présenté comme complet. `estimatedCost` : requêtes dont le coût vient de tokens estimés.
  */

@@ -6,7 +6,7 @@ use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 
 /**
- * Date d'un document, trouvée au début de son texte extrait (tâche 20.3) : en-tête
+ * Date d'un document, trouvée au début de son texte extrait (docs/ai.md § 16) : en-tête
  * « Valmorin, le 9 mars 2026 », « Version 2.0 du 15 septembre 2025 », « Date : 16/02/2026 »…
  *
  * Seuls les SCAN_CHARACTERS premiers caractères sont lus : la date d'un courrier, d'une note ou

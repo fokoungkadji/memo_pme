@@ -52,7 +52,7 @@ use Throwable;
 
 /**
  * Page du chat de l'assistant : le fil d'une conversation, la zone de saisie et la réponse en direct
- * (tâches 21.1 et 21.2).
+ * (docs/ai.md § 20).
  *
  * Tout passe par `AskQuestion` (validation, limite de débit, crédits, réservation, enregistrement) :
  * la page ne fait que lire ses événements et les montrer. Pendant l'action `send()`, la requête
@@ -109,7 +109,7 @@ class Chat extends Component
     public string $question = '';
 
     /**
-     * Le refus est une erreur de crédits : le message est suivi d'un lien vers la page Crédits.
+     * Le refus est une erreur de crédits : le message est suivi d'un lien vers la page « Requêtes et achats ».
      */
     #[Locked]
     public bool $needsCredits = false;
@@ -239,7 +239,7 @@ class Chat extends Component
                 report($exception);
             }
 
-            // La conversation vient d'être créée ou remonte en tête de la liste (tâche 21.4).
+            // La conversation vient d'être créée ou remonte en tête de la liste (docs/ai.md § 24).
             if ($this->conversationId !== null) {
                 $this->dispatch('conversation-updated');
             }

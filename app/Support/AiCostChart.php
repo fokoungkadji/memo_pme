@@ -5,7 +5,7 @@ namespace App\Support;
 use App\Enums\CostChartMetric;
 
 /**
- * Géométrie du graphique par jour de la page « Coûts IA » (tâche 22.4), calculée côté serveur : la vue
+ * Géométrie du graphique par jour de la page « Coûts IA » (docs/ai.md § 28), calculée côté serveur : la vue
  * dessine un SVG à partir de ces nombres, sans JavaScript ni style en ligne (la CSP les bloque).
  *
  * Une barre par jour qui a des requêtes (un jour sans requête garde sa place, sans barre). Mesure « coût » :

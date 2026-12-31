@@ -171,7 +171,7 @@ class CheckAi extends Command
     }
 
     /**
-     * Le modèle de génération configuré a-t-il un prix en vigueur dans la grille (tâche 22.1) ? Sans prix,
+     * Le modèle de génération configuré a-t-il un prix en vigueur dans la grille (docs/ai.md § 26) ? Sans prix,
      * les réponses fonctionnent mais leur coût reste vide : une ligne d'information, jamais un échec.
      * Lecture de la base seulement (aucun appel à l'IA, même sans --quick).
      */

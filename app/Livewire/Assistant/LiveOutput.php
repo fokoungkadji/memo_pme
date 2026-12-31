@@ -6,7 +6,7 @@ use App\Http\Middleware\SecurityHeaders;
 use Livewire\Component;
 
 /**
- * Envoi de la réponse au navigateur pendant qu'elle se construit (tâche 21.2, `wire:stream`).
+ * Envoi de la réponse au navigateur pendant qu'elle se construit (`wire:stream`, docs/ai.md § 20).
  *
  * Seul endroit qui appelle `Component::stream()` : Livewire écrit alors la réponse HTTP au fil de
  * l'eau (`echo`, `ob_flush()`, `flush()`), ce que les tests ne veulent pas voir sur la sortie standard.

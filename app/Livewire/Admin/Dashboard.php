@@ -13,7 +13,7 @@ use Livewire\Component;
 
 /**
  * Tableau de bord de l'administration : statistiques globales. Le coût IA des 30 derniers jours est
- * celui de la page « Coûts IA » ouverte sans filtre. Les achats viennent de la tâche 15.
+ * celui de la page « Coûts IA » ouverte sans filtre.
  */
 #[Layout('components.layouts.app')]
 #[Title('Administration')]

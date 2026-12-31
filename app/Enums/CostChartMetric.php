@@ -3,7 +3,7 @@
 namespace App\Enums;
 
 /**
- * Mesure du graphique par jour de la page « Coûts IA » (tâche 22.4). La valeur est celle du paramètre
+ * Mesure du graphique par jour de la page « Coûts IA » (docs/ai.md § 28). La valeur est celle du paramètre
  * d'adresse `mesure`.
  */
 enum CostChartMetric: string
