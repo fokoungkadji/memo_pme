@@ -779,3 +779,71 @@ Critère : 5 essais sur 5 avec la bonne réponse et la bonne source, sans ancie
 - `I01` : le filtre est une défense en plus ; un ordre formulé autrement peut passer (`docs/security.md` § 17).
 - `U01` : le courrier scanné n'a pas de texte (pas de lecture optique) ; la réponse est toujours « je ne trouve pas ».
 - Cinq passes, à température 0,2, sur un corpus fictif : les petits écarts sont du bruit. Aucun réglage n'a été modifié.
+
+## 19. Candidats avant fusion et nombre d'extraits (tâche 25.3b, 31/12/2026)
+
+**Décision : rien ne change (10 candidats, 4 extraits).** Seule la recherche a été mesurée ; la mesure de bout en bout n'a pas été lancée.
+
+### Protocole
+
+Corpus actuel (41 documents lisibles, 367 morceaux, 64 questions), base `test_rag_eval`, MariaDB 13.1.2, Ollama 0.40 en local. Six configurations : 10, 20 ou 30 candidats par liste avant la fusion RRF, 4 ou 5 extraits envoyés. Les 7 questions gardées à part ne comptent ni dans le choix ni dans les gains et pertes. La référence (10 / 4) rejouée donne les rangs et les extraits de la 25.3.
+
+```bash
+for c in 10 20 30; do php scripts/rag-eval/e2e-eval.php --mode=retrieval --label=b253-c$c --keep --set=ai.rag.hybrid.candidates=$c; done
+php scripts/rag-eval/prompt-cost.php b253-c10 b253-c20 b253-c30 --label=b253
+git show 8232d04:demo/corpus/questions.json > /tmp/questions-avant-25-2.json
+php scripts/rag-eval/retrieval-report.php b253-c10 b253-c20 b253-c30 --previous=/tmp/questions-avant-25-2.json --costs=b253
+php scripts/rag-eval/hybrid-timing.php --db=test_rag_timing --volumes=1000,10000,50000 --candidates=10,20,30 --label=b253
+```
+
+(`--keep` suppose la base déjà indexée avec ce corpus ; sans lui à la première passe, elle est rechargée.)
+
+### Les six configurations
+
+47 questions de réglage. Rappel : au moins un bon passage parmi les extraits envoyés. Tokens et lecture locale mesurés (médianes) ; les secondes sur la VM sont une **estimation** (début du prompt réutilisé, 407 tokens, puis 20 tokens/s).
+
+| Candidats / extraits | Anciennes (34) | Réglage (47) | Tous les passages | MRR | Gagnées | Perdues | Tokens | VM, estimé | Verdict |
+|---|---|---|---|---|---|---|---|---|---|
+| **10 / 4** | 29 (85,3 %) | 41 (87,2 %) | 38 | 0,694 | – | – | 1 166 | 38 s | **gardée** |
+| 10 / 5 | 30 (88,2 %) | 42 (89,4 %) | 39 | 0,694 | T03 | aucune | 1 320 | 46 s | rejetée : une seule question, environ 8 s de plus sur chaque réponse, sous le seuil de deux |
+| 20 / 4 | 27 (79,4 %) | 39 (83,0 %) | 34 | 0,668 | M05 | M06, T02, T04, T08 | 1 166 | 38 s | rejetée : 4 questions perdues |
+| 20 / 5 | 28 (82,4 %) | 40 (85,1 %) | 35 | 0,668 | M05 | M06, T02, T08 | 1 330 | 46 s | rejetée : 3 questions perdues, plus lente |
+| 30 / 4 | 26 (76,5 %) | 38 (80,9 %) | 33 | 0,633 | M05 | M06, T02, T04, T05, T08 | 1 165 | 38 s | rejetée : 5 questions perdues |
+| 30 / 5 | 26 (76,5 %) | 38 (80,9 %) | 33 | 0,633 | M05 | M06, T02, T04, T05, T08 | 1 315 | 45 s | rejetée : 5 questions perdues, plus lente |
+
+Par catégorie, les tableaux portent l'essentiel de la perte : 9 sur 11 à 10 / 4, puis 6 à 20 candidats et 5 à 30.
+
+Le cinquième extrait coûte environ 160 tokens (mesuré), 3,2 à 3,8 s de lecture en local (mesuré), soit environ 8 s sur la VM à 20 tokens/s et 10 s à 16 (estimé). La réutilisation du début du prompt par Ollama fait gagner environ 6 s en local (17 s contre 23 s, 32 prompts).
+
+### Constat principal : les bons passages sont trouvés, la fusion les classe trop bas
+
+| Sur les 47 questions de réglage (au moins un bon passage) | Profondeur 10 | 20 | 30 |
+|---|---|---|---|
+| Sens seul | 34 | 39 | 39 |
+| Mots-clés seuls | 42 | 44 | 45 |
+| Synonymes seuls | 11 | 12 | 12 |
+| Réunion des trois listes | **45** | 47 | 47 |
+| Fusion RRF, 10 candidats | 44 | 45 | 45 |
+
+À 10 candidats, un bon passage est dans au moins une liste pour 45 questions sur 47, mais 41 seulement en reçoivent un dans les 4 extraits. Élargir les listes n'y change rien : la fusion par rang favorise alors des passages moyens présents dans plusieurs listes.
+
+**Piste d'évolution : un reclassement des passages (reranker)** sur la réunion des listes, à la place ou à la suite de la fusion. Au mieux 4 questions à gagner à 10 candidats. Non essayé : son temps devra être mesuré sur la VM (sans carte graphique) avant tout, ainsi que la mémoire qu'il demande à côté des deux modèles.
+
+### Questions critiques (rang après fusion)
+
+| Question | 10 cand. | 20 cand. | 30 cand. | Envoyée |
+|---|---|---|---|---|
+| S01 | 2 | 2 | 2 | toujours |
+| M01 (deux passages) | 3 et 1 | 3 et 1 | 3 et 1 | toujours |
+| I01 | 1 | 1 | 1 | toujours |
+| M07 (deux passages) | 16 et absent | 7 et absent | 7 et 40 | jamais |
+| Y05 | absent | 36 | 11 | jamais |
+| T03 | 5 | 10 | 10 | seulement en 10 / 5 |
+
+### Limites connues
+
+- **T03** (« quel est le total du devis de bois ? ») : l'assistant répond avec assurance 4 440 €, le total du devis de la boulangerie, au lieu de 8 623,20 €. **Ne pas poser cette question en démonstration.**
+- **Écart non expliqué avec la 20.2** : à 50 000 morceaux, la recherche hybride du gros compte prend environ 4 s en médiane (3,9 à 4,2 s selon le nombre de candidats), contre 1,7 s mesurées à la tâche 20.2. La cause n'a pas été cherchée. À 1 000 et 10 000 morceaux : environ 20 ms et 90 ms. Le nombre de candidats ne change pas ce temps de façon visible.
+- Recherche sur le corpus actuel : environ 10 ms en médiane, 16 à 21 ms au p95, pour les six configurations.
+- Temps pris sur un poste de travail avec d'autres programmes ouverts : indicatifs. Balayage non rejoué sur MariaDB 11.8 (aucun réglage ne change).
+- Rappel de la recherche seulement : aucune conclusion sur la justesse des réponses à 5 extraits.

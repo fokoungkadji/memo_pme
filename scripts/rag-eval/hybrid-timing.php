@@ -17,6 +17,8 @@
  *   EMBED_DIM=768 DB_PORT=3311 DB_USERNAME=root DB_PASSWORD=bench \
  *     php scripts/rag-eval/hybrid-timing.php --db=test_rag_eval --volumes=1000,10000,50000 --label=mariadb-11.8
  *
+ * --candidates=10,20,30 mesure chaque nombre de candidats avant fusion sur les mêmes tables (tâche 25.3b).
+ *
  * Sortie : scripts/rag-eval/results/hybrid-timing-<label>.json (non versionné).
  */
 
@@ -42,10 +44,10 @@ const SMALL_ACCOUNT_CHUNKS = 100;
 const OTHER_ACCOUNTS = 20;
 const INSERT_BATCH = 200;
 
-$options = ['db' => 'test_rag_eval', 'volumes' => '1000,10000,50000', 'label' => 'base'];
+$options = ['db' => 'test_rag_eval', 'volumes' => '1000,10000,50000', 'label' => 'base', 'candidates' => ''];
 
 foreach (array_slice($argv, 1) as $argument) {
-    if (preg_match('/^--(db|volumes|label)=(.+)$/', $argument, $found) === 1) {
+    if (preg_match('/^--(db|volumes|label|candidates)=(.+)$/', $argument, $found) === 1) {
         $options[$found[1]] = $found[2];
     }
 }
@@ -76,6 +78,9 @@ $vocabulary = corpusWords($root.'/demo/corpus');
 $questions = array_map(fn ($question): string => $question->text, QuestionSet::load($root.'/demo/corpus/questions.json')->questions);
 $dimensions = (int) config('ai.embeddings.dim');
 $version = (string) DB::selectOne('SELECT VERSION() AS v')->v;
+$candidateCounts = $options['candidates'] === ''
+    ? [(int) config('ai.rag.hybrid.candidates')]
+    : array_map('intval', explode(',', $options['candidates']));
 $results = ['label' => $options['label'], 'mariadb' => $version, 'volumes' => []];
 
 echo "MariaDB {$version}, ".count($vocabulary).' mots tirés du corpus, '.count($questions).' questions'.PHP_EOL;
@@ -85,27 +90,30 @@ foreach (array_map('intval', explode(',', $options['volumes'])) as $volume) {
     $started = microtime(true);
     $accounts = fillTables($volume, $vocabulary, $dimensions);
     $insertSeconds = microtime(true) - $started;
-    $row = ['volume' => $volume, 'insert_seconds' => round($insertSeconds, 1), 'accounts' => []];
+    foreach ($candidateCounts as $candidates) {
+        config(['ai.rag.hybrid.candidates' => $candidates]);
+        $row = ['volume' => $volume, 'candidates' => $candidates, 'insert_seconds' => round($insertSeconds, 1), 'accounts' => []];
 
-    foreach ($accounts as $name => $user) {
-        $row['accounts'][$name] = timeSearches($user, $questions, $dimensions);
-    }
+        foreach ($accounts as $name => $user) {
+            $row['accounts'][$name] = timeSearches($user, $questions, $dimensions);
+        }
 
-    $results['volumes'][] = $row;
-    printf("%6d morceaux (insertion %.0f s)\n", $volume, $insertSeconds);
+        $results['volumes'][] = $row;
+        printf("%6d morceaux, %d candidats (insertion %.0f s)\n", $volume, $candidates, $insertSeconds);
 
-    foreach ($row['accounts'] as $name => $timings) {
-        printf(
-            "  %-12s %6d morceaux  sens %6.1f ms (p95 %6.1f)  mots-clés %6.1f ms (p95 %6.1f)  hybride %6.1f ms (p95 %6.1f)\n",
-            $name,
-            $timings['chunks'],
-            $timings['vector']['median'],
-            $timings['vector']['p95'],
-            $timings['keywords']['median'],
-            $timings['keywords']['p95'],
-            $timings['hybrid']['median'],
-            $timings['hybrid']['p95'],
-        );
+        foreach ($row['accounts'] as $name => $timings) {
+            printf(
+                "  %-12s %6d morceaux  sens %6.1f ms (p95 %6.1f)  mots-clés %6.1f ms (p95 %6.1f)  hybride %6.1f ms (p95 %6.1f)\n",
+                $name,
+                $timings['chunks'],
+                $timings['vector']['median'],
+                $timings['vector']['p95'],
+                $timings['keywords']['median'],
+                $timings['keywords']['p95'],
+                $timings['hybrid']['median'],
+                $timings['hybrid']['p95'],
+            );
+        }
     }
 }
 
