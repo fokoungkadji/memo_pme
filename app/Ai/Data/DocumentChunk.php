@@ -3,7 +3,7 @@
 namespace App\Ai\Data;
 
 /**
- * Un morceau de document, prêt à être converti en vecteur (tâche 19).
+ * Un morceau de document, prêt à être converti en vecteur (docs/ai.md § 9).
  *
  * `content` est la copie exacte du texte d'origine entre `start` (inclus) et `end` (exclu),
  * en caractères : `mb_substr($texte, $start, $end - $start) === $content`. Ces positions

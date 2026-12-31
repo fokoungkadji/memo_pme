@@ -48,7 +48,7 @@ class KeywordSearch
     }
 
     /**
-     * Recherche par les seuls équivalents des termes de la question (SynonymLexicon, tâche 20.6),
+     * Recherche par les seuls équivalents des termes de la question (SynonymLexicon, docs/ai.md § 19),
      * une liste à part pour HybridChunkRetriever : mêlés aux mots de la question dans une même
      * requête, des équivalents fréquents (« facture », « gérant ») passaient devant les vrais
      * mots-clés. Aucune requête si la question n'a aucun terme connu.

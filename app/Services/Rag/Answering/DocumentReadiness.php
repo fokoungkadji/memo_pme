@@ -8,7 +8,7 @@ use App\Enums\NoSourcesReason;
 use App\Models\User;
 
 /**
- * Les documents d'un compte permettent-ils de chercher une réponse ? (tâche 20.5)
+ * Les documents d'un compte permettent-ils de chercher une réponse ? (docs/ai.md § 18)
  *
  * Une seule requête de comptage, avant l'embedding de la question : sans document prêt, inutile
  * d'appeler l'IA. « Prêt » = `indexed_at` renseigné, comme VectorSearch (un document en

@@ -7,7 +7,7 @@ use Illuminate\Container\Attributes\Config;
 
 /**
  * Découpe le texte extrait d'un document en morceaux d'environ `ai.rag.chunk_characters`
- * caractères, pour la recherche vectorielle (tâche 19). Aucun accès à la base ni à l'IA.
+ * caractères, pour la recherche (docs/ai.md § 9). Aucun accès à la base ni à l'IA.
  *
  * Un morceau est fait de pièces entières (phrases, lignes de tableau, éléments de liste,
  * mots : voir TextSegmenter), jamais plus long que `maxCharacters`. Les coupures préfèrent

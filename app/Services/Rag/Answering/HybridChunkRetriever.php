@@ -13,14 +13,14 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Recherche hybride (tâche 20.2) : `candidates` morceaux par le sens (VectorSearch) et autant
+ * Recherche hybride : `candidates` morceaux par le sens (VectorSearch) et autant
  * par les mots-clés (KeywordSearch), fusionnés par rang réciproque (RRF), sans doublon, puis les
  * `top_k` premiers. Les deux recherches filtrent par utilisateur dans leur propre requête.
  *
  * La recherche par mots-clés est un complément : sans mot-clé utilisable, avec un poids à 0 ou
  * en cas d'erreur SQL (journalisée sans la question ni le SQL), seule la recherche par le sens
  * compte, sans erreur pour l'utilisateur. Une erreur de la recherche par le sens, elle, remonte.
- * Mesures : scripts/rag-eval/RAPPORT.md, docs/ai.md (recherche hybride).
+ * Mesures : scripts/rag-eval/RAPPORT.md § 13, docs/ai.md § 15.
  */
 class HybridChunkRetriever implements ChunkRetriever
 {
@@ -64,7 +64,7 @@ class HybridChunkRetriever implements ChunkRetriever
     }
 
     /**
-     * Une recherche FULLTEXT (mots de la question ou leurs seuls synonymes, tâche 20.6) ;
+     * Une recherche FULLTEXT (mots de la question ou leurs seuls synonymes, docs/ai.md § 19) ;
      * un poids à 0 la saute.
      *
      * @param  Closure(): list<ChunkMatch>  $search

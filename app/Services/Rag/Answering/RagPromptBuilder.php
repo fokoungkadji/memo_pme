@@ -10,7 +10,7 @@ use Illuminate\Container\Attributes\Config;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Prompt envoyé au modèle (tâche 20.3) : un message système avec la consigne fixe PUIS les extraits
+ * Prompt envoyé au modèle (docs/ai.md § 16) : un message système avec la consigne fixe PUIS les extraits
  * numérotés (titre et date de leur document), et un message utilisateur avec un rappel des règles et
  * la question.
  *
@@ -97,7 +97,7 @@ class RagPromptBuilder implements PromptBuilder
     /**
      * Début du message système, identique octet pour octet à chaque question, pour tous les comptes :
      * la consigne fixe, rien de variable (ni extrait, ni date, ni nom). Ollama garde en mémoire le
-     * dernier prompt lu et ne relit pas un début identique token pour token (tâche 20.8) : tout ce
+     * dernier prompt lu et ne relit pas un début identique token pour token (docs/ai.md § 22) : tout ce
      * qui varie (extraits, rappel, question) doit venir APRÈS ce début, jamais avant.
      */
     public static function cacheablePrefix(): string

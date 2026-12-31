@@ -9,9 +9,8 @@ use Closure;
 use Generator;
 
 /**
- * Génère la réponse en flux à partir de `$context->prompt`. Aujourd'hui :
- * StreamingAnswerGenerator (file d'attente + modèle, sans enregistrement) ; tâche 20.4 :
- * enregistrement de la réponse, des sources et du coût.
+ * Génère la réponse en flux à partir de `$context->prompt` : StreamingAnswerGenerator (file
+ * d'attente + modèle). Il n'enregistre rien, AnswerRecorder s'en charge.
  *
  * Les erreurs d'attente (file pleine, attente trop longue) sont levées dès l'appel ; celles du
  * modèle, pendant la lecture. Arrêter la lecture (`break`) doit libérer la place dans la file.

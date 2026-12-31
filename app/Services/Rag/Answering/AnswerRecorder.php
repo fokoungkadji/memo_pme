@@ -21,8 +21,10 @@ use RuntimeException;
 use Throwable;
 
 /**
- * Enregistre une question et sa réponse (tâche 20.4) : la conversation, les deux messages, les
+ * Enregistre une question et sa réponse : la conversation, les deux messages, les
  * extraits envoyés au modèle (cités ou non), la requête IA et la ligne de journal `ai.request`.
+ *
+ * Détail : docs/ai.md § 17.
  *
  * Règles de confidentialité :
  * - le texte d'un extrait n'est JAMAIS recopié (titre, numéro, positions et distance seulement) ;
@@ -195,7 +197,7 @@ class AnswerRecorder
     }
 
     /**
-     * Le coût de la génération au prix en vigueur À CET INSTANT (tâche 22.1) : enregistré avec la
+     * Le coût de la génération au prix en vigueur À CET INSTANT (docs/ai.md § 26) : enregistré avec la
      * réponse, il ne change plus quand la grille change. Les colonnes `input_tokens` et `output_tokens`
      * ne contiennent que des tokens lus dans la réponse de l'API ; quand elle n'en a pas donné mais que
      * du texte est arrivé (réponse arrêtée ou coupée), le coût est estimé avec le prompt envoyé et le

@@ -3,7 +3,7 @@
 namespace App\Services\Rag\Answering;
 
 /**
- * Retire d'une réponse du modèle la structure du prompt qu'il a recopiée (tâche 20.7) : balises
+ * Retire d'une réponse du modèle la structure du prompt qu'il a recopiée : balises
  * `<extrait …>`, `</extrait>`, `<question>` (ou leur forme neutralisée `‹extrait …›`) et attributs
  * `n="2"`, `document="…"`, `date="…"` (avec ou sans le mot « extrait » devant).
  *
@@ -11,7 +11,7 @@ namespace App\Services\Rag\Answering;
  *  - toucher aux citations `[1]`, `[1][2]`, `[1, 2]`, `[1-3]` ;
  *  - toucher au code (blocs et code en ligne) ;
  *  - retirer une phrase de refus (« Je ne trouve pas d'information sur… »), même en fin de réponse :
- *    la mesure de la tâche 20.7 a montré que ce refus est souvent le doute du modèle sur une valeur
+ *    la mesure (docs/ai.md § 21) a montré que ce refus est souvent le doute du modèle sur une valeur
  *    fausse, et que le retirer ferait paraître sûre une réponse fausse ou cacherait un vrai manque ;
  *  - changer une réponse qui ne contient aucune de ces structures : elle est rendue telle quelle.
  *

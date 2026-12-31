@@ -3,7 +3,7 @@
 namespace App\Services\Rag;
 
 /**
- * Lexique d'équivalences générales du vocabulaire d'une PME (tâche 20.6), pour la recherche par
+ * Lexique d'équivalences générales du vocabulaire d'une PME, pour la recherche par
  * mots-clés : quand la question emploie un terme d'un groupe, les mots des autres termes du groupe
  * forment une requête FULLTEXT à part (KeywordSearch::searchSynonyms()), troisième liste de la fusion
  * de HybridChunkRetriever. La recherche par le sens n'est pas touchée et aucun appel au modèle n'est
@@ -12,7 +12,7 @@ namespace App\Services\Rag;
  * Les groupes sont des équivalences courantes (ressources humaines, frais, achats, informatique,
  * locaux), écrites sans partir des questions d'évaluation. Un terme est reconnu comme mot entier
  * (ou expression entière), sans tenir compte de la casse ; les pluriels utiles sont écrits.
- * Mesures et limites : scripts/rag-eval/RAPPORT.md, docs/ai.md.
+ * Mesures et limites : scripts/rag-eval/RAPPORT.md § 16, docs/ai.md § 19.
  */
 final class SynonymLexicon
 {
@@ -93,7 +93,7 @@ final class SynonymLexicon
     /**
      * Une expression (espace ou apostrophe) déclenche une équivalence mais n'est jamais ajoutée : ses
      * mots courants (« entreprise », « travail », « locaux »…) noyaient les vrais mots-clés de la
-     * question (mesure de la tâche 20.6). Un mot composé avec un tiret compte pour un mot.
+     * question (mesures : scripts/rag-eval/RAPPORT.md § 16). Un mot composé avec un tiret compte pour un mot.
      */
     private static function isSingleWord(string $term): bool
     {

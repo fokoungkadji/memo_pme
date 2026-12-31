@@ -36,7 +36,7 @@ use Illuminate\Validation\ValidationException;
 use Throwable;
 
 /**
- * Point d'entrée unique d'une question posée à l'assistant (tâche 20.1).
+ * Point d'entrée unique d'une question posée à l'assistant (docs/ai.md § 14).
  *
  * Étapes, dans l'ordre :
  * 1. nettoyage et validation (QuestionValidator) ;
@@ -44,10 +44,10 @@ use Throwable;
  * 3. si la question continue une conversation, vérification qu'elle appartient à l'utilisateur
  *    (404 sinon, rien n'est consommé), puis réservation d'une requête (CreditReservations),
  *    AVANT tout appel à l'IA ;
- * 3 bis. enregistrement de la question (AnswerRecorder, tâche 20.4) : conversation et message ;
+ * 3 bis. enregistrement de la question (AnswerRecorder) : conversation et message ;
  * 4. embedding de la question avec le préfixe de requête (QuestionEmbedder) ;
- * 5. recherche des morceaux (ChunkRetriever : recherche hybride, tâche 20.2) ;
- * 6. construction du prompt (PromptBuilder, tâche 20.3), qui choisit les morceaux transmis (budget de
+ * 5. recherche des morceaux (ChunkRetriever : recherche hybride, docs/ai.md § 15) ;
+ * 6. construction du prompt (PromptBuilder, docs/ai.md § 16), qui choisit les morceaux transmis (budget de
  *    tokens) : seuls ceux-là sont annoncés comme sources ;
  * 7. génération en flux (AnswerGenerator) ;
  * 8. règlement de la requête (confirmée ou rendue selon AnswerOutcome) puis enregistrement de la

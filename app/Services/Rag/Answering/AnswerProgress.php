@@ -45,7 +45,7 @@ final class AnswerProgress
     public ?GenerationResult $generation = null;
 
     /**
-     * Tokens estimés du prompt envoyé (PromptTokenEstimator), pour estimer le coût d'une réponse sans compteurs (tâche 22.1).
+     * Tokens estimés du prompt envoyé (PromptTokenEstimator), pour estimer le coût d'une réponse sans compteurs (docs/ai.md § 26).
      */
     public ?int $promptTokens = null;
 

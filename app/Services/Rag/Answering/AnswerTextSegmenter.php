@@ -3,7 +3,7 @@
 namespace App\Services\Rag\Answering;
 
 /**
- * Découpe le texte d'une réponse en texte simple et en numéros de citation à lier (tâche 21.3).
+ * Découpe le texte d'une réponse en texte simple et en numéros de citation à lier (docs/ai.md § 23).
  *
  * Les groupes sont reconnus par le même motif que `CitationParser` (`[1]`, `[1][2]`, `[1, 2]`, `[1-3]`) et
  * les blocs de code sont ignorés de la même façon. Dans un groupe, chaque numéro qui correspond à une

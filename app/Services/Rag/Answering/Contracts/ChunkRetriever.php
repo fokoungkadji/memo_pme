@@ -7,7 +7,7 @@ use App\Services\Rag\ChunkMatch;
 
 /**
  * Recherche des morceaux utiles à une question, dans les documents de `$context->user`
- * seulement : recherche hybride, mots-clés + sens (HybridChunkRetriever, tâche 20.2).
+ * seulement : recherche hybride, mots-clés + sens (HybridChunkRetriever, docs/ai.md § 15).
  */
 interface ChunkRetriever
 {
