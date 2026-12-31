@@ -15,10 +15,10 @@ use Illuminate\Console\Command;
 /**
  * Remet à zéro le compte de démonstration : supprime ses documents et ses conversations par les
  * services de l'application (journal compris). Le compte, ses requêtes, ses achats et ses
- * factures restent. Refuse un compte dont aucun document ne vient du corpus : protection contre
- * une erreur de numéro.
+ * factures restent. Protections contre une erreur de numéro : le compte doit avoir un document du
+ * corpus (ou être vide), et les autres documents demandent une option explicite.
  */
-#[Signature('demo:reset-account {user : Numéro du compte de démonstration} {--dry-run : Affiche ce qui serait supprimé, sans rien écrire} {--force : Sans demander de confirmation}')]
+#[Signature('demo:reset-account {user : Numéro du compte de démonstration} {--dry-run : Affiche ce qui serait supprimé, sans rien écrire} {--force : Sans demander de confirmation} {--with-other-documents : Supprime aussi les documents qui ne viennent pas du corpus}')]
 #[Description('Supprime les documents et les conversations du compte de démonstration')]
 class ResetDemoAccount extends Command
 {
@@ -50,13 +50,16 @@ class ResetDemoAccount extends Command
             return self::FAILURE;
         }
 
-        // Les conversations d'abord : une réponse en cours arrête tout avant la première suppression.
+        // Les conversations d’abord : si une réponse est en cours, les documents restent.
+        $deleted = 0;
+
         try {
             foreach ($account->conversations()->get() as $conversation) {
                 $conversations->delete($account, $conversation);
+                $deleted++;
             }
         } catch (ConversationAnswerInProgressException) {
-            $this->error('Une réponse est en cours sur ce compte : relancez la commande quand elle sera finie.');
+            $this->error("Une réponse est en cours sur ce compte : {$deleted} conversation(s) supprimée(s), aucun document. Relancez la commande quand elle sera finie.");
 
             return self::FAILURE;
         }
@@ -72,12 +75,21 @@ class ResetDemoAccount extends Command
 
     private function looksLikeDemoAccount(User $account): bool
     {
-        if (! $account->documents()->exists() || $account->documents()->whereIn('original_name', DemoCorpus::fileNames())->exists()) {
-            return true;
+        $documents = $account->documents()->count();
+        $others = $account->documents()->whereNotIn('original_name', DemoCorpus::fileNames())->count();
+
+        if ($documents === $others && ($documents > 0 || $account->conversations()->exists())) {
+            $this->error('Aucun document de ce compte ne vient du corpus de démonstration : vérifiez le numéro.');
+
+            return false;
         }
 
-        $this->error('Aucun document de ce compte ne vient du corpus de démonstration : vérifiez le numéro.');
+        if ($others > 0 && ! $this->option('with-other-documents')) {
+            $this->error("{$others} document(s) de ce compte ne viennent pas du corpus. Ajoutez --with-other-documents pour les supprimer aussi.");
 
-        return false;
+            return false;
+        }
+
+        return true;
     }
 }

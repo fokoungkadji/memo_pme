@@ -364,9 +364,11 @@ sudo -u www-data php artisan demo:reset-account <numéro> --dry-run
 
 - `demo:import-corpus` dépose `demo/corpus/documents` (fictif) avec les règles et le service du site. La limite de
   20 dépôts par heure s’applique : **trois passages** pour les 42 fichiers. Les fichiers déjà déposés sont sautés.
+  L’adresse du compte est affichée et une confirmation demandée : la lire avant de répondre.
   Le courrier scanné est accepté au dépôt, puis sa lecture échoue : c’est attendu.
 - `demo:reset-account` supprime les documents et les conversations du compte (confirmation demandée). Le compte,
-  ses requêtes, ses achats et ses factures restent.
+  ses requêtes, ses achats et ses factures restent. Elle refuse un compte sans document du corpus ;
+  s’il a aussi d’autres documents (dépôt fait pendant la démonstration), ajouter `--with-other-documents`.
 - Les deux refusent un administrateur, un compte désactivé ou non validé.
 - Suppression complète après la soutenance : le titulaire supprime son compte depuis la page Profil. Restent les
   factures (10 ans), les achats sans compte, les coûts IA sans compte et le journal (12 mois, titres anonymisés).

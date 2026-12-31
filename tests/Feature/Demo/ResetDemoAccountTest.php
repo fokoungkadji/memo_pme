@@ -67,6 +67,30 @@ class ResetDemoAccountTest extends TestCase
         $this->assertSame(1, $account->documents()->count());
     }
 
+    public function test_it_refuses_an_account_that_only_has_conversations(): void
+    {
+        $account = User::factory()->create();
+        Conversation::factory()->for($account)->create();
+
+        $this->artisan('demo:reset-account', ['user' => $account->id, '--force' => true])->assertFailed();
+
+        $this->assertSame(1, $account->conversations()->count());
+    }
+
+    public function test_other_documents_are_only_deleted_when_asked_explicitly(): void
+    {
+        $account = $this->demoAccount();
+        Document::factory()->for($account)->create(['original_name' => 'mon-contrat.pdf']);
+
+        $this->artisan('demo:reset-account', ['user' => $account->id, '--force' => true])->assertFailed();
+        $this->assertSame(2, $account->documents()->count());
+        $this->assertSame(1, $account->conversations()->count());
+
+        $this->artisan('demo:reset-account', ['user' => $account->id, '--force' => true, '--with-other-documents' => true])
+            ->assertSuccessful();
+        $this->assertSame(0, $account->documents()->count());
+    }
+
     public function test_it_refuses_an_administrator(): void
     {
         $admin = User::factory()->admin()->create();

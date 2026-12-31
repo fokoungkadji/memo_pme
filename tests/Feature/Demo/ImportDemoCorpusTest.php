@@ -28,7 +28,7 @@ class ImportDemoCorpusTest extends TestCase
     {
         $account = User::factory()->create();
 
-        $this->artisan('demo:import-corpus', ['user' => $account->id])
+        $this->artisan('demo:import-corpus', ['user' => $account->id, '--force' => true])
             ->expectsOutputToContain('Limite de dépôts atteinte')
             ->assertSuccessful();
 
@@ -42,11 +42,11 @@ class ImportDemoCorpusTest extends TestCase
         $account = User::factory()->create();
 
         foreach (range(1, 3) as $run) {
-            $this->artisan('demo:import-corpus', ['user' => $account->id])->assertSuccessful();
+            $this->artisan('demo:import-corpus', ['user' => $account->id, '--force' => true])->assertSuccessful();
             $this->travel(61)->minutes();
         }
 
-        $this->artisan('demo:import-corpus', ['user' => $account->id])->assertSuccessful();
+        $this->artisan('demo:import-corpus', ['user' => $account->id, '--force' => true])->assertSuccessful();
 
         $this->assertSame(42, $account->documents()->count());
         $this->assertSame(42, $account->documents()->distinct()->count('original_name'));
@@ -57,7 +57,7 @@ class ImportDemoCorpusTest extends TestCase
     {
         $account = User::factory()->create();
 
-        $this->artisan('demo:import-corpus', ['user' => $account->id])->assertSuccessful();
+        $this->artisan('demo:import-corpus', ['user' => $account->id, '--force' => true])->assertSuccessful();
 
         // Titre de la source Markdown, puis première ligne du texte pour un fichier sans source.
         $this->assertSame(
@@ -66,6 +66,18 @@ class ImportDemoCorpusTest extends TestCase
         );
         $firstLine = strtok((string) file_get_contents(base_path('demo/corpus/documents/12-note-fermeture-annuelle-2026.txt')), "\n");
         $this->assertSame(trim((string) $firstLine), $this->titleOf($account, '12-note-fermeture-annuelle-2026.txt'));
+    }
+
+    public function test_it_shows_the_account_and_asks_before_writing(): void
+    {
+        $account = User::factory()->create();
+
+        $this->artisan('demo:import-corpus', ['user' => $account->id])
+            ->expectsOutputToContain($account->email)
+            ->expectsConfirmation('Déposer le corpus dans ce compte ?', 'no')
+            ->assertFailed();
+
+        $this->assertSame(0, Document::query()->count());
     }
 
     public function test_a_dry_run_writes_nothing(): void
@@ -83,7 +95,7 @@ class ImportDemoCorpusTest extends TestCase
         config(['documents.max_size_kb' => 1]);
         $account = User::factory()->create();
 
-        $this->artisan('demo:import-corpus', ['user' => $account->id])->assertFailed();
+        $this->artisan('demo:import-corpus', ['user' => $account->id, '--force' => true])->assertFailed();
 
         $this->assertSame(0, $account->documents()->where('size_bytes', '>', 1024)->count());
     }
@@ -99,7 +111,7 @@ class ImportDemoCorpusTest extends TestCase
         ];
 
         foreach ($refused as $identifier) {
-            $this->artisan('demo:import-corpus', ['user' => $identifier])->assertFailed();
+            $this->artisan('demo:import-corpus', ['user' => $identifier, '--force' => true])->assertFailed();
         }
 
         $this->assertSame(0, Document::query()->count());

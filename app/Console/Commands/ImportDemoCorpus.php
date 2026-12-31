@@ -26,7 +26,7 @@ use Illuminate\Support\Facades\Validator;
  * de dépôts par heure, jamais contournée. Les fichiers déjà déposés sont sautés : relancer la
  * commande une heure plus tard continue le dépôt.
  */
-#[Signature('demo:import-corpus {user : Numéro du compte de démonstration} {--dry-run : Affiche ce qui serait fait, sans rien écrire}')]
+#[Signature('demo:import-corpus {user : Numéro du compte de démonstration} {--dry-run : Affiche ce qui serait fait, sans rien écrire} {--force : Sans demander de confirmation}')]
 #[Description('Dépose le corpus de démonstration fictif dans un compte')]
 class ImportDemoCorpus extends Command
 {
@@ -46,6 +46,12 @@ class ImportDemoCorpus extends Command
             return self::FAILURE;
         }
 
+        if (DemoCorpus::files() === []) {
+            $this->error('Corpus introuvable dans demo/corpus/documents.');
+
+            return self::FAILURE;
+        }
+
         $present = $account->documents()->pluck('original_name')->all();
         $missing = array_values(array_filter(
             DemoCorpus::files(),
@@ -61,6 +67,12 @@ class ImportDemoCorpus extends Command
             return self::SUCCESS;
         }
 
+        if ($missing !== [] && ! $this->option('force') && ! $this->confirm('Déposer le corpus dans ce compte ?')) {
+            $this->warn('Rien n’a été déposé.');
+
+            return self::FAILURE;
+        }
+
         return $this->deposit($account, $missing, $documents, $detector, $extractor);
     }
 
@@ -74,16 +86,6 @@ class ImportDemoCorpus extends Command
         $refused = 0;
 
         foreach ($paths as $path) {
-            if (RateLimiter::tooManyAttempts($limit['key'], $limit['max'])) {
-                $this->warn(sprintf(
-                    'Limite de dépôts atteinte : %d document(s) restent à déposer. Relancez la commande dans %s.',
-                    count($paths) - $deposited - $refused,
-                    Duration::format(RateLimiter::availableIn($limit['key'])),
-                ));
-
-                break;
-            }
-
             $file = new UploadedFile($path, basename($path), null, null, true);
             $validator = Validator::make(['file' => $file], ['file' => DocumentUploadRules::rules()['file']], DocumentUploadRules::messages());
             $type = $validator->fails() ? null : $detector->detect($path);
@@ -101,7 +103,17 @@ class ImportDemoCorpus extends Command
                 $text = null;
             }
 
-            RateLimiter::hit($limit['key'], $limit['decay']);
+            // Comptage et contrôle en une opération : le site peut déposer en même temps sur ce compte.
+            if (RateLimiter::hit($limit['key'], $limit['decay']) > $limit['max']) {
+                $this->warn(sprintf(
+                    'Limite de dépôts atteinte : %d document(s) restent à déposer. Relancez la commande dans %s.',
+                    count($paths) - $deposited - $refused,
+                    Duration::format(RateLimiter::availableIn($limit['key'])),
+                ));
+
+                break;
+            }
+
             $documents->store($account, $file, $type, DemoCorpus::titleOf(DemoCorpus::path(), $path, $text), null);
             $this->line('  '.basename($path).' déposé');
             $deposited++;
