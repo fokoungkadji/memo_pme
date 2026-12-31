@@ -14,19 +14,20 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Réservation de la requête consommée par une question (tâche 20.1).
+ * Réservation de la requête consommée par une question (docs/ai.md § 14).
  *
  * Règle : une requête est réservée au début (avant tout appel à l'IA), puis confirmée
  * quand une réponse utile a été produite, ou rendue si la réponse échoue. Le choix
- * entre les deux est fait par App\Services\Rag\Answering\AnswerOutcome.
+ * entre les deux est fait par App\Enums\AnswerOutcome.
  *
  * - Un seul passage de « reserved » à un état final : UPDATE conditionnel, donc un
  *   remboursement ne peut pas avoir lieu deux fois, même depuis une copie périmée.
  * - Une seule question en cours par compte, vérifiée sous le verrou de la ligne `users`
  *   (celui de CreditService) : un double clic ne consomme jamais deux requêtes.
- * - Une réservation restée « reserved » (processus tué) est rendue par
- *   `releaseStale()` (commande ai:release-stale-reservations, planifiée) et ne bloque
- *   plus le compte au-delà de `staleAfterSeconds()`.
+ * - La question donne des signes de vie (`keepAlive()`, délais de ReservationPhase). Un
+ *   processus tué ne bloque plus le compte après `alive_until` ; sa réservation restée
+ *   « reserved » est rendue après `abandon_after` par `releaseStale()` (commande
+ *   ai:release-stale-reservations, planifiée).
  */
 class CreditReservations
 {

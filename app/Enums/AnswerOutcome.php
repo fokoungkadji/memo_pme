@@ -3,7 +3,7 @@
 namespace App\Enums;
 
 /**
- * Issue d'une question, et règle de la requête réservée (tâche 20.1) :
+ * Issue d'une question, et règle de la requête réservée (docs/ai.md § 14) :
  *
  * - réponse complète et non vide : la requête est gardée ;
  * - réponse vide, erreur avant le premier mot (IA, file pleine, délai, recherche) : rendue ;
@@ -12,7 +12,7 @@ namespace App\Enums;
  * - arrêt demandé par l'utilisateur : rendue s'il n'a reçu aucun mot, gardée sinon (le modèle
  *   a déjà travaillé).
  *
- * - « je ne trouve pas » (tâche 20.5) : rendue, que le modèle ait dit la phrase (NotFound, ses tokens
+ * - « je ne trouve pas » (docs/ai.md § 18) : rendue, que le modèle ait dit la phrase (NotFound, ses tokens
  *   restent dans ai_requests) ou qu'aucun extrait n'ait pu être cherché ou trouvé (NoSources, le modèle
  *   n'est pas appelé). L'utilisateur n'a reçu aucune information.
  */

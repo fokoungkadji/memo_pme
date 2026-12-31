@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Règles de facturation (tâche 15). Aucun prix ni quota n'est écrit dans le code :
+ * Règles de facturation. Aucun prix ni quota n'est écrit dans le code :
  * les montants sont en centimes d'euro (entiers), jamais en nombres décimaux.
  *
  * Une « requête » est une question posée à l'assistant. L'ordre de consommation
@@ -25,7 +25,7 @@ return [
     'free_requests' => 10,
 
     /*
-    | Actions de la page Crédits et de la page de paiement (choisir une offre, simuler
+    | Actions de la page « Requêtes et achats » et de la page de paiement (choisir une offre, simuler
     | un paiement, résilier) : essais par minute et par utilisateur.
     */
     'actions_per_minute' => 10,

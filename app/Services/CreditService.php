@@ -104,7 +104,7 @@ class CreditService
     }
 
     /**
-     * Rend une requête consommée (la tâche 20 l'appelle si le modèle de langage échoue).
+     * Rend une requête consommée (appelée par CreditReservations quand la réservation est rendue).
      * Un quota d'abonnement qui n'existe plus est rendu en crédit acheté.
      */
     public function refundRequest(User $user, CreditSource $source): void

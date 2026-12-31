@@ -3,8 +3,8 @@
 namespace App\Enums;
 
 /**
- * D'où vient la requête consommée. La tâche 20 le garde pour rembourser
- * la bonne source si le modèle de langage échoue.
+ * D'où vient la requête consommée. La réservation la garde pour la rendre à la bonne
+ * source si la réponse échoue.
  */
 enum CreditSource: string
 {

@@ -14,6 +14,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 
 /**
+ * Un achat (pack de requêtes ou abonnement) et l'état de son paiement.
+ *
  * @property PurchaseType $type
  * @property PaymentStatus $status
  * @property int $credits

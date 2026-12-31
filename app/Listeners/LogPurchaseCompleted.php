@@ -6,6 +6,7 @@ use App\Enums\ActivityAction;
 use App\Events\PurchaseCompleted;
 use App\Services\ActivityLogger;
 
+/** Écrit au journal d'activité chaque achat payé, renouvellements compris. */
 class LogPurchaseCompleted
 {
     public function __construct(private ActivityLogger $activityLogger) {}

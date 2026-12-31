@@ -3,13 +3,13 @@
 namespace App\Enums;
 
 /**
- * Statut d'une réponse de l'assistant (tâche 20.4) ; vide pour le message de l'utilisateur.
+ * Statut d'une réponse de l'assistant (docs/ai.md § 17) ; vide pour le message de l'utilisateur.
  *
  * - complète : le modèle est allé au bout ;
  * - interrompue : une erreur est survenue après les premiers mots, le texte partiel est gardé ;
  * - échouée : aucune réponse utilisable (la question est gardée, avec le message d'erreur français) ;
  * - arrêtée : l'utilisateur a arrêté la génération (texte partiel gardé s'il y en avait) ;
- * - introuvable : « je ne trouve pas » (tâche 20.5), dit par le modèle ou donné sans l'appeler.
+ * - introuvable : « je ne trouve pas » (docs/ai.md § 18), dit par le modèle ou donné sans l'appeler.
  */
 enum MessageStatus: string
 {

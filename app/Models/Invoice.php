@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
 /**
- * Facture émise pour un achat payé (tâche 16). Aucun champ n'est assignable en masse : le
+ * Facture émise pour un achat payé. Aucun champ n'est assignable en masse : le
  * serveur l'écrit en entier à la création (`InvoiceService::issue()`, `forceFill`), puis
  * seules les colonnes de `MUTABLE_COLUMNS` peuvent encore changer : une facture est immuable.
  *
@@ -74,7 +74,7 @@ class Invoice extends Model
 
     /**
      * La copie figée des informations de la facture : ce qu'affichent le PDF et l'email, et
-     * ce que lira la facture électronique (tâche 23).
+     * ce que lit la facture électronique (CiiInvoiceWriter).
      */
     public function invoiceData(): InvoiceData
     {
