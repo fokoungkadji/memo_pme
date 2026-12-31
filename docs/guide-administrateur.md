@@ -81,7 +81,7 @@ période et début d’adresse IP. Les lignes sont **conservées 12 mois**, puis
   compte ;
 - jetons d’API créés et révoqués ;
 - dépôt et suppression d’un document, nouvelle lecture ou préparation demandée ;
-- requête à l’assistant, suppression d’une conversation ;
+- question envoyée au modèle d’IA, suppression d’une conversation ;
 - achats, paiements échoués, abonnements, facture dont l’envoi par email est abandonné ;
 - actions d’administration : désactivation, réactivation, suppression d’un compte, consultation, suppression ou
   relance d’un document, facture téléchargée, prix de l’IA ajouté, export des coûts, rôle donné.
@@ -93,6 +93,8 @@ supprimé » quand le compte de son propriétaire est supprimé.
 ### Ce qui n’est pas journalisé
 
 - le texte des **questions et des réponses**, et le contenu des documents ;
+- les questions qui n’atteignent pas le modèle : aucun document prêt, aucun passage trouvé, ou question refusée
+  avant traitement (trop longue, trop rapprochée, sans requête disponible) ;
 - les mots de passe et les jetons ;
 - l’adresse saisie pour un échec de connexion sur un compte inconnu ;
 - la consultation des listes et des fiches de comptes (pour les consultations, seule la fiche d’un **document**
@@ -147,7 +149,8 @@ Les commandes marquées « automatique » sont planifiées ; on ne les lance 
 | `documents:reextract --document=N` (ou `--user=N`, `--all`) | relit le fichier, puis refait la préparation | non |
 | `ai:compute-costs --dry-run` | compte les requêtes sans coût calculé ; sans `--dry-run`, les calcule | non |
 
-Les commandes de documents acceptent `--dry-run` : commencez toujours par là. `documents:reindex --all` et
+`documents:index-pending`, `documents:reindex` et `documents:reextract` acceptent `--dry-run` : commencez
+toujours par là (les deux rattrapages automatiques `documents:…` n’ont pas cette option). `documents:reindex --all` et
 `documents:reextract --all` chargent longuement le serveur et ralentissent les réponses.
 
 ### Compte de démonstration

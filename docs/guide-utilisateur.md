@@ -92,9 +92,11 @@ autre onglet du navigateur et revenir.
 
 ### Arrêter une réponse
 
-Le bouton **Arrêter**, ou la touche **Échap**, stoppe la réponse. Le texte déjà écrit est conservé. Changer de
-page ou fermer l’onglet arrête aussi la réponse ; l’application demande confirmation si vous quittez la
-conversation.
+Le bouton **Arrêter**, ou la touche **Échap**, stoppe la réponse. Le texte déjà écrit est conservé.
+
+**Quitter la page arrête aussi la réponse.** Une confirmation n’est demandée que si vous ouvrez une autre
+conversation ou une nouvelle. Un clic dans le menu, sur le titre d’une source, un rechargement ou la fermeture de
+l’onglet arrêtent la réponse **sans prévenir**.
 
 ## Lire les sources
 
@@ -118,8 +120,10 @@ La liste **Conversations**, à gauche de l’assistant (bouton **Conversations**
 supprimer avec la corbeille (**Supprimer définitivement**). Dans une longue conversation, **Afficher les messages
 précédents** remonte le fil.
 
-Vos conversations ne sont visibles que par vous, pas par les administrateurs. Vos **documents**, eux, peuvent
-être consultés par un administrateur de la plateforme, et chaque consultation est enregistrée.
+Aucune page d’administration ne montre vos conversations. L’administrateur voit en revanche la **liste des
+documents avec leurs titres**, et peut ouvrir la fiche d’un document, avec un aperçu de son texte : seule
+l’ouverture de cette fiche est enregistrée dans le journal. La personne qui exploite le serveur peut
+techniquement accéder à ce qu’il contient.
 
 ## Requêtes et achats
 
@@ -175,8 +179,15 @@ pouvez le **révoquer** à tout moment. Détails : [guide de l’API](api.md).
 **Supprimer mon compte**, puis votre mot de passe. L’action est **définitive** : compte, documents et
 conversations sont effacés, et les requêtes restantes comme l’abonnement sont perdus.
 
-Restent : les **factures** (10 ans, avec votre nom et votre adresse, obligation comptable) et le **journal de
-sécurité** (12 mois, sans lien avec votre compte). Voir la page Confidentialité du site.
+Restent :
+
+- les **factures**, avec votre nom, votre email et les informations de facturation (10 ans, obligation
+  comptable) ;
+- les **achats** et le **suivi de l’IA** (chiffres, sans le texte), détachés du compte ;
+- le **journal de sécurité**, détaché du compte et sans les titres de vos documents, mais avec l’adresse IP,
+  jusqu’à sa suppression au bout de 12 mois.
+
+Le détail est sur la page Confidentialité du site.
 
 ## Questions fréquentes
 
