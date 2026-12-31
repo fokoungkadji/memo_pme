@@ -88,9 +88,9 @@ Compte rendu : `docs/comptes-rendus/25.3.md`
 
 ---
 
-## - [ ] 25.3b Amélioration de la recherche sur le corpus étendu
+## - [x] 25.3b Amélioration de la recherche sur le corpus étendu
 
-État : à faire · Difficulté : moyenne · Dépend de : 25.3
+État : terminée le 31/12/2026, PR #104 · Difficulté : moyenne · Dépend de : 25.3
 
 - Constat de la 25.3 : sur le corpus étendu, les bonnes réponses aux anciennes questions passent de 76,5 % à 60,6 %, parce que seuls 4 extraits sont envoyés pour trois fois plus de morceaux (M07, Y05 et T03 perdent le bon passage).
 - Étape 1, recherche seule : 10, 20 ou 30 candidats avant la fusion RRF, 4 ou 5 extraits envoyés ; rappel par groupe de questions, rang des passages, temps de recherche, tokens du prompt et temps estimé sur la VM. S'arrêter et montrer les résultats à Bezout.
