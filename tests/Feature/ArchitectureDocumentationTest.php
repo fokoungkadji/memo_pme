@@ -7,7 +7,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
- * README.md, docs/architecture.md et docs/README.md servent à la soutenance : leurs liens doivent
+ * README.md, docs/architecture.md, docs/README.md et les deux guides servent à la soutenance : leurs liens doivent
  * mener quelque part, les schémas doivent être présents, l'index ne doit oublier aucun document et
  * l'installation décrite doit concorder avec .env.example.
  */
@@ -22,6 +22,8 @@ class ArchitectureDocumentationTest extends TestCase
             'readme' => ['README.md'],
             'architecture' => ['docs/architecture.md'],
             'index' => ['docs/README.md'],
+            'guide utilisateur' => ['docs/guide-utilisateur.md'],
+            'guide administrateur' => ['docs/guide-administrateur.md'],
         ];
     }
 
@@ -63,6 +65,11 @@ class ArchitectureDocumentationTest extends TestCase
         $this->assertMatchesRegularExpression('/^DB_CONNECTION=mariadb$/m', $example);
         $this->assertMatchesRegularExpression('#^APP_URL=http://localhost:8000$#m', $example);
         $this->assertStringNotContainsString('13h37', $example);
+    }
+
+    public function test_the_readme_leads_to_the_user_guide(): void
+    {
+        $this->assertStringContainsString('](docs/guide-utilisateur.md)', (string) file_get_contents(base_path('README.md')));
     }
 
     public function test_the_index_presents_every_document(): void

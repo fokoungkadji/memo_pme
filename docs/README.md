@@ -11,6 +11,8 @@
 | Document | Contenu | Pour qui |
 |---|---|---|
 | [`architecture.md`](architecture.md) | vue d'ensemble, déploiement, chaîne RAG, choix et limites | jury, nouveau développeur |
+| [`guide-utilisateur.md`](guide-utilisateur.md) | déposer, demander, lire les sources, acheter, questions fréquentes | utilisateur |
+| [`guide-administrateur.md`](guide-administrateur.md) | tableau de bord, comptes, documents, journal, coûts, commandes | administrateur |
 | [`ai.md`](ai.md) | couche IA en détail : réglages, erreurs, recherche, chat, coûts | développeur |
 | [`security.md`](security.md) | mesures de sécurité et vie privée, points laissés de côté | jury, développeur |
 | [`database.md`](database.md) | schéma de la base, règles de suppression, recherche vectorielle | développeur |
