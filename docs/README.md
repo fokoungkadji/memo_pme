@@ -20,7 +20,7 @@
 | [`deploy.md`](deploy.md) | installation sur le serveur, déploiement continu, retour arrière, dépannage | exploitant |
 | [`demo.md`](demo.md) | démonstration de la soutenance | auteur du projet |
 | [`legal.md`](legal.md) | sources des pages légales du site | développeur |
-| [`comptes-rendus/`](comptes-rendus/) | un compte rendu par tâche : fait, comment, choix, limites | suivi du projet |
+| [`comptes-rendus/`](comptes-rendus/) | comptes rendus des tâches récentes : fait, comment, choix, limites | suivi du projet |
 | [`reste_taches/`](reste_taches/) | suivi des tâches découpées | suivi du projet |
 
 ## Mesures, hors de `docs/`

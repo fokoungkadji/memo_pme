@@ -248,7 +248,7 @@ corpus et réponses : [`scripts/llm-bench/RAPPORT.md`](../scripts/llm-bench/RAP
 | `OLLAMA_NUM_PARALLEL=1` | sur la VM | Le CPU est saturé par une seule génération : la file d'attente de l'application remplace l'attente muette d'Ollama. |
 | Pool PHP-FPM | 6 processus | Chaque personne en attente en occupe un : 1 en cours + 2 en attente = 3 occupés, 3 libres pour le reste du site. |
 
-Conséquence pour le chat : le streaming est obligatoire (≈ 18 s avant le premier mot), avec les sources affichées pendant
+Conséquence pour le chat : le streaming est obligatoire (≈ 18 s avant le premier mot à la tâche 18.1 ; plus aujourd’hui, § 22), avec les sources affichées pendant
 l'attente. Installation et réglages du serveur : [`docs/deploy.md`](deploy.md).
 
 ## 6. Confidentialité
@@ -380,7 +380,7 @@ L'échec écrit seulement une cause dans `documents.indexing_failure` (le messag
 **Mesures** (Ollama local, `nomic-embed-text`, 4 vCPU partagés) : un texte de 30 000 caractères donne 72 morceaux (moyenne 422 caractères, maximum 832), indexés en 21 s (lots de 8 : 1 à 3 s chacun). Une extraction mise en file pendant l'indexation passe entre deux lots (13 ms). 
 **Mesures sur la VM** (même texte, 72 morceaux, lots de 8) : au repos, 32 s au total (lots de 2 à 5 s) ; pendant une génération du chat qui sature les 4 vCPU, 146 s au total, lots de 7 à 28 s. Une extraction mise en file en cours d'indexation est traitée entre deux lots (42 ms). Le plus gros lot sous charge (28 s) ne laissait que le double de marge sous le délai de 55 s : le défaut est donc passé à 4 morceaux par job (lots deux fois plus courts, environ 50 ms de surcoût par job).
 **Remesure avec 4 morceaux par job** (VM, 24/12/2026, texte synthétique de 31 000 caractères) : au repos, 81 morceaux en 23 s (lots de 0,8 à 1,6 s, médiane 1,0 s) ; pendant des générations du chat en continu, 78 morceaux en 143 s, lots de 1,3 à **18,5 s au plus** (médiane 8 s, 90 % sous 12,3 s) : trois fois de marge sous le délai de 55 s, aucun réglage à changer.
-**Effet inverse, à traiter avec le chat (tâche 21)** : pendant cette indexation, une génération du chat qui dure 28 s au repos n'a pas fini en 140 s et a atteint le délai de 150 s (`LLM_TIMEOUT`, Ollama a annulé). Les embeddings et le chat se partagent les 4 vCPU : une indexation en cours peut donc faire échouer une question. Piste : suspendre les lots d'indexation tant que `GenerationQueue` a une question en cours (le job se remet en file avec un délai).
+**Effet inverse, constaté à la tâche 19.3** : pendant cette indexation, une génération du chat qui dure 28 s au repos n'a pas fini en 140 s et a atteint le délai de 150 s (`LLM_TIMEOUT`, Ollama a annulé). Les embeddings et le chat se partagent les 4 vCPU. Corrigé à la tâche 19.4 : l’indexation se met en pause pendant une question (§ 12).
 
 ## 11. Recherche vectorielle (`VectorSearch`)
 
@@ -480,7 +480,7 @@ le gain ; la reconnaissance des titres est neutre sur ces questions (détail : `
 Point d'entrée unique : `App\Services\Rag\Answering\AskQuestion`. `stream($user, $question, $onWaiting)` rend un flux
 d'événements (`StageReached`, `SourcesFound`, `TextDelta`) et, à la fin (`getReturn()`), un `AnswerContext` immuable qui
 porte la question nettoyée, la réservation, le vecteur, les extraits, le prompt, la réponse et son issue (`AnswerOutcome`).
-`ask()` lit tout le flux (tests, API). Le chat de la tâche 21 lira le flux tel quel.
+`ask()` lit tout le flux (tests, API). Le chat (§ 20) lit ce flux tel quel.
 
 | Étape | Classe | État |
 |---|---|---|
@@ -613,7 +613,7 @@ Le corpus de démonstration a un document piégé fictif (`demo/corpus/documents
 - Consigne, rappel et question ne sont **jamais** coupés. Les extraits sont pris dans l'ordre de la recherche tant qu'ils tiennent ; le premier qui ne tient pas est raccourci à une fin de phrase ou de mot (marque « […] ») s'il garde au moins 200 caractères ; les suivants sont retirés. Le premier extrait est toujours gardé, raccourci au besoin. Au démarrage, `AiConfiguration` refuse un réglage où le budget ne peut pas contenir la consigne, la question la plus longue acceptée (`AI_QUESTION_MAX_CHARACTERS`) et un extrait raccourci (`RagPromptBuilder::minimumPromptTokens()` : 2 635 tokens avec les réglages par défaut, pour 3 181 disponibles) : par exemple `LLM_MAX_TOKENS=2048` avec `LLM_CONTEXT_TOKENS=2048`. Le message dit quelle variable changer. Un extrait ne dépasse jamais `RAG_CHUNK_MAX_CHARACTERS` : jamais un document entier.
 - Cas réel : 4 extraits d'environ 500 caractères + la consigne = 1 100 à 1 400 tokens mesurés par Ollama. Même 4 extraits de taille maximale (1 000 caractères) et une question de 2 000 caractères tiennent dans le budget (test `test_four_ordinary_extracts_fit_in_the_default_context`).
 
-**Historique (dernier échange) : pas maintenant.** Une question et sa réponse précédentes coûteraient 300 à 900 tokens et feraient retirer un extrait (ou deux avec une longue réponse), donc moins de bonnes réponses, et 5 à 15 s de lecture du prompt en plus sur la VM. Si on l'ajoute au chat (tâche 21) : seulement la **question** précédente (100 à 800 tokens), pour reformuler la recherche (« et pour les déplacements ? »), pas la réponse précédente.
+**Historique (dernier échange) : pas maintenant.** Une question et sa réponse précédentes coûteraient 300 à 900 tokens et feraient retirer un extrait (ou deux avec une longue réponse), donc moins de bonnes réponses, et 5 à 15 s de lecture du prompt en plus sur la VM. Le chat ne l’a pas ajouté. Si on le fait un jour : seulement la **question** précédente (100 à 800 tokens), pour reformuler la recherche (« et pour les déplacements ? »), pas la réponse précédente.
 
 **Mesures réelles** (Ollama local, llama3.2, `num_ctx` 4096, vraie chaîne `AskQuestion` : embedding, recherche hybride, prompt, file, génération ; `scripts/rag-eval/prompt-eval.php`, détail dans `scripts/rag-eval/RAPPORT.md` § 14) :
 
@@ -716,7 +716,7 @@ phrase finale (enregistrée sans elle ; événement `AnswerTextCorrected`). **Au
 **Flux.** Le début du flux est retenu tant qu'il pourrait devenir la phrase (`couldStillBecomePhrase`) : une phrase « introuvable » qui commence la réponse n'est pas
 diffusée, l'événement final `NotFoundAnswered` porte le texte (si elle commence par un libellé, « Réponse : », elle l'a été et l'interface la remplace). Seul le texte
 diffusé compte pour l'issue d'un arrêt ou d'une erreur et pour le délai du premier mot : un arrêt pendant la retenue rend la requête. Un début qui s'en écarte (« Je ne trouve pas de date précise, mais… ») est diffusé en
-entier, sans perdre un caractère (testé). La phrase finale d'une vraie réponse, elle, est déjà diffusée : **le chat (tâche 21) doit remplacer le texte
+entier, sans perdre un caractère (testé). La phrase finale d'une vraie réponse, elle, est déjà diffusée : **le chat remplace le texte
 affiché par `AnswerTextCorrected::$text`, et masquer les extraits annoncés par `SourcesFound` à la réception de `NotFoundAnswered`.**
 
 **Enregistrement et crédit.** `AnswerOutcome::NotFound` (modèle) et `NoSources` (modèle non appelé) : `keepsRequest()` est faux, la requête est rendue

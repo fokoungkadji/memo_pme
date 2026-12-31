@@ -80,7 +80,8 @@ flowchart TB
 
 ### De la modification à la production
 
-Chaque fusion dans `main` déploie la nouvelle version si la CI est verte. Aucune commande n'est tapée sur le serveur.
+Chaque fusion dans `main` déploie la nouvelle version si la CI est verte. Le code de l'application arrive sans commande tapée sur le serveur ; seuls le script de déploiement et le
+préchauffage d'Ollama se réinstallent à la main après une modification.
 
 ```mermaid
 flowchart TB
@@ -165,7 +166,7 @@ flowchart TB
 | Contrôles | question nettoyée, 2 000 caractères au plus, 5 par minute, une seule en cours par compte |
 | Requête réservée | avant tout appel à l'IA : gratuite d'abord, puis abonnement, puis pack |
 | Vecteur | la question est précédée de `search_query:`, comme le modèle l'attend |
-| Consigne | six règles et les extraits datés dans le message système, la question dans le message utilisateur |
+| Consigne | six règles et les extraits datés dans le message système, un rappel et la question dans le message utilisateur |
 | File d'attente | une génération à la fois, deux personnes en attente au plus, 90 s au plus |
 | Génération | le texte s'affiche au fur et à mesure ; un bouton « Arrêter » coupe la génération |
 | Introuvable | la réponse entière est « Je ne trouve pas cette information dans vos documents. » : ni source, ni requête décomptée |
@@ -290,7 +291,7 @@ La lecture de la demande est la partie la plus lente : chaque extrait coûte du
 
 ### La place des extraits dans la demande
 
-Les extraits sont dans le message **système**, la question seule dans le message utilisateur. Essai du 25/12/2026
+Les extraits sont dans le message **système**, le message utilisateur ne porte qu’un court rappel des règles et la question. Essai du 25/12/2026
 avec un document piégé qui contient un ordre pour l'assistant :
 
 | Extraits placés dans | L'ordre caché est ignoré |
