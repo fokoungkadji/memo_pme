@@ -46,8 +46,9 @@ class AdminDocumentsTest extends TestCase
     public function test_it_searches_by_title_or_by_owner(): void
     {
         $alice = User::factory()->create(['name' => 'Alice Martin', 'email' => 'alice@example.com']);
+        $bruno = User::factory()->create(['name' => 'Bruno Petit', 'email' => 'bruno@example.com']);
         Document::factory()->for($alice)->create(['title' => 'Contrat de bail']);
-        Document::factory()->create(['title' => 'Devis toiture']);
+        Document::factory()->for($bruno)->create(['title' => 'Devis toiture']);
 
         Livewire::actingAs($this->admin)
             ->test(DocumentIndex::class)
