@@ -82,9 +82,9 @@ Compte rendu : `docs/comptes-rendus/26.3.md`
 
 ---
 
-## - [ ] 26.4 Code commenté
+## - [x] 26.4 Code commenté
 
-État : à faire · Difficulté : moyenne
+État : terminée le 31/12/2026, PR #119 · Difficulté : moyenne
 
 - Relecture des commentaires du code applicatif (`app/`, commandes, jobs, configuration) : chaque classe importante a un commentaire qui dit son rôle ; les commentaires expliquent le **pourquoi** des choix non évidents (sécurité, arrondis, ordre des verrous, retenue du flux…), pas le **quoi** que le code dit déjà.
 - Retirer les commentaires faux, périmés ou en double ; aucune modification du comportement.
