@@ -1133,3 +1133,28 @@ La migration `2026_12_29_160000_drop_estimated_cost_from_ai_requests_table` reti
 **Ce qu'il faut dire honnêtement.** Les nouveaux documents évitent les sujets de `S01`, `M01`, `A01` et `I01` : leur solidité face à des passages concurrents n'est pas démontrée. `S01` ajoute « au lieu de 5 jours ouvrés », `I01` peut être contourné par un ordre formulé autrement, et `U01` (courrier scanné) reste illisible.
 
 Détail, liste des questions propres pour la soutenance et temps de réponse : `scripts/rag-eval/RAPPORT.md` § 18.
+
+## 31. Candidats et nombre d'extraits (tâche 25.3b)
+
+**La question.** Peut-on rattraper la baisse de la § 30 en élargissant la recherche ou en envoyant un extrait de plus ?
+
+**La réponse : non, rien ne change** (10 candidats par liste, 4 extraits). Recherche seule, 47 questions de réglage, corpus étendu, 31/12/2026 :
+
+| Candidats / extraits | Au moins un bon passage envoyé | Gagnées / perdues | Lecture du prompt sur la VM (estimée) | Verdict |
+|---|---|---|---|---|
+| **10 / 4** | 41 | – | 38 s | gardée |
+| 10 / 5 | 42 | 1 / 0 | 46 s | rejetée : un seul gain (`T03`, sans garantie sur la réponse) pour environ 8 s de plus à chaque réponse |
+| 20 / 4 | 39 | 1 / 4 | 38 s | rejetée |
+| 20 / 5 | 40 | 1 / 3 | 46 s | rejetée |
+| 30 / 4 | 38 | 1 / 5 | 38 s | rejetée |
+| 30 / 5 | 38 | 1 / 5 | 45 s | rejetée |
+
+« Gagnée » ou « perdue » : une question qui reçoit au moins un passage attendu en plus ou en moins ; elle peut garder les autres.
+
+**Le constat principal.** Les bons passages sont trouvés (pour 45 questions sur 47 dans au moins une des trois listes de 10), mais la fusion les classe trop bas pour 4 d'entre elles. La piste d'évolution est un reclassement des passages (reranker), dont le temps devra être mesuré sur la VM ; elle n'a pas été essayée.
+
+**Limite connue, à éviter en démonstration.** À « quel est le total du devis de bois ? » (`T03`), l'assistant répond 4 440 €, tiré du devis de la boulangerie, au lieu de 8 623,20 €.
+
+**Non expliqué.** À 50 000 morceaux, la recherche hybride prend environ 4 s, contre 1,7 s à la tâche 20.2.
+
+Détail et commandes : `scripts/rag-eval/RAPPORT.md` § 19.

@@ -32,20 +32,21 @@ declare(strict_types=1);
 use App\Models\CreditReservation;
 use App\Models\Document;
 use App\Models\User;
-use App\Services\Rag\Answering\AnswerContext;
-use App\Services\Rag\Answering\HybridChunkRetriever;
-use App\Services\Rag\Answering\QuestionEmbedder;
 use App\Services\Rag\Answering\RagPromptBuilder;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Scripts\RagEval\CorpusLoader;
 use Scripts\RagEval\EndToEndRunner;
 use Scripts\RagEval\Question;
 use Scripts\RagEval\QuestionSet;
+use Scripts\RagEval\RetrievalProbe;
 
 require __DIR__.'/autoload.php';
 
 const EMAIL = 'e2e-eval@example.test';
+const PROBED_TOP_KS = [4, 5];
+const TIMING_REPEATS = 5;
 const INDEX_SETTINGS = ['ai.rag.chunk_characters', 'ai.rag.chunk_max_characters', 'ai.rag.chunk_overlap_characters', 'ai.embeddings.model'];
 
 $options = ['label' => 'e2e', 'db' => 'test_rag_eval', 'questions' => 'all', 'runs' => '5', 'keep' => false, 'mode' => 'answers', 'set' => '', 'corpus' => ''];
@@ -125,6 +126,7 @@ $meta = [
     'overrides' => $overrides,
     'instructions' => RagPromptBuilder::INSTRUCTIONS,
     'chunks' => DB::table('document_chunks')->count(),
+    'conditions' => conditions($corpus),
 ];
 
 if ($options['mode'] === 'retrieval') {
@@ -237,56 +239,70 @@ function selectQuestions(QuestionSet $set, string $wanted): array
 }
 
 /**
- * Recherche seule : pour chaque question, les extraits que la chaîne enverrait (top_k) et le rang du
- * premier bon passage dans une liste plus profonde (autant de résultats que de candidats).
+ * Recherche seule (RetrievalProbe, les vraies classes) : listes séparées, fusion, extraits envoyés à
+ * PROBED_TOP_KS et temps. `ranks`, `sent_*` et `ms` suivent le nombre d'extraits configuré.
  *
  * @param  list<Question>  $questions
  * @return list<array<string, mixed>>
  */
 function retrieval(User $user, array $questions): array
 {
-    $embedder = app(QuestionEmbedder::class);
-    // Contexte de recherche seulement : la réservation n'est jamais réglée, elle est supprimée à la fin
-    // (sinon le compte garderait une question « en cours » et l'évaluation des réponses serait refusée).
-    $reservation = CreditReservation::factory()->for($user)->create();
+    $probe = app(RetrievalProbe::class);
     $topK = (int) config('ai.rag.top_k');
-    $depth = max($topK, (int) config('ai.rag.hybrid.candidates'));
-    $names = Document::query()->where('user_id', $user->id)->pluck('original_name', 'id');
+    $topKs = array_values(array_unique([...PROBED_TOP_KS, $topK]));
     $rows = [];
 
     foreach ($questions as $question) {
-        $started = hrtime(true);
-        $context = (new AnswerContext($user, $question->text, $reservation))->withQueryVector($embedder->embed($question->text));
-        $matches = app()->make(HybridChunkRetriever::class, ['topK' => $depth])->retrieve($context);
-        $ms = intdiv(hrtime(true) - $started, 1_000_000);
-        $ranks = [];
-
-        foreach ($question->expected as $passage) {
-            $rank = null;
-
-            foreach ($matches as $index => $match) {
-                if (Question::chunkMatches($passage, (string) ($names[$match->documentId] ?? ''), $match->content)) {
-                    $rank = $index + 1;
-                    break;
-                }
-            }
-
-            $ranks[] = $rank;
-        }
-
-        $sent = array_slice($matches, 0, $topK);
-        $rows[] = [
-            'id' => $question->id,
-            'category' => $question->category,
-            'ranks' => $ranks,
-            'sent_characters' => array_sum(array_map(fn ($match): int => mb_strlen($match->content), $sent)),
-            'sent_documents' => array_map(fn ($match): string => (string) ($names[$match->documentId] ?? '?'), $sent),
-            'ms' => $ms,
+        $row = $probe->probe($user, $question, $topKs, TIMING_REPEATS);
+        $sent = $row['selections'][$topK];
+        $rows[] = $row + [
+            'sent_characters' => $sent['characters'],
+            'sent_documents' => $sent['documents'],
+            'ms' => (int) round($row['embed_ms'] + $sent['search_ms']),
         ];
-        printf("%-4s %-10s rangs %-12s %4d car. envoyés  %d ms\n", $question->id, $question->category, implode(',', array_map(fn (?int $rank): string => $rank === null ? '–' : (string) $rank, $ranks)), end($rows)['sent_characters'], $ms);
+        printf("%-4s %-10s rangs %-12s %4d car. envoyés  %.1f ms\n", $question->id, $question->category, implode(',', array_map(fn (?int $rank): string => $rank === null ? '–' : (string) $rank, $row['ranks'])), $sent['characters'], $sent['search_ms']);
     }
 
-    $reservation->delete();
-
     return $rows;
+}
+
+/**
+ * Conditions de la mesure : versions, commit et empreintes du corpus et de l'index (mêmes empreintes =
+ * mêmes documents, mêmes morceaux et mêmes vecteurs).
+ *
+ * @return array<string, mixed>
+ */
+function conditions(string $corpus): array
+{
+    $files = [...glob($corpus.'/documents/*') ?: [], $corpus.'/questions.json'];
+    sort($files);
+    $index = hash_init('sha256');
+
+    foreach (DB::table('document_chunks')->join('documents', 'documents.id', '=', 'document_chunks.document_id')
+        ->orderBy('documents.original_name')->orderBy('document_chunks.position')
+        ->selectRaw('documents.original_name, document_chunks.content, VEC_ToText(document_chunks.embedding) AS embedding_text')->cursor() as $chunk) {
+        hash_update($index, $chunk->original_name."\0".$chunk->content."\0".$chunk->embedding_text."\0");
+    }
+
+    return [
+        'php' => PHP_VERSION,
+        'mariadb' => (string) DB::selectOne('SELECT VERSION() AS v')->v,
+        'ollama' => ollamaVersion(),
+        'commit' => trim((string) shell_exec('git -C '.escapeshellarg(dirname(__DIR__, 2)).' describe --always --dirty')),
+        'corpus_sha256' => hash('sha256', implode('', array_map(fn (string $file): string => basename($file).hash_file('sha256', $file), $files))),
+        'index_sha256' => hash_final($index),
+        'documents' => Document::query()->count(),
+    ];
+}
+
+/**
+ * Simple information sur la mesure : un Ollama injoignable ne l'arrête pas.
+ */
+function ollamaVersion(): ?string
+{
+    try {
+        return Http::timeout(5)->get(rtrim((string) config('ai.embeddings.url'), '/').'/api/version')->json('version');
+    } catch (Throwable) {
+        return null;
+    }
 }

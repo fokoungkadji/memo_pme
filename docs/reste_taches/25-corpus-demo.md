@@ -88,6 +88,20 @@ Compte rendu : `docs/comptes-rendus/25.3.md`
 
 ---
 
+## - [ ] 25.3b Amélioration de la recherche sur le corpus étendu
+
+État : à faire · Difficulté : moyenne · Dépend de : 25.3
+
+- Constat de la 25.3 : sur le corpus étendu, les bonnes réponses aux anciennes questions passent de 76,5 % à 60,6 %, parce que seuls 4 extraits sont envoyés pour trois fois plus de morceaux (M07, Y05 et T03 perdent le bon passage).
+- Étape 1, recherche seule : 10, 20 ou 30 candidats avant la fusion RRF, 4 ou 5 extraits envoyés ; rappel par groupe de questions, rang des passages, temps de recherche, tokens du prompt et temps estimé sur la VM. S'arrêter et montrer les résultats à Bezout.
+- Étape 2, après son accord : mesure de bout en bout (5 essais, I01 sur 20) des réglages retenus, comparée à la 25.3. Un réglage n'est gardé que s'il améliore les bonnes réponses sans aucune régression sur S01, M01, A01, I01, les questions sans réponse et U01.
+- Si le réglage gardé change une variable du `.env` de production (`RAG_TOP_K`, par exemple), demander à Bezout avant de la modifier sur la VM.
+- Mettre à jour `scripts/rag-eval/RAPPORT.md` et `docs/ai.md` avec les réglages gardés ou rejetés et leurs chiffres.
+
+Compte rendu : `docs/comptes-rendus/25.3b.md`
+
+---
+
 ## - [ ] 25.4 Démonstration en production et guide de soutenance
 
 État : à faire · Difficulté : moyenne · Dépend de : 25.3
