@@ -2,7 +2,7 @@
 
 Document de soutenance : « présentation de la partie IA ». Tout tourne sur le serveur de l'application, avec
 Ollama : `llama3.2` (génération), `nomic-embed-text` (embeddings, 768 dimensions) et `qwen2.5:1.5b` (secours).
-Le RAG (tâches 19 et 20) et le chat (tâche 21) ne sont pas encore écrits : ce document dit où ils se brancheront.
+Le RAG (tâches 19 et 20) et le chat (tâche 21) sont écrits et en production. Vue d’ensemble du projet : [`architecture.md`](architecture.md).
 
 ## 1. Vue d'ensemble
 
@@ -11,7 +11,7 @@ Le code métier ne connaît jamais Ollama. Il demande deux interfaces (`App\Ai\C
 
 ```mermaid
 flowchart TB
-    metier["Code métier<br/>(RAG, chat : tâches 19 à 21)"]
+    metier["Code métier<br/>(indexation, RAG, chat)"]
     file["GenerationQueue<br/>file d'attente en base<br/>(une question à la fois)"]
     contrats["Contrats<br/>TextGenerator · EmbeddingGenerator"]
     fabrique["AiProviderFactory<br/>choisit selon le .env"]
@@ -48,11 +48,11 @@ flowchart TB
 ```mermaid
 sequenceDiagram
     actor U as Utilisateur
-    participant C as Chat (tâche 21)
-    participant R as RAG (tâches 19 et 20)
+    participant C as Chat
+    participant R as RAG
     participant E as EmbeddingGenerator
     participant DB as MariaDB (VECTOR)
-    participant A as AskQuestion (tâche 20.1)
+    participant A as AskQuestion
     participant Cr as CreditReservations
     participant Q as GenerationQueue
     participant T as TextGenerator
@@ -81,23 +81,23 @@ sequenceDiagram
     C-->>U: réponse qui s'écrit au fil de l'eau
 ```
 
-Étapes. ✅ = écrit et testé (pas encore branché au chat), ⏳ = reste à écrire :
+Étapes, toutes écrites, testées et en production :
 
-1. ✅ **Découpage et indexation** (tâche 19) : à l'événement `DocumentTextExtracted`, le texte est coupé en morceaux
+1. **Découpage et indexation** (tâche 19) : à l'événement `DocumentTextExtracted`, le texte est coupé en morceaux
    d'environ 500 caractères (`rag.chunk_characters`) et `embedMany()` calcule leurs vecteurs (colonne `document_chunks.embedding`).
-2. ✅ **Question et crédit** (tâche 20.1, § 14) : `AskQuestion` nettoie et valide la question, applique la limite par minute,
+2. **Question et crédit** (tâche 20.1, § 14) : `AskQuestion` nettoie et valide la question, applique la limite par minute,
    puis `CreditReservations::reserve()` réserve une requête avant tout appel à l'IA ; elle est confirmée ou rendue à la fin.
-3. ✅ **Recherche** : `embed(question)` avec le préfixe `search_query:` (`QuestionEmbedder`), puis `HybridChunkRetriever` (sens + mots-clés, § 11 et § 15) :
+3. **Recherche** : `embed(question)` avec le préfixe `search_query:` (`QuestionEmbedder`), puis `HybridChunkRetriever` (sens + mots-clés, § 11 et § 15) :
    requête préparée, filtre `user_id` dans la requête elle-même. Jamais un document entier n'est envoyé au modèle :
    seulement les `RAG_TOP_K` (4) meilleurs morceaux.
-4. ✅ **Prompt** (tâche 20.3, § 16) : consigne en français, extraits délimités et datés dans le message système, rappel et
+4. **Prompt** (tâche 20.3, § 16) : consigne en français, extraits délimités et datés dans le message système, rappel et
    question dans le message utilisateur, budget de tokens respecté (`LLM_CONTEXT_TOKENS`), séquences d'arrêt.
-5. ✅ **File d'attente** : `GenerationQueue::run()` autour de `TextGenerator::stream()`. Avec `OLLAMA_NUM_PARALLEL=1`,
+5. **File d'attente** : `GenerationQueue::run()` autour de `TextGenerator::stream()`. Avec `OLLAMA_NUM_PARALLEL=1`,
    une deuxième question attend la fin de la première ; la file rend cette attente visible (position) et limitée
    (2 personnes en attente, 90 s au plus).
-6. ✅ **Génération en streaming** : premier morceau après la lecture du prompt (≈ 18 s sur la VM), puis ≈ 7 tokens par seconde.
-7. ✅ **Erreur** : toute `AiProviderException` devient un message français par `AiErrorMessage::for()` (§ 4).
-8. ⏳ **Chat** (tâche 21) : sources dès la fin de la recherche, étapes avec temps écoulé, bouton « Arrêter ».
+6. **Génération en streaming** : premier morceau après la lecture du prompt, puis 4 à 7 tokens par seconde sur la VM (§ 22).
+7. **Erreur** : toute `AiProviderException` devient un message français par `AiErrorMessage::for()` (§ 4).
+8. **Chat** (§ 20 et § 23) : étapes et place dans la file, réponse en direct, bouton « Arrêter », sources citées sous la réponse.
    Un `break` dans la boucle de lecture coupe la connexion et Ollama annule la génération.
 
 ## 3. Changer de fournisseur ou de modèle, sans toucher au code
@@ -255,7 +255,7 @@ l'attente. Installation et réglages du serveur : [`docs/deploy.md`](deploy.md)
 
 - **Rien ne quitte le serveur.** Ollama écoute sur `127.0.0.1:11434` ; les modèles tournent sur la VM de l'application.
   Aucun document, aucune question, aucun vecteur n'est envoyé à un service extérieur.
-- **Jamais un document entier** n'est envoyé au modèle : seulement les morceaux trouvés par la recherche vectorielle.
+- **Jamais un document entier** n'est envoyé au modèle : seulement les morceaux trouvés par la recherche (par le sens et par les mots).
 - **Isolation entre comptes** : la recherche filtre sur `user_id` dans la requête SQL (paramètres liés) ; un utilisateur ne
   peut pas remonter d'extraits d'un autre compte.
 - **Journaux sans contenu** : une erreur d'IA journalise le fournisseur, le modèle, le type d'erreur, le code HTTP, le nombre
@@ -359,7 +359,7 @@ Pourquoi des lots qui se relancent, plutôt qu'un long job ou un `Bus::batch` : 
 | `RAG_INDEX_CHUNKS_PER_JOB` | 4 | morceaux par lot (un lot doit rester sous 55 s, le `--timeout` du worker est de 60 s) |
 | `RAG_INDEX_QUEUE` | `default` | file des jobs d'indexation (`indexing` sur la VM : voir `docs/deploy.md` § 9, le worker doit la lire AVANT) |
 | `EMBED_DOCUMENT_PREFIX` | `search_document:` | préfixe de tâche devant chaque morceau indexé (vide = aucun) |
-| `EMBED_QUERY_PREFIX` | `search_query:` | préfixe de tâche devant chaque question (**à utiliser par la recherche, tâche 20**) |
+| `EMBED_QUERY_PREFIX` | `search_query:` | préfixe de tâche devant chaque question (utilisé par la recherche, § 14) |
 
 **Texte envoyé au modèle** : `<préfixe> <section>\n<en-tête de tableau>\n<content>` (la section est omise quand le morceau commence par elle). `nomic-embed-text` est entraîné avec ces préfixes de tâche : sans eux, la qualité de la recherche baisse. `content` n'est jamais modifié : c'est la copie exacte du texte, celle qu'on cite.
 
@@ -654,7 +654,7 @@ consultés dans un bloc replié « Extraits consultés (non cités par l'assista
 | `conversations` | une conversation par première question, titre tiré de la question (60 caractères, coupé au mot) ; propriétaire seul (`ConversationPolicy`, aucun droit admin, 404 pour un autre compte) |
 | `messages` | la question (rôle utilisateur) puis la réponse, avec `status`, `error_message` (français, sans détail technique) et `credit_reservation_id` |
 | `message_sources` | un extrait envoyé par ligne : numéro, `cited`, titre du document, positions, distance. Le texte de l'extrait n'est jamais recopié |
-| `ai_requests` | une ligne par réponse : modèle, tokens lus dans la réponse d'Ollama, durée, délai avant le premier mot, statut, lien vers le message, `invalid_citations`, coût vide (tâche 22) |
+| `ai_requests` | une ligne par réponse : modèle, tokens lus dans la réponse d'Ollama, durée, délai avant le premier mot, statut, lien vers le message, `invalid_citations`, coût estimé (§ 26) |
 
 Journal d'activité : une ligne `ai.request` (utilisateur seulement, ni la question ni la réponse).
 Si le document ou le morceau disparaît (suppression, réindexation), les clés étrangères passent à NULL (`ON DELETE SET NULL`) :
@@ -721,7 +721,7 @@ affiché par `AnswerTextCorrected::$text`, et masquer les extraits annoncés par
 
 **Enregistrement et crédit.** `AnswerOutcome::NotFound` (modèle) et `NoSources` (modèle non appelé) : `keepsRequest()` est faux, la requête est rendue
 (l'utilisateur n'a reçu aucune information, et un faux « introuvable » ne se paie pas). `messages.status = not_found` (migration de l'enum),
-`message_sources` vide, tokens gardés dans `ai_requests` pour le suivi des coûts (tâche 22) avec `status = not_found`. Contre-argument noté : le calcul a eu
+`message_sources` vide, tokens gardés dans `ai_requests` pour le suivi des coûts (§ 26) avec `status = not_found`. Contre-argument noté : le calcul a eu
 lieu (15 à 30 s de CPU), donc des questions hors sujet répétées sont gratuites ; elles restent bornées par 5 questions par minute et une seule réservation à la fois.
 API : `GET /ai/history` expose `status` (`completed`, `interrupted`, `failed`, `stopped`, `not_found`, null pour les anciennes lignes), `docs/api.md`.
 
@@ -966,7 +966,7 @@ Sous chaque réponse enregistrée, le chat montre les sources que le texte cite.
 
 **Ce que c'est, et ce que ce n'est pas.** L'IA tourne entièrement sur la VM de l'application (Ollama) : il n'y a aucune facture par requête. Le coût affiché est donc une **estimation** :
 ce que coûterait le calcul si on le payait au tarif d'une VM louée de taille comparable. Il sert à comparer les comptes et les modèles entre eux, pas à facturer quelqu'un.
-**C'est le coût de la génération seulement** : les embeddings (la recherche et l'indexation) ne sont pas comptés (voir plus bas), et c'est ce que l'écran d'administration devra écrire.
+**C'est le coût de la génération seulement** : les embeddings (la recherche et l'indexation) ne sont pas comptés (voir plus bas), et c'est ce que l'écran d'administration écrit.
 
 ### La grille
 
