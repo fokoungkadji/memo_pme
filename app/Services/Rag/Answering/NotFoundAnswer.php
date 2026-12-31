@@ -6,13 +6,13 @@ use App\Enums\NotFoundKind;
 
 /**
  * Reconnaît la phrase « je ne trouve pas » (RagPromptBuilder::NOT_FOUND_ANSWER) dans une réponse
- * du modèle (tâche 20.5).
+ * du modèle.
  *
  * Règle : la réponse est « introuvable » seulement si elle est ENTIÈREMENT la phrase, après
  * normalisation (minuscules, ni ponctuation, ni guillemets, espaces ramenés à un) ; une citation
  * seule ou un « Réponse : » devant la phrase ne changent rien. Une autre formulation (« Je n'ai pas
- * trouvé… ») n'est PAS reconnue : la mesure de la tâche 20.5 n'en a vu aucune sur les questions sans
- * réponse (voir docs/ai.md). Une vraie réponse suivie de la phrase garde sa réponse et perd la phrase.
+ * trouvé… ») n'est PAS reconnue : la mesure n'en a vu aucune sur les questions sans
+ * réponse (docs/ai.md § 18). Une vraie réponse suivie de la phrase garde sa réponse et perd la phrase.
  */
 class NotFoundAnswer
 {

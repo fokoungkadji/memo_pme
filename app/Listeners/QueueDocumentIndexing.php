@@ -6,14 +6,13 @@ use App\Events\DocumentTextExtracted;
 use App\Jobs\StartDocumentIndexing;
 use Throwable;
 
+/** Met l'indexation d'un document en file dès que son texte est extrait. */
 class QueueDocumentIndexing
 {
     /**
-     * Met l'indexation en file dès que le texte est extrait.
-     *
      * Si la file refuse le job, l'extraction (déjà enregistrée) n'échoue pas pour autant :
-     * l'erreur est rapportée et le document reste « en attente d'indexation » (la
-     * réindexation en masse de la tâche 19.4 le reprendra).
+     * l'erreur est rapportée et le document reste « en attente d'indexation », repris par la
+     * commande `documents:index-pending`.
      */
     public function handle(DocumentTextExtracted $event): void
     {

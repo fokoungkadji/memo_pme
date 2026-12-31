@@ -12,7 +12,7 @@ use InvalidArgumentException;
 use OverflowException;
 
 /**
- * Une ligne de la grille tarifaire de l'IA (tâche 22.1) : le prix d'un modèle, en entrée et en sortie,
+ * Une ligne de la grille tarifaire de l'IA (docs/ai.md § 26) : le prix d'un modèle, en entrée et en sortie,
  * à partir d'une date d'effet. Les prix sont des entiers en micro-euros pour un million de tokens
  * (430 000 = 0,43 € le million) : jamais de virgule flottante.
  *

@@ -8,7 +8,7 @@ use App\Support\MicroEuros;
 use App\Support\NumberFormat;
 
 /**
- * Export CSV des requêtes IA de la page « Coûts IA » (tâche 22.4) : une ligne par requête de la période
+ * Export CSV des requêtes IA de la page « Coûts IA » (docs/ai.md § 28) : une ligne par requête de la période
  * et des filtres, lue avec les mêmes critères que la page (`AiCostFilterReader`).
  *
  * Le fichier contient des données personnelles (identifiant et email du compte) : jamais le nom, ni une

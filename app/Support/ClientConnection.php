@@ -3,7 +3,7 @@
 namespace App\Support;
 
 /**
- * Ce que la réponse en direct demande à PHP au sujet de la connexion du navigateur (tâche 21.2).
+ * Ce que la réponse en direct demande à PHP au sujet de la connexion du navigateur (docs/ai.md § 20).
  *
  * Une classe à part pour que les tests puissent simuler un onglet fermé, et pour que la durée
  * maximale d'exécution ne soit jamais changée dans le processus de PHPUnit (une limite posée par

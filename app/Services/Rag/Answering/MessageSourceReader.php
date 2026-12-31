@@ -13,7 +13,7 @@ use App\Models\User;
 use Illuminate\Support\Collection;
 
 /**
- * Lit les sources des réponses affichées dans le chat (tâche 21.3), en trois requêtes quel que soit le
+ * Lit les sources des réponses affichées dans le chat (docs/ai.md § 23), en trois requêtes quel que soit le
  * nombre de messages ou de sources : les lignes de `message_sources`, puis les morceaux et les documents
  * qu'elles visent.
  *

@@ -8,7 +8,7 @@ use Carbon\CarbonInterface;
 /**
  * Fin d'une période d'abonnement. Le mois s'ajoute à la date de Paris (`app.display_timezone`), pas à
  * celle d'UTC : qui paie le 01/03 à 0 h 30 a un mois complet, alors qu'en UTC on est encore le 28/02.
- * Le résultat revient dans le fuseau reçu, celui de la base.
+ * Le résultat revient dans le fuseau reçu, celui de la base. Voir docs/facturation.md § 8.5.
  */
 final class SubscriptionPeriod
 {

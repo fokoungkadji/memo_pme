@@ -3,7 +3,7 @@
 namespace App\Services\Rag\Answering;
 
 /**
- * Lit les citations d'une réponse du modèle (tâche 20.4) : [1], [1][2], [1, 2], [1; 2], [1-3],
+ * Lit les citations d'une réponse du modèle (docs/ai.md § 17) : [1], [1][2], [1, 2], [1; 2], [1-3],
  * [1, 3-4] (trait d'union, tiret demi-cadratin ou cadratin pour une plage).
  *
  * Les blocs de code (trois accents graves ou trois tildes, jamais refermés compris) et le code

@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Informations publiées sur les pages légales (tâche 14.2). Sources : docs/legal.md.
+ * Informations publiées sur les pages légales. Sources : docs/legal.md.
  *
  * Le nom de l'éditeur est publié à sa demande. Ni son domicile, ni son téléphone, ni son
  * adresse email personnelle ne doivent figurer ici.

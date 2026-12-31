@@ -10,9 +10,10 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * Une requête IA, une par réponse (tâche 20.4). Aucun champ n'est assignable en masse (tokens,
- * coût, statut : le serveur seul les écrit, `forceFill`). Tokens et coût peuvent être vides : le
- * coût sera calculé par la tâche 22, les tokens manquent si la génération n'a pas fini.
+ * Une requête IA, une par réponse (docs/ai.md § 17). Aucun champ n'est assignable en masse (tokens,
+ * coût, statut : le serveur seul les écrit, `forceFill`). Tokens et coût peuvent être vides : les
+ * tokens manquent si la génération n'a pas fini ; le coût manque quand il n'est pas calculable
+ * ou pas encore calculé, et `cost_status` en donne la raison (docs/ai.md § 26).
  *
  * @property int $id
  * @property int|null $user_id

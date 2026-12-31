@@ -3,7 +3,7 @@
 namespace App\Enums;
 
 /**
- * Ce qu'il reste d'une source d'ancienne réponse (tâche 20.4) : le texte de l'extrait n'est
+ * Ce qu'il reste d'une source d'ancienne réponse (docs/ai.md § 23) : le texte de l'extrait n'est
  * jamais recopié, il se relit dans `document_chunks` tant que le morceau existe.
  *
  * - disponible : le morceau existe encore ;

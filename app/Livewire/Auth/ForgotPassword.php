@@ -11,6 +11,7 @@ use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
+/** Demande d'un lien de réinitialisation, sans jamais révéler si un compte existe pour l'adresse saisie. */
 #[Layout('components.layouts.guest')]
 #[Title('Mot de passe oublié')]
 class ForgotPassword extends Component

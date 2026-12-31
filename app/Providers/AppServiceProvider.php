@@ -37,6 +37,10 @@ use InvalidArgumentException;
 use Laravel\Sanctum\PersonalAccessToken;
 use Livewire\Livewire;
 
+/**
+ * Liaisons des contrats (paiement, IA, chaîne de réponse), limites de débit nommées, Gate
+ * `access-admin` et middlewares rejoués par Livewire.
+ */
 class AppServiceProvider extends ServiceProvider
 {
     /**
@@ -58,8 +62,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->scoped(TextGenerator::class, fn (Application $app): TextGenerator => $app->make(AiProviderFactory::class)->textGenerator());
         $this->app->scoped(EmbeddingGenerator::class, fn (Application $app): EmbeddingGenerator => $app->make(AiProviderFactory::class)->embeddingGenerator());
 
-        // Chaîne de réponse (App\Services\Rag\Answering\AskQuestion) : l'enregistrement de la
-        // réponse et des sources (tâche 20.4) remplacera StreamingAnswerGenerator.
+        // Chaîne de réponse (App\Services\Rag\Answering\AskQuestion) : un contrat par étape
+        // (recherche, demande envoyée au modèle, génération), docs/ai.md § 14.
         $this->app->bind(GenerationQueue::class, fn (): GenerationQueue => GenerationQueue::fromConfig());
         $this->app->bind(ChunkRetriever::class, HybridChunkRetriever::class);
         $this->app->bind(PromptBuilder::class, RagPromptBuilder::class);
@@ -106,7 +110,7 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('assistant-stop', fn (Request $request): Limit => Limit::perMinute(StopAnswerController::REQUESTS_PER_MINUTE)
             ->by('assistant-stop|'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
 
-        // Export CSV des coûts IA (tâche 22.4) : un fichier de données personnelles, six fois par minute au plus et par administrateur.
+        // Export CSV des coûts IA (docs/security.md § 16) : un fichier de données personnelles, six fois par minute au plus et par administrateur.
         RateLimiter::for('ai-cost-export', fn (Request $request): Limit => Limit::perMinute(AdminExportAiCostsController::REQUESTS_PER_MINUTE)
             ->by('ai-cost-export|'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
 

@@ -7,7 +7,7 @@ use Carbon\CarbonImmutable;
 use Throwable;
 
 /**
- * Lecture des critères de la page « Coûts IA » (tâche 22.3, extraite en 22.4) : la page et l'export CSV
+ * Lecture des critères de la page « Coûts IA » (docs/ai.md § 27) : la page et l'export CSV
  * y passent avec les mêmes paramètres d'adresse, donc le fichier contient exactement ce que la page montre.
  *
  * La période se saisit en jours du fuseau d'affichage (Europe/Paris), les 30 derniers jours par défaut,

@@ -21,7 +21,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 /**
- * Émission des factures (tâche 16). L'émission ne produit que la ligne en base : le PDF et
+ * Émission des factures (docs/facturation.md § 12). L'émission ne produit que la ligne en base : le PDF et
  * l'email viennent ensuite (job `GenerateInvoice`). Un PDF qui échoue laisse donc une facture
  * valide, avec son numéro, et seul le fichier est refait.
  */

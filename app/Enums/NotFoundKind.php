@@ -3,7 +3,7 @@
 namespace App\Enums;
 
 /**
- * Ce que la phrase « je ne trouve pas » est dans une réponse du modèle (tâche 20.5) :
+ * Ce que la phrase « je ne trouve pas » est dans une réponse du modèle (docs/ai.md § 18) :
  *
  * - exacte : la réponse ENTIÈRE est la phrase (après normalisation) ;
  * - finale : une vraie réponse, suivie de la phrase (la phrase est retirée, la réponse est gardée) ;

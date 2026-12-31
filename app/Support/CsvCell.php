@@ -3,7 +3,7 @@
 namespace App\Support;
 
 /**
- * Cellules d'un fichier CSV pour un tableur français (tâche 22.4) : séparateur « ; », lignes terminées
+ * Cellules d'un fichier CSV pour un tableur français (docs/security.md § 16) : séparateur « ; », lignes terminées
  * par CRLF.
  *
  * `text()` protège tout texte qui vient de la base (email, nom de modèle…) :

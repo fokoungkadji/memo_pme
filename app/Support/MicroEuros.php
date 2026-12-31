@@ -3,7 +3,7 @@
 namespace App\Support;
 
 /**
- * Montants de la grille tarifaire de l'IA (tâche 22.2) : des entiers en micro-euros
+ * Montants de la grille tarifaire de l'IA (docs/ai.md § 26) : des entiers en micro-euros
  * (1 000 000 = 1 €), jamais de nombre à virgule flottante.
  *
  * `parse()` lit un prix tapé en euros (« 0,43 ») et rend les micro-euros exacts, par analyse du

@@ -5,7 +5,7 @@ namespace App\Services\Rag\Answering;
 use App\Enums\SourceAvailability;
 
 /**
- * Une source telle que le chat l'affiche sous une réponse (tâche 21.3). Rien n'y est du HTML : la vue
+ * Une source telle que le chat l'affiche sous une réponse. Rien n'y est du HTML : la vue
  * écrit chaque champ par `{{ }}`. `documentUrl`, `dateLabel`, `excerpt` et `passage` sont vides quand
  * le document ou le passage n'existe plus.
  */

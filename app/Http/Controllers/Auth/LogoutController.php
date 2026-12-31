@@ -7,11 +7,9 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
+/** Déconnecte l'utilisateur et invalide sa session. */
 class LogoutController extends Controller
 {
-    /**
-     * Déconnecte l'utilisateur et invalide sa session.
-     */
     public function __invoke(Request $request): RedirectResponse
     {
         Auth::guard('web')->logout();

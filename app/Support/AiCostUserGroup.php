@@ -5,7 +5,7 @@ namespace App\Support;
 use App\Models\User;
 
 /**
- * Totaux d'un compte (tâche 22.3). `user` est vide pour les comptes supprimés, regroupés ensemble
+ * Totaux d'un compte (docs/ai.md § 27). `user` est vide pour les comptes supprimés, regroupés ensemble
  * (`ai_requests.user_id` passe à NULL à la suppression du compte).
  */
 final readonly class AiCostUserGroup extends AiCostTotals

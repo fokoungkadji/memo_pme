@@ -9,6 +9,7 @@ use App\Support\VerificationLinkToken;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Http\RedirectResponse;
 
+/** Lien de validation de l'adresse email, utilisable sans être connecté (souvent ouvert sur un téléphone). */
 class VerifyEmailController extends Controller
 {
     /**

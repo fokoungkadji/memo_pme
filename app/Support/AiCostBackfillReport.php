@@ -5,7 +5,7 @@ namespace App\Support;
 use App\Enums\AiCostStatus;
 
 /**
- * Résultat d'un passage de `ai:compute-costs` (tâche 22.5), immuable : combien de requêtes ont (ou auraient,
+ * Résultat d'un passage de `ai:compute-costs` (docs/ai.md § 29), immuable : combien de requêtes ont (ou auraient,
  * en simulation) chaque état de coût, et combien ont reçu le prix de départ de la grille parce qu'elles sont
  * plus anciennes que sa première ligne.
  */

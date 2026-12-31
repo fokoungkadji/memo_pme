@@ -9,7 +9,7 @@ use Illuminate\Console\Command;
 
 /**
  * Rend les requêtes réservées par des questions jamais terminées (processus tué, serveur
- * redémarré). Planifiée toutes les 10 minutes (routes/console.php) ; peut être relancée sans
+ * redémarré). Planifiée chaque minute (routes/console.php) ; peut être relancée sans
  * risque : une réservation déjà réglée n'est jamais rendue deux fois.
  */
 #[Signature('ai:release-stale-reservations')]

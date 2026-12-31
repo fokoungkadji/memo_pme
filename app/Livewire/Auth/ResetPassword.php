@@ -18,6 +18,10 @@ use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
+/**
+ * Choix d'un nouveau mot de passe à partir du lien reçu par email. Les échecs sont limités par IP,
+ * et les jetons de l'API sont révoqués.
+ */
 #[Layout('components.layouts.guest')]
 #[Title('Nouveau mot de passe')]
 class ResetPassword extends Component

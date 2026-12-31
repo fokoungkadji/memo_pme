@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use Livewire\Component;
 
+/** Suppression de son propre compte depuis le profil, confirmée par le mot de passe. */
 class DeleteAccount extends Component
 {
     use ConfirmsCurrentPassword;

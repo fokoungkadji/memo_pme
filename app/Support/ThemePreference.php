@@ -14,7 +14,7 @@ use Throwable;
  * écrit par ThemeController.
  *
  * Utilisateur connecté : le choix de son compte (users.theme) l'emporte. Invité : le
- * cookie `theme`, chiffré par Laravel, dont toute valeur inconnue est ignorée.
+ * cookie `theme`, non chiffré (bootstrap/app.php), dont toute valeur inconnue est ignorée.
  * Sans choix valide : System (le navigateur suit le réglage de l'appareil).
  */
 class ThemePreference

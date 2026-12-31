@@ -3,7 +3,7 @@
 namespace App\Services\Rag\Answering;
 
 /**
- * Ce que CitationParser a lu dans une réponse du modèle (tâche 20.4).
+ * Ce que CitationParser a lu dans une réponse du modèle.
  */
 final readonly class Citations
 {

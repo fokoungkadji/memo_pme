@@ -18,6 +18,7 @@ use DOMElement;
  *
  * Le document est construit avec DOM : les textes sont des nœuds texte, donc échappés. Aucun
  * XML n'est relu ici. L'ordre des éléments est imposé par le schéma.
+ * Choix du format et validation : docs/facturation.md § 4 et § 5.
  */
 class CiiInvoiceWriter
 {
@@ -118,7 +119,8 @@ class CiiInvoiceWriter
     }
 
     /**
-     * BR-CO-10, 13, 15, 16 et 17 au centime près : le validateur tolère 1 € sur la TVA.
+     * BR-CO-10, 13, 15, 16 et 17 au centime près : le validateur tolère 1 € sur la TVA
+     * (docs/facturation.md § 5.3).
      */
     private function assertConsistentAmounts(InvoiceData $invoice): void
     {

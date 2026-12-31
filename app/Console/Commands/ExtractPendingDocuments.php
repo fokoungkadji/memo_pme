@@ -14,8 +14,8 @@ use Illuminate\Support\Carbon;
 /**
  * Remet en file les extractions oubliées (planifiée toutes les 10 minutes,
  * routes/console.php) :
- * - documents « en attente » depuis plus longtemps qu'un job normal : déposés avant la
- *   tâche 12, ou job perdu (file vidée, file indisponible au moment du dépôt) ;
+ * - documents « en attente » depuis plus longtemps qu'un job normal : déposés avant
+ *   l'extraction automatique, ou job perdu (file vidée, file indisponible au moment du dépôt) ;
  * - documents bloqués « en cours » : le job a disparu sans appeler failed() (file
  *   vidée après la mort du worker, base injoignable à ce moment-là).
  *

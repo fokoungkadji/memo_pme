@@ -3,7 +3,7 @@
 namespace App\Services\Rag\Answering;
 
 /**
- * Les sources à montrer sous une réponse (tâche 21.3) : les sources citées dans le texte ou, si la
+ * Les sources à montrer sous une réponse : les sources citées dans le texte ou, si la
  * réponse n'en cite aucune, les extraits consultés (bloc replié « non cités par l'assistant »).
  * Jamais les deux à la fois.
  */

@@ -4,7 +4,7 @@ namespace App\Enums;
 
 /**
  * Pourquoi une question reçoit une réponse « je ne trouve pas » sans que le modèle soit appelé
- * (tâche 20.5). Chaque cause a son message français (`lang/fr/assistant.php`, clé `not_found.*`).
+ * (docs/ai.md § 18). Chaque cause a son message français (`lang/fr/assistant.php`, clé `not_found.*`).
  *
  * - aucun document : le compte n'a rien déposé ;
  * - documents en préparation : aucun n'est prêt, au moins un est encore en extraction ou en indexation ;

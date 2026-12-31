@@ -6,7 +6,7 @@ use App\Enums\AnswerOutcome;
 use Carbon\CarbonImmutable;
 
 /**
- * Critères de la page « Coûts IA » (tâche 22.3) : une période (début inclus, fin EXCLUE, en UTC,
+ * Critères de la page « Coûts IA » (docs/ai.md § 27) : une période (début inclus, fin EXCLUE, en UTC,
  * déjà calée sur des jours du fuseau d'affichage), puis des filtres facultatifs. Immuable : chaque
  * `with…()` rend une copie.
  */

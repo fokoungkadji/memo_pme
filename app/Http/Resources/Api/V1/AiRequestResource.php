@@ -7,7 +7,7 @@ use App\Models\AiRequest;
 use Illuminate\Http\Request;
 
 /**
- * Requête IA de l'historique (table `ai_requests`, remplie à partir de la tâche 20.4).
+ * Requête IA de l'historique (table `ai_requests`, remplie par `AnswerRecorder`).
  * Le coût est une chaîne décimale en euros (6 décimales), construite depuis l'entier en micro-euros sans
  * passer par un nombre flottant. Les tokens sont vides si la réponse n'est pas allée au bout, et le coût
  * l'est quand il n'est pas calculable : ces trois champs valent alors null.
@@ -15,7 +15,7 @@ use Illuminate\Http\Request;
  * `cost_status` : computed (tokens lus dans la réponse), estimated (tokens estimés à partir du texte),
  * no_price (aucun prix pour ce modèle), no_tokens (aucun token connu) ; null tant que le coût n'est pas calculé.
  *
- * `status` : completed, interrupted, failed, stopped ou not_found (« je ne trouve pas », tâche 20.5), le même
+ * `status` : completed, interrupted, failed, stopped ou not_found (« je ne trouve pas », docs/ai.md § 18), le même
  * vocabulaire que le statut d'une réponse du chat ; null pour une ligne antérieure aux statuts.
  *
  * @mixin AiRequest

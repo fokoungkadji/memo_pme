@@ -24,7 +24,7 @@ use Livewire\Component;
 use Livewire\WithPagination;
 
 /**
- * Grille tarifaire de l'IA (tâche 22.2) : les prix en vigueur, leur historique, et le formulaire qui
+ * Grille tarifaire de l'IA (docs/ai.md § 26) : les prix en vigueur, leur historique, et le formulaire qui
  * ajoute une ligne. Une ligne ne se modifie jamais (`AiPricing` l'interdit) : changer un prix en
  * ajoute une, avec une date d'effet qui n'est jamais dans le passé, pour que la grille ne dise pas
  * qu'un prix s'appliquait déjà quand des coûts ont été calculés avec l'ancien.
@@ -49,7 +49,7 @@ class AiPricingIndex extends Component
     /** Écart toléré entre l'heure préremplie du formulaire et celle de l'envoi, en minutes. */
     public const PAST_TOLERANCE_MINUTES = 5;
 
-    /** Question type de l'aperçu : tokens lus et tokens écrits (mesures de la tâche 20.8). */
+    /** Question type de l'aperçu : tokens lus et tokens écrits (mesures : docs/ai.md § 22). */
     public const SAMPLE_INPUT_TOKENS = 1150;
 
     public const SAMPLE_OUTPUT_TOKENS = 45;
@@ -235,7 +235,7 @@ class AiPricingIndex extends Component
     }
 
     /**
-     * Les embeddings ne sont pas comptés (tâche 22.1) : un prix pour leur modèle ne servirait jamais.
+     * Les embeddings ne sont pas comptés (docs/ai.md § 26) : un prix pour leur modèle ne servirait jamais.
      *
      * @param  Closure(string): mixed  $fail
      */

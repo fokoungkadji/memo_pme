@@ -12,7 +12,8 @@ use Generator;
 /**
  * Génération en flux, une question à la fois (GenerationQueue, OLLAMA_NUM_PARALLEL=1) : la
  * place dans la file reste prise jusqu'à la fin de la lecture ou l'abandon du flux.
- * N'enregistre rien : la tâche 20.4 ajoute la réponse, les sources et le coût.
+ * N'enregistre rien : la réponse, les sources et le coût sont écrits par AnswerRecorder, que
+ * AskQuestion appelle à la fin du flux.
  */
 class StreamingAnswerGenerator implements AnswerGenerator
 {

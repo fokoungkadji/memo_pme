@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
- * Un message d'une conversation (tâche 20.4). `status`, `error_message` et `credit_reservation_id`
+ * Un message d'une conversation (docs/ai.md § 17). `status`, `error_message` et `credit_reservation_id`
  * ne sont pas assignables en masse : seul `AnswerRecorder` les écrit (`forceFill`).
  *
  * @property int $id

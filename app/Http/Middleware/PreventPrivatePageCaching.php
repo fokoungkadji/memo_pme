@@ -6,13 +6,13 @@ use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
+/**
+ * Les pages d'un compte connecté ne doivent jamais être gardées par le navigateur : avec
+ * `no-cache, private` (valeur par défaut de Laravel), le bouton Retour réaffiche la page
+ * après la déconnexion. `no-store` l'interdit (cache d'historique et cache de retour inclus).
+ */
 class PreventPrivatePageCaching
 {
-    /**
-     * Les pages d'un compte connecté ne doivent jamais être gardées par le navigateur : avec
-     * `no-cache, private` (valeur par défaut de Laravel), le bouton Retour réaffiche la page
-     * après la déconnexion. `no-store` l'interdit (cache d'historique et cache de retour inclus).
-     */
     public function handle(Request $request, Closure $next): Response
     {
         $response = $next($request);

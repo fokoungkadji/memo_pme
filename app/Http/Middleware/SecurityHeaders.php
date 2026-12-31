@@ -14,7 +14,7 @@ use Symfony\Component\HttpFoundation\Response;
  * La CSP n'autorise que les scripts et styles servis par l'application et ceux
  * qui portent le nonce de la requête (Vite et Livewire le reprennent tout seuls) :
  * un script injecté par une faille XSS ne s'exécute pas. Alpine tourne dans sa
- * version compatible CSP (`livewire.csp_safe`), sans `unsafe-eval`.
+ * version compatible CSP (`livewire.csp_safe`), sans `unsafe-eval`. Détail : docs/security.md § 8.
  */
 class SecurityHeaders
 {

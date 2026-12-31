@@ -18,7 +18,7 @@ use Livewire\Attributes\Reactive;
 use Livewire\Component;
 
 /**
- * Liste des conversations de l'assistant (tâche 21.4) : panneau latéral sur grand écran, tiroir sur
+ * Liste des conversations de l'assistant (docs/ai.md § 24) : panneau latéral sur grand écran, tiroir sur
  * mobile, avec « Nouvelle conversation », le renommage sur place et la suppression.
  *
  * - Une seule requête de lecture (`id`, `title`, `updated_at`), triée de la plus récente activité à la

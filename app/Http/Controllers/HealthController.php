@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Foundation\Events\DiagnosingHealth;
 use Illuminate\Http\JsonResponse;
 
+/** État de l'application (`/up`), lu par le script de déploiement (docs/deploy.md). */
 class HealthController extends Controller
 {
     /**

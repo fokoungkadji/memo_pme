@@ -23,7 +23,7 @@ use Livewire\Component;
 use Livewire\WithPagination;
 
 /**
- * Page Crédits : soldes par source, offres, abonnement (souscrire, résilier) et
+ * Page « Requêtes et achats » : soldes par source, offres, abonnement (souscrire, résilier) et
  * historique des achats. Rien n'y vient du navigateur sauf l'identifiant d'une offre,
  * retrouvé dans `config/billing.php` : le montant et le nombre de crédits sont ceux du serveur.
  */

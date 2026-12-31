@@ -36,7 +36,7 @@ return [
     | token that's present on an incoming request for authentication.
     |
     | Mémo_PME : aucun garde. L'API n'accepte QUE les jetons personnels (Bearer) :
-    | le cookie de session du site n'ouvre jamais l'accès à /api (tâche 17).
+    | le cookie de session du site n'ouvre jamais l'accès à /api (docs/api.md).
     |
     */
 

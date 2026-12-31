@@ -21,6 +21,8 @@ use Throwable;
  * l'IP de la requête et la cible. Seul texte copié : le titre d'un document visé
  * (`subject_label`), pour que le journal le nomme même après sa suppression. Mots de
  * passe, jetons et contenu des documents ne peuvent pas se retrouver dans le journal.
+ * Actions journalisées : docs/guide-administrateur.md (« Ce qui est journalisé ») ; conservation :
+ * docs/security.md § 10.
  */
 class ActivityLogger
 {

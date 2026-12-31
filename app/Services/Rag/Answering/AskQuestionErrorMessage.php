@@ -11,7 +11,7 @@ use Illuminate\Validation\ValidationException;
 use Throwable;
 
 /**
- * Le message français à montrer pour toute erreur levée par AskQuestion (tâche 21). Aucun
+ * Le message français à montrer pour toute erreur levée par AskQuestion. Aucun
  * détail technique : une erreur inattendue donne un message générique (le détail va au journal).
  */
 final class AskQuestionErrorMessage

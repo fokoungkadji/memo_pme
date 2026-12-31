@@ -3,7 +3,7 @@
 namespace App\Services\Rag\Answering;
 
 /**
- * Une source que la réponse cite vraiment (tâche 20.4), pour l'affichage du chat (tâche 21) :
+ * Une source que la réponse cite vraiment, pour l'affichage du chat :
  * le numéro de citation [n], le document, le morceau et ses positions dans le texte du document.
  * Le texte de l'extrait n'en fait pas partie (il se relit dans `document_chunks`).
  */

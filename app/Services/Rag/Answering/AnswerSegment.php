@@ -3,7 +3,7 @@
 namespace App\Services\Rag\Answering;
 
 /**
- * Un morceau du texte d'une réponse affiché dans le chat (tâche 21.3) : du texte simple, ou le numéro
+ * Un morceau du texte d'une réponse affiché dans le chat : du texte simple, ou le numéro
  * d'une citation `[n]` qui devient un lien vers sa source. Le texte n'est jamais du HTML : la vue
  * l'écrit par `{{ }}`.
  */

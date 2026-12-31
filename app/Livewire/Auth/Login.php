@@ -18,6 +18,10 @@ use Livewire\Attributes\Locked;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
+/**
+ * Connexion par email et mot de passe, limitée par couple email et IP puis par IP seule
+ * (docs/security.md § 10).
+ */
 #[Layout('components.layouts.guest')]
 #[Title('Connexion')]
 class Login extends Component

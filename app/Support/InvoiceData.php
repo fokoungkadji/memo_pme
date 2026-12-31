@@ -13,8 +13,8 @@ use InvalidArgumentException;
  * Tout ce qu'une facture affiche, rassemblé en un seul objet : vendeur, client,
  * désignation, quantité, prix, TVA, totaux, mode de paiement et dates.
  *
- * C'est la copie figée enregistrée avec la facture (colonne `invoices.data`) : le PDF, l'email et,
- * à la tâche 23, la facture électronique XML se lisent tous ici, jamais dans l'utilisateur ou la
+ * C'est la copie figée enregistrée avec la facture (colonne `invoices.data`) : le PDF, l'email et
+ * la facture électronique XML (CiiInvoiceWriter) se lisent tous ici, jamais dans l'utilisateur ou la
  * configuration du jour. Les montants sont en centimes (entiers). Un abonnement porte en plus
  * la période facturée ; les factures émises avant son ajout n'ont pas la clé `period`.
  *

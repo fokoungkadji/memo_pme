@@ -16,6 +16,10 @@ use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
+/**
+ * Changement du mot de passe du compte connecté (profil) : il révoque les jetons de l'API et
+ * déconnecte les autres sessions.
+ */
 class UpdatePassword extends Component
 {
     use ConfirmsCurrentPassword;

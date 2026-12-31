@@ -22,8 +22,8 @@ use Livewire\Component;
 use Livewire\WithPagination;
 
 /**
- * Coûts de l'IA (tâche 22.3) : liste paginée des requêtes, totaux de la période filtrée et regroupements
- * par jour, par compte et par modèle ; en 22.4, graphique par jour et lien d'export CSV. Aucune question
+ * Coûts de l'IA (docs/ai.md § 27) : liste paginée des requêtes, totaux de la période filtrée et regroupements
+ * par jour, par compte et par modèle, avec le graphique par jour et le lien d'export CSV. Aucune question
  * ni réponse : des nombres et l'identité du compte.
  *
  * Les critères sont lus par `AiCostFilterReader`, comme pour l'export : période en jours du fuseau

@@ -3,7 +3,7 @@
 namespace App\Enums;
 
 /**
- * D'où vient la date d'un document transmise au modèle (tâche 20.3) : saisie par
+ * D'où vient la date d'un document transmise au modèle (docs/ai.md § 16) : saisie par
  * l'utilisateur, trouvée au début du texte, ou date de dépôt à défaut.
  */
 enum DocumentDateSource: string

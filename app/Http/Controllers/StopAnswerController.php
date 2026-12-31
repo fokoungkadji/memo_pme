@@ -8,7 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
 /**
- * Bouton « Arrêter » du chat (tâche 21.2) : pose le drapeau d'arrêt de la réponse en cours.
+ * Bouton « Arrêter » du chat (docs/ai.md § 20) : pose le drapeau d'arrêt de la réponse en cours.
  *
  * La requête Livewire qui diffuse la réponse reste ouverte jusqu'à la fin : l'arrêt passe par une
  * seconde requête, qui n'écrit qu'un drapeau de cache propre au compte connecté et au jeton de

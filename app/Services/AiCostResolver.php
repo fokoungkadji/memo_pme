@@ -8,7 +8,7 @@ use App\Support\AiCost;
 use Carbon\CarbonInterface;
 
 /**
- * Calcule le coût estimé d'une requête IA à une date donnée (tâche 22.1). C'est le coût de la
+ * Calcule le coût estimé d'une requête IA à une date donnée (docs/ai.md § 26). C'est le coût de la
  * GÉNÉRATION seulement : les embeddings ne sont pas comptés (docs/ai.md § 26).
  *
  * Règles, dans cet ordre :

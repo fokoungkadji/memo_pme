@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\LazyCollection;
 
 /**
- * Lecture des requêtes IA pour l'espace d'administration (tâche 22.3) : liste paginée, totaux et
+ * Lecture des requêtes IA pour l'espace d'administration (docs/ai.md § 27) : liste paginée, totaux et
  * regroupements. Tout se calcule en SQL (une requête par regroupement, jamais une par ligne) et ne lit
  * que des nombres et l'identité du compte : ni question, ni réponse, ni message.
  *
@@ -49,7 +49,7 @@ class AiCostReport
     }
 
     /**
-     * Les requêtes de la période pour l'export CSV (tâche 22.4), de la plus ancienne enregistrée à la plus
+     * Les requêtes de la période pour l'export CSV (docs/ai.md § 28), de la plus ancienne enregistrée à la plus
      * récente, lues par paquets : la mémoire reste constante et les comptes se chargent en une requête par
      * paquet (jamais une par ligne). Seulement l'identifiant et l'email du compte, jamais son nom.
      *
@@ -165,7 +165,7 @@ class AiCostReport
 
     /**
      * Le modèle existe-t-il quelque part, dans une requête enregistrée (quelle que soit sa date) ou dans la
-     * grille tarifaire ? Sert à signaler un filtre de modèle inconnu, comme un statut inconnu (tâche 22.6).
+     * grille tarifaire ? Sert à signaler un filtre de modèle inconnu, comme un statut inconnu (docs/ai.md § 27).
      * Même comparaison que le filtre lui-même (`where model = ?`).
      */
     public function isKnownModel(string $model): bool

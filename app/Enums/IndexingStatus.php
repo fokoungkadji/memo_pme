@@ -14,7 +14,7 @@ enum IndexingStatus: string
     case Failed = 'failed';
 
     /**
-     * L'indexation n'est pas terminée : la page pourra se mettre à jour toute seule.
+     * L'indexation n'est pas terminée : la page se met à jour toute seule.
      */
     public function isInProgress(): bool
     {

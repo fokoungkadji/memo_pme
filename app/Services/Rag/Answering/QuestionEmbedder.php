@@ -8,8 +8,8 @@ use Illuminate\Container\Attributes\Config;
 
 /**
  * Embedding de la question, avec le préfixe de requête du modèle (« search_query: » pour
- * nomic-embed-text, décision 19.2), écrit comme celui des morceaux (ChunkEmbeddingText) :
- * préfixe, espace, texte. Les erreurs de l'IA (tâche 18.5) remontent telles quelles.
+ * nomic-embed-text, docs/ai.md § 10), écrit comme celui des morceaux (ChunkEmbeddingText) :
+ * préfixe, espace, texte. Les erreurs de l'IA (docs/ai.md § 4) remontent telles quelles.
  */
 class QuestionEmbedder
 {

@@ -7,11 +7,13 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Symfony\Component\HttpFoundation\Response;
 
+/**
+ * Déconnecte un utilisateur dont le compte a été désactivé pendant sa session.
+ *
+ * Pendant web d'EnsureApiAccountIsUsable (API).
+ */
 class EnsureAccountIsActive
 {
-    /**
-     * Déconnecte un utilisateur dont le compte a été désactivé pendant sa session.
-     */
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();
