@@ -102,9 +102,9 @@ Compte rendu : `docs/comptes-rendus/25.3b.md`
 
 ---
 
-## - [ ] 25.4 Démonstration en production et guide de soutenance
+## - [x] 25.4 Démonstration en production et guide de soutenance
 
-État : à faire · Difficulté : moyenne · Dépend de : 25.3
+État : terminée le 31/12/2026, PR #108 · Difficulté : moyenne · Dépend de : 25.3
 
 - Proposer à Bezout (sans rien faire avant son accord) un compte de démonstration en production avec le corpus déposé, et la façon de le préparer, de le réinitialiser et de le supprimer après la soutenance. Le corpus est déposé **en trois fois** : la limite de 20 dépôts par heure n'est pas relevée (décision de Bezout du 30/12/2026).
 - Après son accord : préparer ce compte, vérifier que tout le corpus est prêt, poser les questions de soutenance une fois pour mesurer les temps réels en production.
