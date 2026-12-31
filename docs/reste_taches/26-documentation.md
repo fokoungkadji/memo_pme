@@ -58,9 +58,9 @@ Compte rendu : `docs/comptes-rendus/26.1.md`
 
 ---
 
-## - [ ] 26.2 Documentation d'installation
+## - [x] 26.2 Documentation d'installation
 
-État : à faire · Difficulté : moyenne
+État : terminée le 31/12/2026, PR #113 · Difficulté : moyenne
 
 - README principal du dépôt : présentation courte, prérequis avec versions, installation locale pas à pas (dont Ollama et ses modèles), lancement (serveur, worker, compilation front), tests et contrôles de qualité, comptes de démonstration locaux si un seeder existe, liens vers `docs/`.
 - Installation en production : renvoi vers `docs/deploy.md`, relu et mis à jour (VM, Apache, PHP-FPM, flushpackets, Ollama et son préchauffage, file, sauvegardes, déploiement continu, retour arrière).
