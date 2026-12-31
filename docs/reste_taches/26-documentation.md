@@ -70,9 +70,9 @@ Compte rendu : `docs/comptes-rendus/26.2.md`
 
 ---
 
-## - [ ] 26.3 Guide utilisateur et guide administrateur
+## - [x] 26.3 Guide utilisateur et guide administrateur
 
-État : à faire · Difficulté : moyenne
+État : terminée le 31/12/2026, PR #116 · Difficulté : moyenne
 
 - `docs/guide-utilisateur.md` : créer un compte, déposer des documents (formats, PDF scannés), poser des questions, lire les sources, arrêter une réponse, historique, requêtes et achats, factures, jetons d'API, suppression du compte, et une FAQ (temps de réponse, « je ne trouve pas », erreurs courantes).
 - `docs/guide-administrateur.md` : tableau de bord et alertes, utilisateurs, documents, achats, journal, tarifs et coûts IA, commandes utiles (ai:check, rattrapages, démonstration), et ce qui est journalisé.
