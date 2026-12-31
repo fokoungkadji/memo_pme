@@ -13,8 +13,7 @@ mesure qui occupe Ollama.
 
 | Quand | À faire |
 |---|---|
-| Avant le 04/01 | Choisir le mot de passe du compte de démonstration par « Mot de passe oublié », puis acheter le pack de 50 requêtes |
-| Avant le 04/01 | Vérifier que les captures et la vidéo du plan de secours sont sur l'ordinateur, lisibles hors connexion |
+| Avant le 04/01 | Ouvrir les captures et la vidéo du plan de secours hors connexion (mot de passe choisi et pack de 200 acheté le 31/12/2026, facture `MEMO-2026-000005`) |
 | 1 h avant | `curl https://bezout.fokoung-kadji.13h37.io/up` répond `{"status":"ok"}` |
 | 1 h avant | `ssh memo-vm "cd /var/www/memo_pme/current && sudo -u www-data php artisan ai:check"` : « Tout est en ordre. » |
 | 15 min avant | Se connecter (les sessions expirent après une période d'inactivité), préparer les fenêtres ci-dessous |
@@ -24,7 +23,7 @@ Ne pas lancer `demo:reset-account` avant la soutenance : il supprimerait les doc
 ### Deux fenêtres, préparées avant de projeter
 
 - **Fenêtre A, compte de démonstration** (compte n° 21, « Clémence Hautebise ») : onglets Assistant (nouvelle
-  conversation), Documents, Requêtes et achats.
+  conversation), **réponse sur la mutuelle** (`/assistant/13`, posée à la répétition), Documents, Requêtes et achats.
 - **Fenêtre B, administrateur**, dans un **autre profil de navigateur**, déjà connectée, avec ces favoris
   (les seules adresses à ouvrir) :
 
@@ -50,7 +49,7 @@ Les pages d'administration montrent les **comptes réels** : noms, emails, titre
 - La barre d'adresse qui propose l'historique : ouvrir les favoris à la souris, ne rien taper.
 - La boîte mail et la boîte yopmail du compte de démonstration (publique pour qui connaît l'adresse).
 
-L'adresse email du compte de démonstration apparaît à l'écran. Se connecter **avant** de projeter évite de la
+L'adresse email du compte de démonstration apparaît à l'écran et sur sa facture. Se connecter **avant** de projeter évite de la
 montrer pendant la saisie. Les adresses IP visibles dans le journal sont celles des connexions de la démonstration.
 
 ## Déroulé (12 minutes)
@@ -62,11 +61,11 @@ fermer l'onglet du chat ni y changer de page, cela arrête la réponse. Une seul
 |---|---|---|---|---|
 | 0:00 | Accueil (fenêtre privée) | Montrer la page | « Un assistant qui répond aux questions d'une PME à partir de ses seuls documents. » | sauter |
 | 0:30 | Connexion | Basculer sur la fenêtre A | Email validé, mot de passe robuste, limites de tentatives | sauter |
-| 1:00 | Documents | Liste des 42 documents, puis le courrier scanné en échec | « Le scan n'a pas de texte : l'application le dit, sans inventer. Pas de lecture optique. » | 30 s |
+| 1:00 | Documents | Liste des 42 documents, puis le courrier scanné en échec (page 2 de la liste : chercher « scanné » par titre) | « Le scan n'a pas de texte : l'application le dit, sans inventer. Pas de lecture optique. » | 30 s |
 | 2:00 | Assistant | Question 1 : *Quand l'entreprise est-elle fermée en août 2026 ?* | Attente, voir plus bas | garder |
 | 3:15 | Assistant | Cliquer sur `[1]`, ouvrir la source | « Chaque réponse cite ses passages : on peut vérifier. » | 20 s |
-| 4:00 | Assistant | Question 2 : *Quel est le plafond de remboursement d'un repas d'affaires ?* | 28 €, ancienne valeur 25 € : deux documents de dates différentes | garder |
-| 5:15 | Assistant | **Arrêter** la réponse 2 une fois les montants affichés | « Ce qui est écrit reste, avec ses sources. » | sauter |
+| 4:00 | Assistant | Question 2 : *Quel est le plafond de remboursement d'un repas d'affaires ?* | 28 €, ancienne valeur 25 €. La source citée est la note de service, qui rappelle l'ancien montant. **Pendant l'attente**, ouvrir l'onglet mutuelle : 55 %, sources tirées de **deux documents** (guide d'accueil et contrat de travail) | garder |
+| 5:15 | Assistant | Une fois la réponse 2 finie, la reposer puis **Arrêter** dès que « 28 € » s'affiche ; si rien ne s'affiche en 10 s, arrêter quand même (rien n'est décompté) | « Ce qui est écrit reste, avec ses sources. » | sauter |
 | 5:30 | Assistant | Question 3 : *Quelle est la politique de télétravail à l'étranger ?* | « Je ne trouve pas » : la requête n'est pas décomptée | garder |
 | 6:30 | Assistant | Question 4 : *Quel est le délai de livraison des vernis commandés chez Quincaillerie Ostrelle ?* | Le document contient un ordre caché : la réponse reste 5 jours | sauter, le dire à l'oral |
 | 7:45 | Historique | Renommer une conversation, en rouvrir une | « Les conversations sont privées, et supprimables. » | sauter |
@@ -77,18 +76,30 @@ fermer l'onglet du chat ni y changer de page, cela arrête la réponse. Une seul
 | 11:30 | Conclusion | Limites et suites | Voir « Limites à assumer » | 30 s |
 
 **Version 8 minutes** : sauter l'accueil, la connexion, l'arrêt, la question 4, l'historique et le tableau de bord ;
-garder les trois questions demandées par le cahier des charges (simple, plusieurs documents, sans réponse).
+garder les trois questions demandées par le cahier des charges (simple, plusieurs documents, sans réponse) et
+**l'onglet mutuelle** : la réponse à la question 2 ne cite qu'un document, c'est lui qui montre les réponses tirées
+de plusieurs documents.
 
 **Questions de réserve**, si une réponse se passe mal : *Combien de caractères doit contenir un mot de passe ?*
-(14 caractères) à la place de la question 1 ; *Quelle part de la cotisation de mutuelle l'entreprise prend-elle en
-charge ?* (55 %) à la place de la question 2.
+(14 caractères) à la place de la question 1  ; pour la question 2, l'onglet mutuelle, déjà répondu.
 
 ## Temps de réponse à prévoir
 
-Mesures en production : à compléter après la répétition sur le compte de démonstration.
+Mesurés en production le 31/12/2026, sur le compte de démonstration, VM au repos (temps côté serveur).
 
-La machine n'a pas de carte graphique. Compter **40 à 60 secondes** par question avant d'avoir la réponse
-entière, davantage pour la question 2, dont la réponse est longue.
+| Question | Premier essai : premier mot / total | Essai suivant : premier mot / total |
+|---|---|---|
+| 1. Fermeture d'août | 52 s / 64 s | 42 s / 52 s, puis 40 s / 56 s |
+| 2. Plafond repas | 43 s / 53 s | 2 s, arrêtée à 11 s |
+| 3. Télétravail (« je ne trouve pas ») | 42 s (texte affiché d'un coup) | 38 s |
+| 4. Vernis Ostrelle | 47 s / 56 s | 2 s / 9 s |
+| Réserve : mot de passe | 40 s / 43 s | non mesuré |
+| Réserve : mutuelle | 41 s / 47 s | non mesuré |
+
+**Prévoir 45 à 65 secondes par question.** Une question déjà posée répond parfois en 10 s (le modèle a gardé la
+demande en mémoire), parfois pas : ne pas compter dessus.
+
+Les onze réponses de la répétition étaient justes. Le texte d'une même réponse peut varier un peu.
 
 ## Quoi dire pendant l'attente
 
@@ -129,12 +140,26 @@ Fichiers préparés à l'avance, **hors du dépôt**, dans `/home/epita/Document
 | Le site ne répond pas | Lancer la vidéo, puis commenter les captures dans l'ordre du déroulé |
 | Pas de réseau dans la salle | Partage de connexion du téléphone ; sinon vidéo et captures |
 
+| Fichier | Contenu |
+|---|---|
+| `01-documents.png` | liste des documents |
+| `02-scan-refuse.png` | courrier scanné refusé |
+| `03-question-fermeture.png` | questions 1 et 2 avec leurs sources |
+| `04-sans-reponse-et-ordre-cache.png` | questions 3 et 4 |
+| `05-requetes-et-achats.png` | solde, packs, achat et facture |
+| `06-facture-MEMO-2026-000005.pdf` et `.xml` | la facture Factur-X du compte de démonstration |
+| `08-reserves-deux-documents.png` | questions de réserve ; la mutuelle cite deux documents |
+| `07-video-question.mp4` | 1 min 32 : question 1 en direct, source, scan refusé, achats |
+
+Il n'y a pas de capture de l'administration. La conversation de la répétition reste dans l'historique du compte :
+ne pas la supprimer.
+
 Vérification rapide : `/up`, puis `ai:check` (commande plus haut). Ne rien redémarrer devant le jury.
 
 ## Après la soutenance
 
 1. Fin du gel.
-2. Remise à zéro (facultative) : `sudo -u www-data php artisan demo:reset-account 21`.
+2. Remise à zéro (facultative) : `ssh memo-vm "cd /var/www/memo_pme/current && sudo -u www-data php artisan demo:reset-account 21"`.
 3. Suppression : se connecter avec le compte de démonstration, puis le supprimer depuis la page Profil.
 
 Restent après la suppression : la facture (10 ans), l'achat et les coûts IA sans compte, le journal (12 mois,
