@@ -205,5 +205,8 @@ sauvegardes et dépannage. Chaque fusion dans `main` dont la CI est verte est d�
 
 ## Documentation
 
+Pour se servir de l’application : le [guide utilisateur](docs/guide-utilisateur.md). Pour la gérer : le
+[guide administrateur](docs/guide-administrateur.md).
+
 [`docs/README.md`](docs/README.md) présente tous les documents et l'ordre de lecture : architecture et chaîne
 RAG, couche IA, sécurité, base de données, API, facturation électronique.
