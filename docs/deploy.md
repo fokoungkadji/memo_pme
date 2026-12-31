@@ -461,10 +461,20 @@ DOSSIER=/root/sauvegarde-$(date +%Y%m%d-%H%M)
 mkdir "$DOSSIER"
 mariadb-dump --single-transaction --hex-blob memo_pme > "$DOSSIER/memo_pme.sql"
 tar -czf "$DOSSIER/fichiers.tar.gz" -C /var/www/memo_pme/shared .env storage/app/private
+(cd "$DOSSIER" && sha256sum memo_pme.sql fichiers.tar.gz > SHA256SUMS)
 ```
 
-Copier ensuite le dossier **hors du serveur** (`scp -r`), supprimer la copie du serveur, puis **chiffrer la copie**
-sans attendre. `--hex-blob` écrit les vecteurs en hexadécimal. Les comptes supprimés depuis la sauvegarde y sont
+Copier ensuite le dossier **hors du serveur** et vérifier la copie. Ne supprimer la copie du serveur que si les
+deux lignes affichent « Réussi » :
+
+```bash
+# Sur le poste. Remplacer le nom du dossier par celui créé ci-dessus.
+umask 077
+scp -r root@memo.example.org:/root/sauvegarde-AAAAMMJJ-HHMM .
+cd sauvegarde-AAAAMMJJ-HHMM && sha256sum -c SHA256SUMS
+```
+
+Puis **chiffrer la copie** sans attendre. `--hex-blob` écrit les vecteurs en hexadécimal. Les comptes supprimés depuis la sauvegarde y sont
 encore : ne pas la garder plus longtemps que nécessaire.
 
 **Chiffrer** (AES-256). La phrase de passe est demandée par `gpg` : ne jamais la mettre dans une commande, un
@@ -473,7 +483,6 @@ déchiffré correspond aux empreintes, et la copie de vérification reste en mé
 
 ```bash
 # Sur le poste, dans un terminal, depuis le dossier de la sauvegarde.
-sha256sum memo_pme.sql fichiers.tar.gz > SHA256SUMS
 export GPG_TTY=$(tty)
 tar -cf - memo_pme.sql fichiers.tar.gz |
     gpg --no-symkey-cache --symmetric --cipher-algo AES256 --s2k-digest-algo SHA512 -o sauvegarde.tar.gpg
@@ -489,10 +498,20 @@ Sur un SSD, `shred` ne garantit pas l'effacement physique : garder le disque du
 **Déchiffrer** avant une restauration, dans un dossier en mémoire, à copier ensuite sur le serveur puis à
 supprimer :
 
+Si la commande affiche « ARRÊTER », ne rien restaurer : la sauvegarde est abîmée ou mal copiée.
+
 ```bash
+# Sur le poste, dans un terminal, depuis le dossier de la sauvegarde.
+export GPG_TTY=$(tty)
 clair=$(mktemp -d "$XDG_RUNTIME_DIR/restauration.XXXXXX")
-gpg --no-symkey-cache --decrypt sauvegarde.tar.gpg | tar -xf - -C "$clair"
+(set -o pipefail; gpg --no-symkey-cache --decrypt sauvegarde.tar.gpg | tar -xf - -C "$clair") &&
+    (cd "$clair" && sha256sum -c "$OLDPWD/SHA256SUMS") &&
+    scp -r "$clair" root@memo.example.org:/root/restauration ||
+    echo "ARRÊTER : sauvegarde illisible ou copie incomplète."
+rm -rf "$clair"
 ```
+
+Sur le serveur, `DOSSIER=/root/restauration` pour la suite (ce dossier ne doit pas exister avant la copie).
 
 **Restaurer** (efface les données actuelles ; `DOSSIER` = le dossier de la sauvegarde). La base est recréée vide
 avant l'import, sinon les tables ajoutées depuis la sauvegarde resteraient et bloqueraient les migrations. Les
@@ -513,3 +532,5 @@ sudo -u www-data php artisan up
 ```
 
 Sur un serveur neuf, remettre aussi `shared/.env` depuis l'archive avant le premier déploiement.
+
+Une fois le site vérifié, **effacer la copie en clair du serveur** : `rm -rf /root/restauration`.
