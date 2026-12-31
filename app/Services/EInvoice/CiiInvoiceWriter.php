@@ -120,7 +120,7 @@ class CiiInvoiceWriter
 
     /**
      * BR-CO-10, 13, 15, 16 et 17 au centime près : le validateur tolère 1 € sur la TVA
-     * (docs/facturation.md § 6).
+     * (docs/facturation.md § 5.3).
      */
     private function assertConsistentAmounts(InvoiceData $invoice): void
     {

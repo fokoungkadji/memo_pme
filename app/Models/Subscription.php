@@ -11,8 +11,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
 /**
- * L'abonnement d'un compte : quota de requêtes et période en cours. Aucun champ n'est assignable en masse : le quota, les dates et le statut
- * ne sont écrits que par `SubscriptionService` (`forceFill`).
+ * L'abonnement d'un compte : quota de requêtes et période en cours. Aucun champ n'est assignable en masse : les dates et le statut ne sont
+ * écrits que par `SubscriptionService`, le quota aussi par `CreditService` (consommation et
+ * remboursement).
  *
  * @property SubscriptionStatus $status
  * @property int $requests_per_period

@@ -22,7 +22,7 @@ use Throwable;
  *
  * Usage : `$queue->run(fn () => $generator->stream(...), $user->id, onWaiting: fn (int $position) => …)`,
  * qui enchaîne `enter()`, `awaitTurn()` et `release()`. Position 1 = la question est en cours ;
- * 2 = une question la précède. Détail et mesures : docs/ai.md § 4.
+ * 2 = une question la précède. Détail : docs/ai.md § 4.
  *
  * Un ticket abandonné (processus mort) expire seul : 10 s sans signe de vie s'il attend, délai
  * du modèle + 10 s s'il a commencé sans texte reçu (`touch()` le prolonge), 60 s après le

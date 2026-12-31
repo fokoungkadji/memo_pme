@@ -55,8 +55,8 @@ return [
     |
     | "timeout" (secondes) : durée d'un appel au modèle. Le navigateur abandonne après
     | 450 s sur la page du chat (file d'attente comprise) et 180 s ailleurs
-    | (resources/js/app.js). Réponses entières mesurées sur la VM : 56 à 116 s
-    | (docs/ai.md § 20).
+    | (resources/js/app.js). Réponses entières mesurées sur la VM le 26/12/2026 : 29 à 52 s
+    | (docs/ai.md § 22).
     |
     */
 
@@ -73,7 +73,7 @@ return [
         // (la consigne) sans prévenir. Le préchauffage de la VM charge le modèle avec la même valeur.
         'context_tokens' => $env->integer('LLM_CONTEXT_TOKENS', 4096, 1024, 131072),
         'connect_timeout' => $env->integer('LLM_CONNECT_TIMEOUT', 10, 1, 60),
-        // 170 s au plus : sous les 180 s après lesquelles le navigateur abandonne hors du chat.
+        // 170 s au plus. Attente dans la file (90 s par défaut) et génération restent ainsi sous les 450 s de la page du chat.
         'timeout' => $env->integer('LLM_TIMEOUT', 150, 1, 170),
         'keep_alive' => $keepAlive('LLM_KEEP_ALIVE'),
         'retry' => [

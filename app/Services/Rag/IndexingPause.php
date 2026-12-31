@@ -11,7 +11,7 @@ use Throwable;
 /**
  * Met l'indexation en pause pendant que le chat traite une question : les embeddings et la
  * génération se partagent les 4 vCPU de la VM, et une réponse de 28 s au repos dépassait les
- * 150 s pendant une indexation (docs/ai.md § 12).
+ * 150 s pendant une indexation (mesure : docs/ai.md § 10 ; fonctionnement : § 12).
  *
  * Le job d'un lot demande `shouldPause()` avant d'appeler le modèle d'embeddings ; si oui, il se
  * remet en file après `delaySeconds()`, sans compter une erreur ni une tentative. Au-delà de
