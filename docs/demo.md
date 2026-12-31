@@ -50,7 +50,8 @@ Les pages d'administration montrent les **comptes réels** : noms, emails, titre
 - La boîte mail et la boîte yopmail du compte de démonstration (publique pour qui connaît l'adresse).
 
 L'adresse email du compte de démonstration apparaît à l'écran et sur sa facture. Se connecter **avant** de projeter évite de la
-montrer pendant la saisie. Les adresses IP visibles dans le journal sont celles des connexions de la démonstration.
+montrer pendant la saisie. La fiche du compte et le journal affichent les **adresses IP** des connexions, dont celle du domicile d'où la
+répétition a été faite : les montrer brièvement, ou montrer à la place les captures, où elles sont masquées.
 
 ## Déroulé (12 minutes)
 
@@ -150,8 +151,9 @@ Fichiers préparés à l'avance, **hors du dépôt**, dans `/home/epita/Document
 | `06-facture-MEMO-2026-000005.pdf` et `.xml` | la facture Factur-X du compte de démonstration |
 | `07-video-question.mp4` | 1 min 32 : question 1 en direct, source, scan refusé, achats |
 | `08-reserves-deux-documents.png` | questions de réserve ; la mutuelle cite deux documents |
+| `09` à `14-admin-*.png` | tableau de bord, fiche du compte, documents, journal, achats, coûts IA (adresses IP masquées) |
 
-Il n'y a pas de capture de l'administration. La conversation de la répétition reste dans l'historique du compte :
+Les pages d'administration sont capturées avec les filtres sur le compte 21. La conversation de la répétition reste dans l'historique du compte :
 ne pas la supprimer.
 
 Vérification rapide : `/up`, puis `ai:check` (commande plus haut). Ne rien redémarrer devant le jury.
