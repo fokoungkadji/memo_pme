@@ -463,9 +463,36 @@ mariadb-dump --single-transaction --hex-blob memo_pme > "$DOSSIER/memo_pme.sql"
 tar -czf "$DOSSIER/fichiers.tar.gz" -C /var/www/memo_pme/shared .env storage/app/private
 ```
 
-Copier ensuite le dossier **hors du serveur** (`scp -r`), sur un support chiffré, et supprimer la copie du
-serveur. `--hex-blob` écrit les vecteurs en hexadécimal. Les comptes supprimés depuis la sauvegarde y sont encore :
-ne pas la garder plus longtemps que nécessaire.
+Copier ensuite le dossier **hors du serveur** (`scp -r`), supprimer la copie du serveur, puis **chiffrer la copie**
+sans attendre. `--hex-blob` écrit les vecteurs en hexadécimal. Les comptes supprimés depuis la sauvegarde y sont
+encore : ne pas la garder plus longtemps que nécessaire.
+
+**Chiffrer** (AES-256). La phrase de passe est demandée par `gpg` : ne jamais la mettre dans une commande, un
+fichier ou ce dépôt. Sans elle, la sauvegarde est perdue. Les fichiers en clair ne sont effacés que si le contenu
+déchiffré correspond aux empreintes, et la copie de vérification reste en mémoire.
+
+```bash
+# Sur le poste, dans un terminal, depuis le dossier de la sauvegarde.
+sha256sum memo_pme.sql fichiers.tar.gz > SHA256SUMS
+export GPG_TTY=$(tty)
+tar -cf - memo_pme.sql fichiers.tar.gz |
+    gpg --no-symkey-cache --symmetric --cipher-algo AES256 --s2k-digest-algo SHA512 -o sauvegarde.tar.gpg
+verif=$(mktemp -d "$XDG_RUNTIME_DIR/verif.XXXXXX")
+gpg --no-symkey-cache --decrypt sauvegarde.tar.gpg | tar -xf - -C "$verif" &&
+    (cd "$verif" && sha256sum -c "$OLDPWD/SHA256SUMS") &&
+    shred -u memo_pme.sql fichiers.tar.gz
+rm -rf "$verif"
+```
+
+Sur un SSD, `shred` ne garantit pas l'effacement physique : garder le disque du poste chiffré reste préférable.
+
+**Déchiffrer** avant une restauration, dans un dossier en mémoire, à copier ensuite sur le serveur puis à
+supprimer :
+
+```bash
+clair=$(mktemp -d "$XDG_RUNTIME_DIR/restauration.XXXXXX")
+gpg --no-symkey-cache --decrypt sauvegarde.tar.gpg | tar -xf - -C "$clair"
+```
 
 **Restaurer** (efface les données actuelles ; `DOSSIER` = le dossier de la sauvegarde). La base est recréée vide
 avant l'import, sinon les tables ajoutées depuis la sauvegarde resteraient et bloqueraient les migrations. Les
