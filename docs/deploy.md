@@ -448,8 +448,8 @@ aucun service ne copie la base ou les fichiers). Les seules copies présentes da
 avant des modifications, et elles sont sur le même disque que le site. La perte de la VM ferait perdre les
 comptes, les documents, les conversations et les factures. Le code, lui, est dans le dépôt Git.
 
-La procédure manuelle ci-dessous **n'a été essayée qu'en local** (sauvegarde puis restauration dans une base
-neuve), jamais sur le serveur.
+La sauvegarde manuelle ci-dessous a été faite **une fois sur le serveur**, le 31/12/2026, puis restaurée avec
+succès dans une base jetable hors du serveur. **La restauration sur le serveur n'a jamais été essayée.**
 
 **À sauvegarder** : la base `memo_pme`, `shared/storage/app/private` (documents et factures) et `shared/.env`
 (sans son `APP_KEY`, les sessions et les liens signés ne sont plus valables).
