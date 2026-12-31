@@ -7,8 +7,9 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
- * docs/architecture.md et docs/README.md servent à la soutenance : leurs liens doivent mener
- * quelque part, les schémas doivent être présents et l'index ne doit oublier aucun document.
+ * README.md, docs/architecture.md et docs/README.md servent à la soutenance : leurs liens doivent
+ * mener quelque part, les schémas doivent être présents, l'index ne doit oublier aucun document et
+ * l'installation décrite doit concorder avec .env.example.
  */
 class ArchitectureDocumentationTest extends TestCase
 {
@@ -18,6 +19,7 @@ class ArchitectureDocumentationTest extends TestCase
     public static function documents(): array
     {
         return [
+            'readme' => ['README.md'],
             'architecture' => ['docs/architecture.md'],
             'index' => ['docs/README.md'],
         ];
@@ -40,6 +42,27 @@ class ArchitectureDocumentationTest extends TestCase
         $content = (string) file_get_contents(base_path('docs/architecture.md'));
 
         $this->assertSame(8, preg_match_all('/^```mermaid$/m', $content));
+    }
+
+    public function test_every_variable_of_the_readme_exists_in_the_example_environment(): void
+    {
+        preg_match_all('/^\| `([A-Z_]+)` \|/m', (string) file_get_contents(base_path('README.md')), $matches);
+        $example = (string) file_get_contents(base_path('.env.example'));
+
+        $this->assertNotEmpty($matches[1]);
+
+        foreach ($matches[1] as $variable) {
+            $this->assertMatchesRegularExpression("/^{$variable}=/m", $example, "Variable absente de .env.example : {$variable}");
+        }
+    }
+
+    public function test_the_example_environment_uses_mariadb_and_a_local_address(): void
+    {
+        $example = (string) file_get_contents(base_path('.env.example'));
+
+        $this->assertMatchesRegularExpression('/^DB_CONNECTION=mariadb$/m', $example);
+        $this->assertMatchesRegularExpression('#^APP_URL=http://localhost:8000$#m', $example);
+        $this->assertStringNotContainsString('13h37', $example);
     }
 
     public function test_the_index_presents_every_document(): void

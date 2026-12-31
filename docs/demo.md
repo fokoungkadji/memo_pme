@@ -123,7 +123,8 @@ Les onze réponses de la répétition étaient justes. Le texte d'une même rép
 - **Instruction cachée** : un filtre retire des extraits les ordres adressés à la machine (suivi 0 fois sur 20
   avec, 9 fois sur 20 sans). Un ordre formulé autrement peut passer : c'est une défense parmi d'autres.
 - **Question sur le délai des notes de frais** : la réponse est juste mais ajoute « au lieu de 5 jours ouvrés »,
-  un autre délai de la procédure.
+  le délai de validation de la procédure 01, pris pour une ancienne valeur. `S01` reste une question de référence
+  des mesures, mais la démonstration utilise `S09` (fermeture d'août).
 - **Total du devis de bois** : réponse fausse et affirmée (4 440 €, le total d'un autre devis, au lieu de
   8 623,20 €). Les sources permettent de le voir. Ne pas poser cette question en démonstration.
 - **PDF scannés** : pas de lecture optique.
