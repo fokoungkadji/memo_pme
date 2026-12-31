@@ -2,10 +2,12 @@
 
 Ce document explique comment l'application est installée sur la VM de production, comment chaque
 modification de `main` y arrive automatiquement, et comment revenir en arrière. Il ne contient aucun
-secret : les valeurs sont dans le `.env` du serveur et dans les secrets GitHub.
+secret : les valeurs sont dans le `.env` du serveur et dans les secrets GitHub. Dans les exemples,
+`memo.example.org` désigne l'adresse du site et `memo-vm` un alias SSH vers le serveur (compte root).
 
-- Site : https://bezout.fokoung-kadji.13h37.io/
-- Serveur : une VM Debian 13 (4 vCPU, 8 Go de RAM, sans GPU), Apache 2.4, PHP 8.4 en PHP-FPM, MariaDB 11.8, Ollama.
+- Serveur : une VM Debian 13 (4 vCPU, 8 Go de RAM, sans GPU) avec 2 Go de swap.
+- Versions relevées le 31/12/2026 : Apache 2.4.72, PHP 8.4.29 (PHP-FPM), MariaDB 11.8.10, Ollama 0.40.25,
+  Composer 2.8.8. Node n'est pas installé : le front est compilé dans GitHub Actions.
 
 ## 1. Architecture sur le serveur
 
@@ -24,14 +26,14 @@ secret : les valeurs sont dans le `.env` du serveur et dans les secrets GitHub.
 
 | Composant | Rôle |
 |---|---|
-| Apache (`mpm_event` + `proxy_fcgi`) | Sert `current/public` en HTTPS, certificat Let's Encrypt renouvelé par `certbot.timer`. `ServerTokens Prod`, `ServerSignature Off`. |
-| PHP-FPM, pool `memo_pme` | Socket `/run/php/memo_pme.sock`. `memory_limit` 256M, `upload_max_filesize` 12M, `post_max_size` 13M. `expose_php=Off`. |
+| Apache (`mpm_event` + `proxy_fcgi`) | Sert `current/public` en HTTPS, certificat Let's Encrypt renouvelé par `certbot.timer`. `ServerTokens Prod`, `ServerSignature Off`, `flushpackets` vers PHP-FPM (§ 12). |
+| PHP-FPM, pool `memo_pme` | Socket `/run/php/memo_pme.sock`. 6 processus au plus, `memory_limit` 256M, `upload_max_filesize` 12M, `post_max_size` 13M. `expose_php=Off`, `process_control_timeout = 20s` (§ 10). |
 | MariaDB 11.8 | Base `memo_pme`, utilisateur `memo_pme` (droits limités à cette base). Écoute en local seulement. Type `VECTOR` disponible. |
 | Ollama | Écoute sur `127.0.0.1:11434`. Modèles `llama3.2` (chat), `nomic-embed-text` (embeddings) et `qwen2.5:1.5b` (secours, voir § 7). `OLLAMA_NUM_PARALLEL=1`, deux modèles chargés en permanence (`OLLAMA_MAX_LOADED_MODELS=2`, `OLLAMA_KEEP_ALIVE=-1`). |
 | `memo-ollama-warmup.service` (systemd) | Après chaque démarrage d'Ollama, charge le modèle du chat (avec `num_ctx` = `LLM_CONTEXT_TOKENS`, 4096 par défaut, la taille que l'application envoie à chaque question) et celui des embeddings lus dans le `.env` (copie de `.github/deploy/memo-ollama-warmup.sh` dans `/usr/local/bin/memo-ollama-warmup`). |
 | `memo-queue.service` (systemd) | Worker de la file d'attente (`queue:work --queue=default,indexing`, 60 s, 1 essai par défaut), sous `www-data`, relancé s'il s'arrête. Il lit `default` avant `indexing` (voir § 9). |
 | `/etc/cron.d/memo-pme` | `schedule:run` chaque minute (extraction en attente, etc.). |
-| Utilisateur `deploy` | Reçoit les déploiements. Pas de mot de passe. `sudo` limité à `systemctl reload php8.4-fpm` et `systemctl restart memo-queue`. |
+| Utilisateur `deploy` | Reçoit les déploiements. Pas de mot de passe. `sudo` limité à `systemctl reload php8.4-fpm`, `systemctl restart memo-queue` et `systemctl is-active memo-queue`. |
 | `/usr/local/bin/memo-deploy` | Script de déploiement (copie de `.github/deploy/memo-deploy.sh`), propriété de root. |
 
 La clé SSH de GitHub Actions est celle de `deploy`, jamais celle de root. Dans
@@ -45,7 +47,8 @@ La clé SSH de GitHub Actions est celle de `deploy`, jamais celle de root. Dans
 commandes pour pouvoir recommencer sur une autre machine.
 
 1. **Paquets** : `apt install composer unzip php8.4-fpm php8.4-intl php8.4-bcmath` (PHP, MariaDB ≥ 11.7,
-   Apache et Git étaient déjà là). Node n'est pas nécessaire.
+   Apache et Git étaient déjà là ; les extensions PHP `curl`, `mbstring`, `mysql`, `xml` et
+   `zip` sont aussi nécessaires). Node n'est pas nécessaire.
 2. **Swap** de 2 Go permanent (`fallocate`, `mkswap`, ligne dans `/etc/fstab`, `vm.swappiness=10`).
 3. **Ollama** : script officiel, puis `ollama pull nomic-embed-text`, `ollama pull llama3.2` et
    `ollama pull qwen2.5:1.5b`. Un fichier `/etc/systemd/system/ollama.service.d/memo-pme.conf` fixe
@@ -60,7 +63,29 @@ commandes pour pouvoir recommencer sur une autre machine.
    ```
    Comme `memo-deploy.sh`, ces fichiers ne sont pas déployés par le pipeline : après une modification, les réinstaller à la main.
 4. **PHP-FPM** : pool `/etc/php/8.4/fpm/pool.d/memo_pme.conf` ; `expose_php = Off` dans `fpm/php.ini` ;
-   `UMask=0002` pour `php8.4-fpm` (drop-in systemd) afin que `deploy` et `www-data` écrivent tous deux dans `storage/`.
+   `UMask=0002` pour `php8.4-fpm` (drop-in systemd) afin que `deploy` et `www-data` écrivent tous deux dans `storage/` ;
+   `process_control_timeout = 20s` dans `fpm/php-fpm.conf` (§ 10). Contenu du pool :
+   ```ini
+   [memo_pme]
+   user = www-data
+   group = www-data
+   listen = /run/php/memo_pme.sock
+   listen.owner = www-data
+   listen.group = www-data
+   listen.mode = 0660
+   pm = dynamic
+   pm.max_children = 6
+   pm.start_servers = 2
+   pm.min_spare_servers = 1
+   pm.max_spare_servers = 3
+   pm.max_requests = 500
+   catch_workers_output = yes
+   php_admin_value[memory_limit] = 256M
+   php_admin_value[upload_max_filesize] = 12M
+   php_admin_value[post_max_size] = 13M
+   php_admin_flag[display_errors] = off
+   php_admin_flag[log_errors] = on
+   ```
 5. **Apache** : `a2dismod php8.4 mpm_prefork`, `a2enmod mpm_event proxy proxy_fcgi`, `a2enconf php8.4-fpm`,
    `ServerTokens Prod` et `ServerSignature Off` dans `conf-available/security.conf`. Sauvegarde préalable de
    `/etc/apache2` et `/etc/php/8.4` dans une archive en `chmod 600`.
@@ -69,24 +94,52 @@ commandes pour pouvoir recommencer sur une autre machine.
 7. **Utilisateur et dossiers** : `useradd -m -G www-data deploy` (mot de passe verrouillé) ; dossiers
    `releases/` et `shared/storage/…` en `2775 deploy:www-data` (setgid).
 8. **`shared/.env`** (droits 640) : `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://…`,
-   `SESSION_SECURE_COOKIE=true`, `LOG_LEVEL=warning`, `DB_*`, `LLM_*` et `EMBED_*` (Ollama local,
-   `EMBED_DIM=768`), `MAIL_MAILER=smtp`. `APP_KEY` et `DB_PASSWORD` sont générés sur le serveur.
+   `SESSION_SECURE_COOKIE=true`, `LOG_LEVEL=warning`, `LOG_STACK=daily` (14 jours gardés), `DB_*`, `LLM_*` et `EMBED_*` (Ollama local,
+   `EMBED_DIM=768`), `RAG_TOP_K=4`, `RAG_INDEX_QUEUE=indexing` (§ 9), `MAIL_MAILER=smtp`. `APP_KEY` et `DB_PASSWORD` sont générés sur le serveur.
    Les trois lignes `MAIL_USERNAME`, `MAIL_PASSWORD` et `MAIL_FROM_ADDRESS` (compte SMTP Brevo) sont
    remplies à la main en SSH ; l'adresse d'expéditeur doit être **validée dans Brevo**.
-9. **Service du worker** : `memo-queue.service` (voir § 1), puis `systemctl enable memo-queue`. Il démarre
-   au premier déploiement.
+9. **Service du worker** : `/etc/systemd/system/memo-queue.service`, puis `systemctl daemon-reload` et
+   `systemctl enable memo-queue`. Il démarre au premier déploiement.
+   ```ini
+   [Unit]
+   Description=Mémo_PME - worker de la file d'attente
+   After=network.target mariadb.service
+
+   [Service]
+   User=www-data
+   Group=www-data
+   UMask=0002
+   WorkingDirectory=/var/www/memo_pme/current
+   ExecStart=/usr/bin/php -d memory_limit=512M artisan queue:work --queue=default,indexing --timeout=60 --tries=1 --sleep=3 --max-time=3600
+   Restart=always
+   RestartSec=5
+   MemoryMax=1G
+   NoNewPrivileges=true
+   PrivateTmp=true
+
+   [Install]
+   WantedBy=multi-user.target
+   ```
+   Tâches planifiées, dans `/etc/cron.d/memo-pme` :
+   ```
+   * * * * * www-data [ -d /var/www/memo_pme/current ] && cd /var/www/memo_pme/current && /usr/bin/php artisan schedule:run >/dev/null 2>&1
+   ```
 10. **Script de déploiement** : `install -o root -g root -m 755 .github/deploy/memo-deploy.sh /usr/local/bin/memo-deploy`.
     Après chaque modification de ce fichier dans le dépôt, le réinstaller de la même façon (c'est volontaire :
     le pipeline ne peut pas modifier le script qui le contrôle).
 11. **Clé de déploiement** : `ssh-keygen -t ed25519 -N ""` sur une machine de confiance ; la clé publique va dans
     `~deploy/.ssh/authorized_keys` avec le préfixe de l'étape § 1 ; la clé privée va dans le secret GitHub
     `DEPLOY_SSH_KEY`, puis est effacée.
-12. **Sudo** : `/etc/sudoers.d/deploy-memo-pme` (vérifié avec `visudo -cf`).
+12. **Sudo** : `/etc/sudoers.d/deploy-memo-pme` (vérifié avec `visudo -cf`) :
+    ```
+    deploy ALL=(root) NOPASSWD: /usr/bin/systemctl reload php8.4-fpm, /usr/bin/systemctl restart memo-queue, /usr/bin/systemctl is-active memo-queue
+    ```
 13. **Vhost** `000-default-le-ssl.conf` (copie `.bak-AAAAMMJJ` avant modification) : `DocumentRoot
     /var/www/memo_pme/current/public`, `Options -Indexes +FollowSymLinks`, `AllowOverride All`, et un
-    `SetHandler "proxy:unix:/run/php/memo_pme.sock|fcgi://localhost"` pour les fichiers `.php`.
+    `SetHandler "proxy:unix:/run/php/memo_pme.sock|fcgi://localhost"` pour les fichiers `.php`, suivi du bloc
+    `flushpackets` (§ 12).
     Vhost du port 80 (`000-default.conf`, copie `.bak` avant modification) : toute requête, quel que soit le
-    nom d'hôte demandé (adresse IP comprise), est redirigée en 301 vers `https://bezout.fokoung-kadji.13h37.io`,
+    nom d'hôte demandé (adresse IP comprise), est redirigée en 301 vers `https://memo.example.org`,
     sauf `/.well-known/acme-challenge/` : certbot renouvelle le certificat avec le plugin `apache` et a besoin
     de répondre à ce défi (vérifié avec `certbot renew --dry-run`). Sans cette règle, l'ancien contenu de
     `/var/www/html` restait atteignable par l'IP.
@@ -157,7 +210,7 @@ Pour corriger la cause, faire un `git revert` sur `main` : le pipeline redéploi
 
 ## 6. Recette en production
 
-Faite le 22/12/2026 sur https://bezout.fokoung-kadji.13h37.io/ après le premier déploiement automatique.
+Faite le 22/12/2026 sur le site en production après le premier déploiement automatique.
 
 - `curl -I` : HTTPS 200, HTTP redirigé en 301, `Server: Apache` sans version, pas de `X-Powered-By`,
   `Strict-Transport-Security`, CSP avec nonce, `X-Frame-Options`, `nosniff`, cookies `secure` et `httponly`.
@@ -169,6 +222,18 @@ Faite le 22/12/2026 sur https://bezout.fokoung-kadji.13h37.io/ après le premier
   utilisateur, document ni fichier sur le serveur.
 - Reverse proxy : aucun. L'adresse IP enregistrée dans le journal d'activité est l'adresse publique réelle
   du visiteur et Apache ne reçoit pas d'en-tête `X-Forwarded-For`, donc `trustProxies` n'est pas configuré.
+
+### Vérifications après chaque déploiement
+
+```bash
+curl -s https://memo.example.org/up                                    # {"status":"ok"}
+ssh memo-vm sudo -u deploy /usr/local/bin/memo-deploy releases          # la version active porte le commit attendu
+ssh memo-vm systemctl is-active apache2 php8.4-fpm mariadb ollama memo-queue
+ssh memo-vm "cd /var/www/memo_pme/current && sudo -u www-data php artisan ai:check --quick"
+```
+
+Puis, dans le navigateur : la page d'accueil, une connexion, la liste des documents. Après un changement du chat,
+de l'IA, d'Apache ou de PHP-FPM : poser une question et vérifier que la réponse arrive mot à mot (§ 12).
 
 ### Contrôle de la couche IA
 
@@ -298,7 +363,7 @@ Procédure (root, une fois) :
 cp /etc/php/8.4/fpm/php-fpm.conf /etc/php/8.4/fpm/php-fpm.conf.bak-20261224
 sed -i 's/^;process_control_timeout = 0$/process_control_timeout = 20s/' /etc/php/8.4/fpm/php-fpm.conf
 php-fpm8.4 -t && systemctl reload php8.4-fpm
-curl -s https://bezout.fokoung-kadji.13h37.io/up        # {"status":"ok"}
+curl -s https://memo.example.org/up                     # {"status":"ok"}
 # Après toute modification de .github/deploy/memo-deploy.sh, le réinstaller (voir § 2) :
 install -o root -g root -m 755 /tmp/memo-deploy.sh /usr/local/bin/memo-deploy
 ```
@@ -372,3 +437,45 @@ sudo -u www-data php artisan demo:reset-account <numéro> --dry-run
 - Les deux refusent un administrateur, un compte désactivé ou non validé.
 - Suppression complète après la soutenance : le titulaire supprime son compte depuis la page Profil. Restent les
   factures (10 ans), les achats sans compte, les coûts IA sans compte et le journal (12 mois, titres anonymisés).
+
+## 15. Sauvegardes
+
+**Aucune sauvegarde automatique n'existe en production** (vérifié le 31/12/2026 : aucune tâche planifiée ni
+aucun service ne copie la base ou les fichiers). Les seules copies présentes dans `/root` ont été faites à la main
+avant des modifications, et elles sont sur le même disque que le site. La perte de la VM ferait perdre les
+comptes, les documents, les conversations et les factures. Le code, lui, est dans le dépôt Git.
+
+La procédure manuelle ci-dessous **n'a été essayée qu'en local** (sauvegarde puis restauration dans une base
+neuve), jamais sur le serveur.
+
+**À sauvegarder** : la base `memo_pme`, `shared/storage/app/private` (documents et factures) et `shared/.env`
+(sans son `APP_KEY`, les sessions et les liens signés ne sont plus valables).
+
+```bash
+# En root sur le serveur. L'archive contient des données personnelles et des secrets.
+umask 077
+DOSSIER=/root/sauvegarde-$(date +%Y%m%d-%H%M)
+mkdir "$DOSSIER"
+mariadb-dump --single-transaction --hex-blob memo_pme > "$DOSSIER/memo_pme.sql"
+tar -czf "$DOSSIER/fichiers.tar.gz" -C /var/www/memo_pme/shared .env storage/app/private
+```
+
+Copier ensuite le dossier **hors du serveur** (`scp -r`), sur un support chiffré, et supprimer la copie du
+serveur. `--hex-blob` écrit les vecteurs en hexadécimal. Les comptes supprimés depuis la sauvegarde y sont encore :
+ne pas la garder plus longtemps que nécessaire.
+
+**Restaurer** (écrase les données actuelles ; `DOSSIER` = le dossier de la sauvegarde) :
+
+```bash
+cd /var/www/memo_pme/current
+sudo -u www-data php artisan down
+systemctl stop memo-queue
+mariadb memo_pme < "$DOSSIER/memo_pme.sql"
+tar -xzf "$DOSSIER/fichiers.tar.gz" -C /var/www/memo_pme/shared storage/app/private
+chown -R deploy:www-data /var/www/memo_pme/shared/storage/app/private
+chmod -R g+rwX /var/www/memo_pme/shared/storage/app/private
+systemctl start memo-queue
+sudo -u www-data php artisan up
+```
+
+Sur un serveur neuf, remettre aussi `shared/.env` depuis l'archive avant le premier déploiement.

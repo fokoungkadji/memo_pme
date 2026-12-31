@@ -1,58 +1,204 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Mémo_PME
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Assistant documentaire pour les petites entreprises : on dépose ses documents (PDF, DOCX, TXT), puis on les
+interroge en français. Les réponses viennent uniquement de ces documents, avec leurs sources. Le modèle d'IA
+tourne en local avec Ollama : aucun document n'est envoyé à un service d'IA extérieur.
 
-## About Laravel
+**Démonstration en ligne** : <https://bezout.fokoung-kadji.13h37.io/>
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+Projet web de 2ᵉ année (EPITA). Application Laravel 13 et Livewire 4, base MariaDB (type `VECTOR`),
+interface Tailwind CSS 4.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Sommaire
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+- [Prérequis](#prérequis)
+- [Installation locale](#installation-locale)
+- [Lancer l'application](#lancer-lapplication)
+- [Utiliser l'application en local](#utiliser-lapplication-en-local)
+- [Tests et contrôles de qualité](#tests-et-contrôles-de-qualité)
+- [Mise en production](#mise-en-production)
+- [Documentation](#documentation)
 
-## Learning Laravel
+## Prérequis
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+Les commandes ci-dessous sont écrites pour Linux (Bash). Versions testées au 31/12/2026 :
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+| Logiciel | Minimum | Testé en local | En production |
+|---|---|---|---|
+| PHP | 8.4.1 | 8.5.14 | 8.4.29 |
+| Composer | 2 | 2.11.4 | 2.8.8 |
+| Node.js (avec npm) | 22.12 | 26.15.1 | 24 (compilation dans GitHub Actions) |
+| MariaDB | 11.7 (type `VECTOR`) | 13.1.2 | 11.8.10 |
+| Ollama | 0.40 (version testée) | 0.40.24 | 0.40.25 |
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+La CI lance les tests avec PHP 8.4 et 8.5, sur MariaDB 11.8. MySQL et SQLite ne conviennent pas.
 
-## Agentic Development
+**Extensions PHP** : `bcmath`, `ctype`, `curl`, `dom`, `fileinfo`, `gd`, `iconv`, `mbstring`, `openssl`,
+`pdo_mysql`, `tokenizer`, `xml`, `xmlreader`, `zip`. `pcntl` et `posix` permettent au worker de respecter son
+délai. `php -m` affiche les extensions actives.
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+**Modèles Ollama** (environ 2,3 Go à télécharger) :
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+ollama pull llama3.2
+ollama pull nomic-embed-text
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+`llama3.2` rédige les réponses, `nomic-embed-text` calcule les vecteurs de recherche (768 dimensions). Ollama
+doit répondre sur `http://localhost:11434`.
 
-## Contributing
+## Installation locale
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+### 1. Récupérer le code et les dépendances
 
-## Code of Conduct
+```bash
+git clone https://github.com/fokoungkadji/memo_pme.git
+cd memo_pme
+composer install
+npm ci
+```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+### 2. Créer les bases de données
 
-## Security Vulnerabilities
+Ouvrir MariaDB avec un compte administrateur (souvent `sudo mariadb`), puis, après avoir remplacé
+`choisir-un-mot-de-passe` :
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+```sql
+CREATE DATABASE memo_pme CHARACTER SET utf8mb4;
+CREATE DATABASE test_memo_pme CHARACTER SET utf8mb4;
+CREATE USER 'memo_user'@'localhost' IDENTIFIED BY 'choisir-un-mot-de-passe';
+CREATE USER 'memo_user'@'127.0.0.1' IDENTIFIED BY 'choisir-un-mot-de-passe';
+GRANT ALL PRIVILEGES ON memo_pme.* TO 'memo_user'@'localhost';
+GRANT ALL PRIVILEGES ON memo_pme.* TO 'memo_user'@'127.0.0.1';
+GRANT ALL PRIVILEGES ON test_memo_pme.* TO 'memo_user'@'localhost';
+GRANT ALL PRIVILEGES ON test_memo_pme.* TO 'memo_user'@'127.0.0.1';
+```
 
-## License
+`test_memo_pme` est **vidée à chaque lancement des tests** : ne jamais y mettre de données à garder.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+### 3. Configurer l'environnement
+
+```bash
+cp .env.example .env
+php artisan key:generate
+```
+
+Toutes les variables sont décrites dans [`.env.example`](.env.example). Dans `.env`, il suffit de renseigner :
+
+| Variable | Valeur en local |
+|---|---|
+| `DB_PASSWORD` | le mot de passe choisi à l'étape 2 |
+| `LLM_PROVIDER` | `ollama` |
+| `LLM_API_URL` | `http://localhost:11434` |
+| `LLM_MODEL` | `llama3.2` |
+| `EMBED_PROVIDER` | `ollama` |
+| `EMBED_API_URL` | `http://localhost:11434` |
+| `EMBED_MODEL` | `nomic-embed-text` |
+| `EMBED_DIM` | `768` |
+
+Les lignes `LLM_*` et `EMBED_*` existent déjà, vides : les compléter. `LLM_API_KEY` et `EMBED_API_KEY` restent
+vides avec Ollama. **`EMBED_DIM` doit être rempli avant l'étape 4** : il fixe la taille de la colonne des
+vecteurs.
+
+En local, `MAIL_MAILER=log` : aucun email ne part, les messages et leurs liens (validation d'adresse, mot de
+passe oublié) sont écrits dans `storage/logs/laravel.log`.
+
+### 4. Créer les tables et compiler l'interface
+
+```bash
+php artisan migrate
+php artisan db:seed
+npm run build
+```
+
+`db:seed` crée un compte de développement, à adresse déjà validée :
+
+- adresse : `test@example.com`
+- mot de passe : `password`
+
+Ce compte sert au développement seulement. Ne jamais lancer `db:seed` sur un serveur public.
+
+### 5. Vérifier la couche IA
+
+```bash
+php artisan ai:check
+```
+
+Chaque ligne doit commencer par `OK` ou `INFO`. La première mesure charge le modèle et peut être longue.
+
+## Lancer l'application
+
+Il faut trois terminaux, tous dans le dossier du projet.
+
+**Terminal 1, le serveur web.** PHP limite par défaut les envois à 2 Mo, et un serveur à un seul processus se
+bloque pendant une réponse de l'assistant ; les deux réglages ci-dessous l'évitent.
+
+```bash
+mkdir -p storage/app/private/php-ini
+printf 'upload_max_filesize=12M\npost_max_size=13M\nmemory_limit=256M\n' > storage/app/private/php-ini/memo.ini
+PHP_INI_SCAN_DIR=":$PWD/storage/app/private/php-ini" PHP_CLI_SERVER_WORKERS=6 php artisan serve
+```
+
+**Terminal 2, le worker** (lecture des documents, indexation, factures). Sans lui, les documents restent « en
+attente ». Le relancer après une modification du code.
+
+```bash
+php -d memory_limit=512M artisan queue:work --timeout=60 --tries=1
+```
+
+**Terminal 3, les tâches planifiées** (rattrapages, abonnements, nettoyage) :
+
+```bash
+php artisan schedule:work
+```
+
+L'application répond sur <http://localhost:8000>. Si le port est pris, ajouter `--port=8001` au serveur et
+mettre `APP_URL=http://localhost:8001` dans `.env` (les liens des emails en dépendent).
+
+Pour travailler sur l'interface, `npm run dev` (dans un quatrième terminal) recompile à chaque modification.
+
+## Utiliser l'application en local
+
+Se connecter avec le compte du seeder, déposer un document dans « Documents », attendre qu'il soit prêt, puis
+poser une question dans « Assistant ». Sans carte graphique, une réponse peut prendre plusieurs dizaines de
+secondes.
+
+**Documents d'exemple (facultatif).** Le dépôt contient un [corpus d'une entreprise fictive](demo/corpus/README.md).
+Avec le worker lancé, cette commande le dépose dans le compte numéro 1 (celui du seeder, sur une base neuve) :
+
+```bash
+php artisan demo:import-corpus 1
+```
+
+Elle demande une confirmation. La limite de 20 dépôts par heure s'applique : il faut la relancer l'heure
+suivante, deux fois, pour déposer les 42 fichiers. Le courrier scanné ne peut pas être lu : c'est attendu.
+
+**Administration (facultatif).** Pour donner le rôle administrateur au compte du seeder :
+
+```bash
+php artisan memo:make-admin test@example.com
+```
+
+## Tests et contrôles de qualité
+
+Les trois mêmes contrôles que la CI :
+
+```bash
+vendor/bin/pint --test
+vendor/bin/phpstan analyse --memory-limit=512M
+php artisan test --fail-on-skipped
+```
+
+Les tests utilisent la base `test_memo_pme` et les identifiants du `.env`. Ils n'appellent jamais de vraie IA.
+`vendor/bin/pint` (sans `--test`) corrige le style. La CI vérifie aussi les dépendances
+(`composer audit` et `npm audit --audit-level=high`).
+
+## Mise en production
+
+Voir [`docs/deploy.md`](docs/deploy.md) : installation du serveur, déploiement continu, retour arrière,
+sauvegardes et dépannage. Chaque fusion dans `main` dont la CI est verte est déployée automatiquement.
+
+## Documentation
+
+[`docs/README.md`](docs/README.md) présente tous les documents et l'ordre de lecture : architecture et chaîne
+RAG, couche IA, sécurité, base de données, API, facturation électronique.

@@ -338,6 +338,10 @@ Mesure de bout en bout du 30/12/2026, 5 essais par question, sur le même code 
 Les nouveaux documents ont été écrits en évitant les sujets de ces 4 questions : leur solidité face à des
 passages concurrents n'est donc pas démontrée.
 
+La question simple de référence (`S01`, délai d'une note de frais) reste utilisée pour les mesures, mais la
+démonstration pose `S09` (fermeture d'août) : la réponse à `S01` ajoute « au lieu de 5 jours ouvrés », le délai de
+validation de la procédure 01 pris pour une ancienne valeur.
+
 ## 7. Limites connues
 
 **Réponses**
