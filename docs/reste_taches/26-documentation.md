@@ -44,9 +44,9 @@ Quand toutes les sous-tâches sont cochées, passe la tâche 26 à « Terminé �
 
 ---
 
-## - [ ] 26.1 Architecture et partie IA / RAG
+## - [x] 26.1 Architecture et partie IA / RAG
 
-État : à faire · Difficulté : moyenne
+État : terminée le 31/12/2026, PR #111 · Difficulté : moyenne
 
 - `docs/architecture.md` : vue d'ensemble (Laravel, Livewire, MariaDB, Apache, PHP-FPM, Ollama, file de travaux, Brevo, déploiement continu), schémas en Mermaid (composants, déploiement), et le cheminement d'un document puis d'une question.
 - La chaîne RAG de bout en bout, avec un schéma : extraction, découpage, embeddings, recherche hybride (vecteurs, mots-clés, synonymes, fusion RRF), consigne, génération en direct, citations, « introuvable », enregistrement, coûts.

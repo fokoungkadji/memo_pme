@@ -717,7 +717,7 @@ phrase finale (enregistrée sans elle ; événement `AnswerTextCorrected`). **Au
 diffusée, l'événement final `NotFoundAnswered` porte le texte (si elle commence par un libellé, « Réponse : », elle l'a été et l'interface la remplace). Seul le texte
 diffusé compte pour l'issue d'un arrêt ou d'une erreur et pour le délai du premier mot : un arrêt pendant la retenue rend la requête. Un début qui s'en écarte (« Je ne trouve pas de date précise, mais… ») est diffusé en
 entier, sans perdre un caractère (testé). La phrase finale d'une vraie réponse, elle, est déjà diffusée : **le chat remplace le texte
-affiché par `AnswerTextCorrected::$text`, et masquer les extraits annoncés par `SourcesFound` à la réception de `NotFoundAnswered`.**
+affiché par `AnswerTextCorrected::$text`, et masque les extraits annoncés par `SourcesFound` à la réception de `NotFoundAnswered`.**
 
 **Enregistrement et crédit.** `AnswerOutcome::NotFound` (modèle) et `NoSources` (modèle non appelé) : `keepsRequest()` est faux, la requête est rendue
 (l'utilisateur n'a reçu aucune information, et un faux « introuvable » ne se paie pas). `messages.status = not_found` (migration de l'enum),
