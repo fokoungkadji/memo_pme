@@ -79,7 +79,7 @@ final class OllamaClient
     }
 
     /**
-     * Lecture simple (GET), pour les diagnostics (/api/ps). Une seule tentative, et le
+     * Lecture simple (GET), pour les diagnostics (/api/ps, /api/tags). Une seule tentative, et le
      * résultat ne compte pas pour le disjoncteur : un diagnostic ne doit pas l'ouvrir ni le fermer.
      *
      * @return array<string, mixed>

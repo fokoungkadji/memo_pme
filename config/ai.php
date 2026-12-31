@@ -4,7 +4,7 @@ use App\Ai\AiEnvReader;
 
 /*
  * Lecture des nombres et des booléens du .env : une valeur absente ou vide donne la valeur par
- * défaut (décidée à la tâche 18.1, voir scripts/llm-bench/RAPPORT.md). Une valeur mal écrite ou
+ * défaut (mesures : scripts/llm-bench/RAPPORT.md). Une valeur mal écrite ou
  * hors bornes la donne aussi, et elle est listée dans `ignored_variables` (ai:check l'affiche).
  */
 $env = new AiEnvReader(static fn (string $variable): mixed => env($variable));
@@ -53,8 +53,10 @@ return [
     | essai (base_delay_ms, plafonnée par max_delay_ms). Jamais après un délai de
     | génération dépassé, une réponse invalide ou le début d'un flux.
     |
-    | "timeout" (secondes) : la réponse doit arriver avant que le navigateur
-    | abandonne (180 s, resources/js/app.js) ; le pire cas mesuré est de 64 s.
+    | "timeout" (secondes) : durée d'un appel au modèle. Le navigateur abandonne après
+    | 450 s sur la page du chat (file d'attente comprise) et 180 s ailleurs
+    | (resources/js/app.js). Réponses entières mesurées sur la VM : 56 à 116 s
+    | (docs/ai.md § 20).
     |
     */
 
@@ -71,7 +73,7 @@ return [
         // (la consigne) sans prévenir. Le préchauffage de la VM charge le modèle avec la même valeur.
         'context_tokens' => $env->integer('LLM_CONTEXT_TOKENS', 4096, 1024, 131072),
         'connect_timeout' => $env->integer('LLM_CONNECT_TIMEOUT', 10, 1, 60),
-        // 170 s au plus : sous les 180 s après lesquelles le navigateur abandonne.
+        // 170 s au plus : sous les 180 s après lesquelles le navigateur abandonne hors du chat.
         'timeout' => $env->integer('LLM_TIMEOUT', 150, 1, 170),
         'keep_alive' => $keepAlive('LLM_KEEP_ALIVE'),
         'retry' => [
@@ -107,7 +109,7 @@ return [
         'keep_alive' => $keepAlive('EMBED_KEEP_ALIVE'),
         'batch_size' => $env->integer('EMBED_BATCH_SIZE', 16, 1, 256),
         'document_prefix' => $taskPrefix('EMBED_DOCUMENT_PREFIX', 'search_document:'),
-        // Pour la recherche (tâche 20) : à placer devant la question avant son embedding.
+        // Placé devant la question avant son embedding (QuestionEmbedder).
         'query_prefix' => $taskPrefix('EMBED_QUERY_PREFIX', 'search_query:'),
         'retry' => [
             'max_attempts' => $env->integer('EMBED_RETRY_MAX_ATTEMPTS', 3, 1, 5),
@@ -178,11 +180,11 @@ return [
     |--------------------------------------------------------------------------
     |
     | "top_k" : nombre de morceaux de documents envoyés au LLM.
-    | "chunk_characters" : taille visée d'un morceau (découpage, tâche 19).
+    | "chunk_characters" : taille visée d'un morceau (découpage, docs/ai.md § 9).
     | "chunk_max_characters" : taille maximale stricte (le double de la taille visée par défaut).
     | "chunk_overlap_characters" : chevauchement de deux morceaux voisins (80 par défaut).
     | Les deux dernières sont facultatives ; une valeur incohérente est corrigée par TextChunker.
-    | "index_chunks_per_job" : morceaux dont l'embedding est calculé par job (indexation, tâche 19.2) ;
+    | "index_chunks_per_job" : morceaux dont l'embedding est calculé par job (indexation, docs/ai.md § 10) ;
     | un lot court laisse la place aux autres jobs du worker et fait avancer la progression.
     | "index_queue" : file des jobs d'indexation. Sur la VM, le worker doit lire cette file
     | (--queue=default,indexing) AVANT que RAG_INDEX_QUEUE ne la nomme, voir docs/deploy.md.
@@ -208,7 +210,7 @@ return [
             // Bornée à 30 min : le job d'indexation expire au bout d'une heure (retryUntil).
             'max_seconds' => $env->integer('RAG_INDEX_PAUSE_MAX_SECONDS', 600, 1, 1800),
         ],
-        // Recherche hybride (tâche 20.2) : N candidats par le sens et N par les mots-clés,
+        // Recherche hybride (docs/ai.md § 15) : N candidats par le sens et N par les mots-clés,
         // fusionnés par RRF (score = Σ poids / (k + rang)). Un poids à 0 coupe une recherche.
         'hybrid' => [
             'candidates' => $env->integer('RAG_HYBRID_CANDIDATES', 10, 1, 50),
@@ -216,7 +218,7 @@ return [
             'vector_weight' => $env->decimal('RAG_HYBRID_VECTOR_WEIGHT', 1.0, 0, 10),
             'keyword_weight' => $env->decimal('RAG_HYBRID_KEYWORD_WEIGHT', 1.0, 0, 10),
         ],
-        // Synonymes généraux (tâche 20.6, SynonymLexicon) : une troisième liste de la fusion RRF,
+        // Synonymes généraux (SynonymLexicon, docs/ai.md § 19) : une troisième liste de la fusion RRF,
         // cherchée par les seuls équivalents des termes de la question, avec son propre poids.
         // Actifs sauf si RAG_SYNONYMS vaut « false ».
         'synonyms' => [

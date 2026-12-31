@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Log;
  * refusée, erreur 5xx), plus aucun appel n'est fait pendant `open_seconds` ; la réponse
  * « indisponible » est immédiate. Passé ce délai, un appel d'essai part : un succès referme
  * le circuit, un échec le rouvre aussitôt. Un circuit par section (génération, embeddings),
- * partagé entre les processus par le cache.
+ * partagé entre les processus par le cache. Voir docs/ai.md § 4.
  *
  * Ne comptent que les vraies pannes (AiProviderUnavailableException::$outage) : un délai
  * de génération, un quota, un modèle introuvable ou une réponse invalide n'ouvrent rien.

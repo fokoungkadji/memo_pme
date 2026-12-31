@@ -8,6 +8,7 @@ use App\Enums\AiRetry;
 /**
  * Quand et combien de temps attendre avant de retenter un appel à Ollama. Réglé par
  * config/ai.php (section « retry ») ; la génération et les embeddings ont chacun le leur.
+ * Voir docs/ai.md § 4.
  *
  * `$idempotent` : la demande est courte et sans effet de bord (embeddings) : elle peut
  * être retentée pour les erreurs qui ne sont « passagères » que pour elle.
