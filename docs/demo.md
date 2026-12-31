@@ -81,7 +81,7 @@ garder les trois questions demandées par le cahier des charges (simple, plusieu
 de plusieurs documents.
 
 **Questions de réserve**, si une réponse se passe mal : *Combien de caractères doit contenir un mot de passe ?*
-(14 caractères) à la place de la question 1  ; pour la question 2, l'onglet mutuelle, déjà répondu.
+(14 caractères) à la place de la question 1 ; pour la question 2, l'onglet mutuelle, déjà répondu.
 
 ## Temps de réponse à prévoir
 
@@ -148,8 +148,8 @@ Fichiers préparés à l'avance, **hors du dépôt**, dans `/home/epita/Document
 | `04-sans-reponse-et-ordre-cache.png` | questions 3 et 4 |
 | `05-requetes-et-achats.png` | solde, packs, achat et facture |
 | `06-facture-MEMO-2026-000005.pdf` et `.xml` | la facture Factur-X du compte de démonstration |
-| `08-reserves-deux-documents.png` | questions de réserve ; la mutuelle cite deux documents |
 | `07-video-question.mp4` | 1 min 32 : question 1 en direct, source, scan refusé, achats |
+| `08-reserves-deux-documents.png` | questions de réserve ; la mutuelle cite deux documents |
 
 Il n'y a pas de capture de l'administration. La conversation de la répétition reste dans l'historique du compte :
 ne pas la supprimer.
