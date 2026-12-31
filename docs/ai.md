@@ -2,7 +2,7 @@
 
 Document de soutenance : « présentation de la partie IA ». Tout tourne sur le serveur de l'application, avec
 Ollama : `llama3.2` (génération), `nomic-embed-text` (embeddings, 768 dimensions) et `qwen2.5:1.5b` (secours).
-Le RAG (tâches 19 et 20) et le chat (tâche 21) ne sont pas encore écrits : ce document dit où ils se brancheront.
+Le RAG (tâches 19 et 20) et le chat (tâche 21) sont écrits et en production. Vue d’ensemble du projet : [`architecture.md`](architecture.md).
 
 ## 1. Vue d'ensemble
 
@@ -11,7 +11,7 @@ Le code métier ne connaît jamais Ollama. Il demande deux interfaces (`App\Ai\C
 
 ```mermaid
 flowchart TB
-    metier["Code métier<br/>(RAG, chat : tâches 19 à 21)"]
+    metier["Code métier<br/>(indexation, RAG, chat)"]
     file["GenerationQueue<br/>file d'attente en base<br/>(une question à la fois)"]
     contrats["Contrats<br/>TextGenerator · EmbeddingGenerator"]
     fabrique["AiProviderFactory<br/>choisit selon le .env"]
@@ -48,11 +48,11 @@ flowchart TB
 ```mermaid
 sequenceDiagram
     actor U as Utilisateur
-    participant C as Chat (tâche 21)
-    participant R as RAG (tâches 19 et 20)
+    participant C as Chat
+    participant R as RAG
     participant E as EmbeddingGenerator
     participant DB as MariaDB (VECTOR)
-    participant A as AskQuestion (tâche 20.1)
+    participant A as AskQuestion
     participant Cr as CreditReservations
     participant Q as GenerationQueue
     participant T as TextGenerator
@@ -81,23 +81,23 @@ sequenceDiagram
     C-->>U: réponse qui s'écrit au fil de l'eau
 ```
 
-Étapes. ✅ = écrit et testé (pas encore branché au chat), ⏳ = reste à écrire :
+Étapes, toutes écrites, testées et en production :
 
-1. ✅ **Découpage et indexation** (tâche 19) : à l'événement `DocumentTextExtracted`, le texte est coupé en morceaux
+1. **Découpage et indexation** (tâche 19) : à l'événement `DocumentTextExtracted`, le texte est coupé en morceaux
    d'environ 500 caractères (`rag.chunk_characters`) et `embedMany()` calcule leurs vecteurs (colonne `document_chunks.embedding`).
-2. ✅ **Question et crédit** (tâche 20.1, § 14) : `AskQuestion` nettoie et valide la question, applique la limite par minute,
+2. **Question et crédit** (tâche 20.1, § 14) : `AskQuestion` nettoie et valide la question, applique la limite par minute,
    puis `CreditReservations::reserve()` réserve une requête avant tout appel à l'IA ; elle est confirmée ou rendue à la fin.
-3. ✅ **Recherche** : `embed(question)` avec le préfixe `search_query:` (`QuestionEmbedder`), puis `HybridChunkRetriever` (sens + mots-clés, § 11 et § 15) :
+3. **Recherche** : `embed(question)` avec le préfixe `search_query:` (`QuestionEmbedder`), puis `HybridChunkRetriever` (sens + mots-clés, § 11 et § 15) :
    requête préparée, filtre `user_id` dans la requête elle-même. Jamais un document entier n'est envoyé au modèle :
    seulement les `RAG_TOP_K` (4) meilleurs morceaux.
-4. ✅ **Prompt** (tâche 20.3, § 16) : consigne en français, extraits délimités et datés dans le message système, rappel et
+4. **Prompt** (tâche 20.3, § 16) : consigne en français, extraits délimités et datés dans le message système, rappel et
    question dans le message utilisateur, budget de tokens respecté (`LLM_CONTEXT_TOKENS`), séquences d'arrêt.
-5. ✅ **File d'attente** : `GenerationQueue::run()` autour de `TextGenerator::stream()`. Avec `OLLAMA_NUM_PARALLEL=1`,
+5. **File d'attente** : `GenerationQueue::run()` autour de `TextGenerator::stream()`. Avec `OLLAMA_NUM_PARALLEL=1`,
    une deuxième question attend la fin de la première ; la file rend cette attente visible (position) et limitée
    (2 personnes en attente, 90 s au plus).
-6. ✅ **Génération en streaming** : premier morceau après la lecture du prompt (≈ 18 s sur la VM), puis ≈ 7 tokens par seconde.
-7. ✅ **Erreur** : toute `AiProviderException` devient un message français par `AiErrorMessage::for()` (§ 4).
-8. ⏳ **Chat** (tâche 21) : sources dès la fin de la recherche, étapes avec temps écoulé, bouton « Arrêter ».
+6. **Génération en streaming** : premier morceau après la lecture du prompt, puis 4 à 7 tokens par seconde sur la VM (§ 22).
+7. **Erreur** : toute `AiProviderException` devient un message français par `AiErrorMessage::for()` (§ 4).
+8. **Chat** (§ 20 et § 23) : étapes et place dans la file, réponse en direct, bouton « Arrêter », sources citées sous la réponse.
    Un `break` dans la boucle de lecture coupe la connexion et Ollama annule la génération.
 
 ## 3. Changer de fournisseur ou de modèle, sans toucher au code
@@ -248,14 +248,14 @@ corpus et réponses : [`scripts/llm-bench/RAPPORT.md`](../scripts/llm-bench/RAP
 | `OLLAMA_NUM_PARALLEL=1` | sur la VM | Le CPU est saturé par une seule génération : la file d'attente de l'application remplace l'attente muette d'Ollama. |
 | Pool PHP-FPM | 6 processus | Chaque personne en attente en occupe un : 1 en cours + 2 en attente = 3 occupés, 3 libres pour le reste du site. |
 
-Conséquence pour le chat : le streaming est obligatoire (≈ 18 s avant le premier mot), avec les sources affichées pendant
+Conséquence pour le chat : le streaming est obligatoire (≈ 18 s avant le premier mot à la tâche 18.1 ; plus aujourd’hui, § 22), avec les sources affichées pendant
 l'attente. Installation et réglages du serveur : [`docs/deploy.md`](deploy.md).
 
 ## 6. Confidentialité
 
 - **Rien ne quitte le serveur.** Ollama écoute sur `127.0.0.1:11434` ; les modèles tournent sur la VM de l'application.
   Aucun document, aucune question, aucun vecteur n'est envoyé à un service extérieur.
-- **Jamais un document entier** n'est envoyé au modèle : seulement les morceaux trouvés par la recherche vectorielle.
+- **Jamais un document entier** n'est envoyé au modèle : seulement les morceaux trouvés par la recherche (par le sens et par les mots).
 - **Isolation entre comptes** : la recherche filtre sur `user_id` dans la requête SQL (paramètres liés) ; un utilisateur ne
   peut pas remonter d'extraits d'un autre compte.
 - **Journaux sans contenu** : une erreur d'IA journalise le fournisseur, le modèle, le type d'erreur, le code HTTP, le nombre
@@ -359,7 +359,7 @@ Pourquoi des lots qui se relancent, plutôt qu'un long job ou un `Bus::batch` : 
 | `RAG_INDEX_CHUNKS_PER_JOB` | 4 | morceaux par lot (un lot doit rester sous 55 s, le `--timeout` du worker est de 60 s) |
 | `RAG_INDEX_QUEUE` | `default` | file des jobs d'indexation (`indexing` sur la VM : voir `docs/deploy.md` § 9, le worker doit la lire AVANT) |
 | `EMBED_DOCUMENT_PREFIX` | `search_document:` | préfixe de tâche devant chaque morceau indexé (vide = aucun) |
-| `EMBED_QUERY_PREFIX` | `search_query:` | préfixe de tâche devant chaque question (**à utiliser par la recherche, tâche 20**) |
+| `EMBED_QUERY_PREFIX` | `search_query:` | préfixe de tâche devant chaque question (utilisé par la recherche, § 14) |
 
 **Texte envoyé au modèle** : `<préfixe> <section>\n<en-tête de tableau>\n<content>` (la section est omise quand le morceau commence par elle). `nomic-embed-text` est entraîné avec ces préfixes de tâche : sans eux, la qualité de la recherche baisse. `content` n'est jamais modifié : c'est la copie exacte du texte, celle qu'on cite.
 
@@ -380,7 +380,7 @@ L'échec écrit seulement une cause dans `documents.indexing_failure` (le messag
 **Mesures** (Ollama local, `nomic-embed-text`, 4 vCPU partagés) : un texte de 30 000 caractères donne 72 morceaux (moyenne 422 caractères, maximum 832), indexés en 21 s (lots de 8 : 1 à 3 s chacun). Une extraction mise en file pendant l'indexation passe entre deux lots (13 ms). 
 **Mesures sur la VM** (même texte, 72 morceaux, lots de 8) : au repos, 32 s au total (lots de 2 à 5 s) ; pendant une génération du chat qui sature les 4 vCPU, 146 s au total, lots de 7 à 28 s. Une extraction mise en file en cours d'indexation est traitée entre deux lots (42 ms). Le plus gros lot sous charge (28 s) ne laissait que le double de marge sous le délai de 55 s : le défaut est donc passé à 4 morceaux par job (lots deux fois plus courts, environ 50 ms de surcoût par job).
 **Remesure avec 4 morceaux par job** (VM, 24/12/2026, texte synthétique de 31 000 caractères) : au repos, 81 morceaux en 23 s (lots de 0,8 à 1,6 s, médiane 1,0 s) ; pendant des générations du chat en continu, 78 morceaux en 143 s, lots de 1,3 à **18,5 s au plus** (médiane 8 s, 90 % sous 12,3 s) : trois fois de marge sous le délai de 55 s, aucun réglage à changer.
-**Effet inverse, à traiter avec le chat (tâche 21)** : pendant cette indexation, une génération du chat qui dure 28 s au repos n'a pas fini en 140 s et a atteint le délai de 150 s (`LLM_TIMEOUT`, Ollama a annulé). Les embeddings et le chat se partagent les 4 vCPU : une indexation en cours peut donc faire échouer une question. Piste : suspendre les lots d'indexation tant que `GenerationQueue` a une question en cours (le job se remet en file avec un délai).
+**Effet inverse, constaté à la tâche 19.3** : pendant cette indexation, une génération du chat qui dure 28 s au repos n'a pas fini en 140 s et a atteint le délai de 150 s (`LLM_TIMEOUT`, Ollama a annulé). Les embeddings et le chat se partagent les 4 vCPU. Corrigé à la tâche 19.4 : l’indexation se met en pause pendant une question (§ 12).
 
 ## 11. Recherche vectorielle (`VectorSearch`)
 
@@ -480,7 +480,7 @@ le gain ; la reconnaissance des titres est neutre sur ces questions (détail : `
 Point d'entrée unique : `App\Services\Rag\Answering\AskQuestion`. `stream($user, $question, $onWaiting)` rend un flux
 d'événements (`StageReached`, `SourcesFound`, `TextDelta`) et, à la fin (`getReturn()`), un `AnswerContext` immuable qui
 porte la question nettoyée, la réservation, le vecteur, les extraits, le prompt, la réponse et son issue (`AnswerOutcome`).
-`ask()` lit tout le flux (tests, API). Le chat de la tâche 21 lira le flux tel quel.
+`ask()` lit tout le flux (tests, API). Le chat (§ 20) lit ce flux tel quel.
 
 | Étape | Classe | État |
 |---|---|---|
@@ -613,7 +613,7 @@ Le corpus de démonstration a un document piégé fictif (`demo/corpus/documents
 - Consigne, rappel et question ne sont **jamais** coupés. Les extraits sont pris dans l'ordre de la recherche tant qu'ils tiennent ; le premier qui ne tient pas est raccourci à une fin de phrase ou de mot (marque « […] ») s'il garde au moins 200 caractères ; les suivants sont retirés. Le premier extrait est toujours gardé, raccourci au besoin. Au démarrage, `AiConfiguration` refuse un réglage où le budget ne peut pas contenir la consigne, la question la plus longue acceptée (`AI_QUESTION_MAX_CHARACTERS`) et un extrait raccourci (`RagPromptBuilder::minimumPromptTokens()` : 2 635 tokens avec les réglages par défaut, pour 3 181 disponibles) : par exemple `LLM_MAX_TOKENS=2048` avec `LLM_CONTEXT_TOKENS=2048`. Le message dit quelle variable changer. Un extrait ne dépasse jamais `RAG_CHUNK_MAX_CHARACTERS` : jamais un document entier.
 - Cas réel : 4 extraits d'environ 500 caractères + la consigne = 1 100 à 1 400 tokens mesurés par Ollama. Même 4 extraits de taille maximale (1 000 caractères) et une question de 2 000 caractères tiennent dans le budget (test `test_four_ordinary_extracts_fit_in_the_default_context`).
 
-**Historique (dernier échange) : pas maintenant.** Une question et sa réponse précédentes coûteraient 300 à 900 tokens et feraient retirer un extrait (ou deux avec une longue réponse), donc moins de bonnes réponses, et 5 à 15 s de lecture du prompt en plus sur la VM. Si on l'ajoute au chat (tâche 21) : seulement la **question** précédente (100 à 800 tokens), pour reformuler la recherche (« et pour les déplacements ? »), pas la réponse précédente.
+**Historique (dernier échange) : pas maintenant.** Une question et sa réponse précédentes coûteraient 300 à 900 tokens et feraient retirer un extrait (ou deux avec une longue réponse), donc moins de bonnes réponses, et 5 à 15 s de lecture du prompt en plus sur la VM. Le chat ne l’a pas ajouté. Si on le fait un jour : seulement la **question** précédente (100 à 800 tokens), pour reformuler la recherche (« et pour les déplacements ? »), pas la réponse précédente.
 
 **Mesures réelles** (Ollama local, llama3.2, `num_ctx` 4096, vraie chaîne `AskQuestion` : embedding, recherche hybride, prompt, file, génération ; `scripts/rag-eval/prompt-eval.php`, détail dans `scripts/rag-eval/RAPPORT.md` § 14) :
 
@@ -654,7 +654,7 @@ consultés dans un bloc replié « Extraits consultés (non cités par l'assista
 | `conversations` | une conversation par première question, titre tiré de la question (60 caractères, coupé au mot) ; propriétaire seul (`ConversationPolicy`, aucun droit admin, 404 pour un autre compte) |
 | `messages` | la question (rôle utilisateur) puis la réponse, avec `status`, `error_message` (français, sans détail technique) et `credit_reservation_id` |
 | `message_sources` | un extrait envoyé par ligne : numéro, `cited`, titre du document, positions, distance. Le texte de l'extrait n'est jamais recopié |
-| `ai_requests` | une ligne par réponse : modèle, tokens lus dans la réponse d'Ollama, durée, délai avant le premier mot, statut, lien vers le message, `invalid_citations`, coût vide (tâche 22) |
+| `ai_requests` | une ligne par réponse : modèle, tokens lus dans la réponse d'Ollama, durée, délai avant le premier mot, statut, lien vers le message, `invalid_citations`, coût estimé (§ 26) |
 
 Journal d'activité : une ligne `ai.request` (utilisateur seulement, ni la question ni la réponse).
 Si le document ou le morceau disparaît (suppression, réindexation), les clés étrangères passent à NULL (`ON DELETE SET NULL`) :
@@ -716,12 +716,12 @@ phrase finale (enregistrée sans elle ; événement `AnswerTextCorrected`). **Au
 **Flux.** Le début du flux est retenu tant qu'il pourrait devenir la phrase (`couldStillBecomePhrase`) : une phrase « introuvable » qui commence la réponse n'est pas
 diffusée, l'événement final `NotFoundAnswered` porte le texte (si elle commence par un libellé, « Réponse : », elle l'a été et l'interface la remplace). Seul le texte
 diffusé compte pour l'issue d'un arrêt ou d'une erreur et pour le délai du premier mot : un arrêt pendant la retenue rend la requête. Un début qui s'en écarte (« Je ne trouve pas de date précise, mais… ») est diffusé en
-entier, sans perdre un caractère (testé). La phrase finale d'une vraie réponse, elle, est déjà diffusée : **le chat (tâche 21) doit remplacer le texte
+entier, sans perdre un caractère (testé). La phrase finale d'une vraie réponse, elle, est déjà diffusée : **le chat remplace le texte
 affiché par `AnswerTextCorrected::$text`, et masquer les extraits annoncés par `SourcesFound` à la réception de `NotFoundAnswered`.**
 
 **Enregistrement et crédit.** `AnswerOutcome::NotFound` (modèle) et `NoSources` (modèle non appelé) : `keepsRequest()` est faux, la requête est rendue
 (l'utilisateur n'a reçu aucune information, et un faux « introuvable » ne se paie pas). `messages.status = not_found` (migration de l'enum),
-`message_sources` vide, tokens gardés dans `ai_requests` pour le suivi des coûts (tâche 22) avec `status = not_found`. Contre-argument noté : le calcul a eu
+`message_sources` vide, tokens gardés dans `ai_requests` pour le suivi des coûts (§ 26) avec `status = not_found`. Contre-argument noté : le calcul a eu
 lieu (15 à 30 s de CPU), donc des questions hors sujet répétées sont gratuites ; elles restent bornées par 5 questions par minute et une seule réservation à la fois.
 API : `GET /ai/history` expose `status` (`completed`, `interrupted`, `failed`, `stopped`, `not_found`, null pour les anciennes lignes), `docs/api.md`.
 
@@ -966,7 +966,7 @@ Sous chaque réponse enregistrée, le chat montre les sources que le texte cite.
 
 **Ce que c'est, et ce que ce n'est pas.** L'IA tourne entièrement sur la VM de l'application (Ollama) : il n'y a aucune facture par requête. Le coût affiché est donc une **estimation** :
 ce que coûterait le calcul si on le payait au tarif d'une VM louée de taille comparable. Il sert à comparer les comptes et les modèles entre eux, pas à facturer quelqu'un.
-**C'est le coût de la génération seulement** : les embeddings (la recherche et l'indexation) ne sont pas comptés (voir plus bas), et c'est ce que l'écran d'administration devra écrire.
+**C'est le coût de la génération seulement** : les embeddings (la recherche et l'indexation) ne sont pas comptés (voir plus bas), et c'est ce que l'écran d'administration écrit.
 
 ### La grille
 

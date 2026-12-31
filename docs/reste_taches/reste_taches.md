@@ -1,6 +1,6 @@
 # Mémo_PME — Tâches restantes
 
-Mis à jour le 30/12/2026. Ce fichier remplace le tableau Notion tant que l'espace n'accepte plus la création de contenu (blocs gratuits épuisés depuis le 26/12/2026). Les états des tâches existantes peuvent encore être changés dans Notion.
+Mis à jour le 31/12/2026. Soutenance le 04/01/2027, gel des fusions dans `main` à partir du 03/01/2027 à 20 h. Ce fichier remplace le tableau Notion tant que l'espace n'accepte plus la création de contenu (blocs gratuits épuisés depuis le 26/12/2026). Les états des tâches existantes peuvent encore être changés dans Notion.
 
 ## Où en est le projet
 
@@ -12,8 +12,9 @@ Mis à jour le 30/12/2026. Ce fichier remplace le tableau Notion tant que l'espa
 | 21.1 à 21.5 (interface du chat) | Terminées |
 | 22 (coûts IA) | Terminée (voir `22-couts-ia.md`) |
 | 23 (facture XML) | Terminée (voir `23-facture-xml.md`) |
-| 25 (corpus de démonstration) | En cours (voir `25-corpus-demo.md`) |
-| 26, 27 | Pas commencées |
+| 25 (corpus de démonstration) | Terminée (voir `25-corpus-demo.md`) |
+| 26 (documentation et présentation) | En cours (voir `26-documentation.md`) |
+| 27 (bonus) | Pas commencée, seulement s'il reste du temps avant le gel |
 | 24 et 24.5 (HTTPS, déploiement automatique) | Terminées |
 
 Les comptes rendus des tâches faites après le 26/12 sont dans `docs/comptes-rendus/` (20.7, 20.8, 21.1 à 21.5, 22.1 à 22.6, 23.1 à 23.5, 14.1 à 14.4, correctifs de sécurité). Chaque tâche découpée a son fichier de suivi dans `docs/reste_taches/`.
@@ -32,18 +33,17 @@ Factur-X (PDF/A-3 avec XML CII EN 16931) après chaque achat, validée par veraP
 
 Page d'accueil, pages légales, parcours d'un nouvel utilisateur, recette finale de toute l'interface. Détail dans `14-finition.md`.
 
-### 25. Corpus de démonstration (en cours)
+### 25. Corpus de démonstration (terminée)
 
 Extension du corpus à au moins 50 pages, réévaluation complète du RAG, compte de démonstration en production et guide de soutenance. Détail dans `25-corpus-demo.md`.
 
-### 26. Documentation et présentation
+### 26. Documentation et présentation (en cours)
 
-- Reprendre `docs/` (ai.md, security.md, deploy.md, database.md, api.md, openapi.yaml) et `scripts/rag-eval/RAPPORT.md`.
-- Préparer la soutenance : mesures du RAG, choix rejetés et pourquoi (règle « ancienne valeur », morceaux de 800 caractères, retrait des refus en fin de réponse), sécurité (injection bloquée par la place des extraits).
+Architecture et RAG, installation, guides utilisateur et administrateur, code commenté, support de présentation. Détail dans `26-documentation.md`.
 
 ### 27. Bonus
 
-- Stripe Sandbox, 2FA, Swagger, Docker, tests…
+- Stripe Sandbox, 2FA, Swagger, Docker, tests… Seulement s'il reste du temps avant le gel, et sans risque pour la démonstration.
 
 ### Autres
 
