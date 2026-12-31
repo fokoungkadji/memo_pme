@@ -93,7 +93,8 @@ commandes pour pouvoir recommencer sur une autre machine.
    avec un mot de passe aléatoire (`openssl rand -hex 24`) et `GRANT ALL` sur cette base seulement.
 7. **Utilisateur et dossiers** : `useradd -m -G www-data deploy` (mot de passe verrouillé) ; dossiers
    `releases/` et `shared/storage/…` en `2775 deploy:www-data` (setgid).
-8. **`shared/.env`** (droits 640) : `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://…`,
+8. **`shared/.env`** (droits 640), à partir de `.env.example` : `APP_NAME="Mémo_PME"`, `APP_LOCALE=fr`,
+   `APP_FALLBACK_LOCALE=fr`, `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://…`,
    `SESSION_SECURE_COOKIE=true`, `LOG_LEVEL=warning`, `LOG_STACK=daily` (14 jours gardés), `DB_*`, `LLM_*` et `EMBED_*` (Ollama local,
    `EMBED_DIM=768`), `RAG_TOP_K=4`, `RAG_INDEX_QUEUE=indexing` (§ 9), `MAIL_MAILER=smtp`. `APP_KEY` et `DB_PASSWORD` sont générés sur le serveur.
    Les trois lignes `MAIL_USERNAME`, `MAIL_PASSWORD` et `MAIL_FROM_ADDRESS` (compte SMTP Brevo) sont
@@ -125,6 +126,8 @@ commandes pour pouvoir recommencer sur une autre machine.
    * * * * * www-data [ -d /var/www/memo_pme/current ] && cd /var/www/memo_pme/current && /usr/bin/php artisan schedule:run >/dev/null 2>&1
    ```
 10. **Script de déploiement** : `install -o root -g root -m 755 .github/deploy/memo-deploy.sh /usr/local/bin/memo-deploy`.
+    **Pour une autre adresse**, remplacer dans le script installé la valeur par défaut de `HOST` (`MEMO_HOST`) :
+    le contrôle `/up` l'utilise, et avec l'ancienne adresse chaque déploiement serait annulé.
     Après chaque modification de ce fichier dans le dépôt, le réinstaller de la même façon (c'est volontaire :
     le pipeline ne peut pas modifier le script qui le contrôle).
 11. **Clé de déploiement** : `ssh-keygen -t ed25519 -N ""` sur une machine de confiance ; la clé publique va dans
@@ -464,13 +467,17 @@ Copier ensuite le dossier **hors du serveur** (`scp -r`), sur un support chiffr�
 serveur. `--hex-blob` écrit les vecteurs en hexadécimal. Les comptes supprimés depuis la sauvegarde y sont encore :
 ne pas la garder plus longtemps que nécessaire.
 
-**Restaurer** (écrase les données actuelles ; `DOSSIER` = le dossier de la sauvegarde) :
+**Restaurer** (efface les données actuelles ; `DOSSIER` = le dossier de la sauvegarde). La base est recréée vide
+avant l'import, sinon les tables ajoutées depuis la sauvegarde resteraient et bloqueraient les migrations. Les
+migrations sont ensuite rejouées pour remettre le schéma au niveau du code en ligne :
 
 ```bash
 cd /var/www/memo_pme/current
 sudo -u www-data php artisan down
 systemctl stop memo-queue
+mariadb -e 'DROP DATABASE memo_pme; CREATE DATABASE memo_pme CHARACTER SET utf8mb4'
 mariadb memo_pme < "$DOSSIER/memo_pme.sql"
+sudo -u deploy sh -c 'umask 002 && php artisan migrate --force'
 tar -xzf "$DOSSIER/fichiers.tar.gz" -C /var/www/memo_pme/shared storage/app/private
 chown -R deploy:www-data /var/www/memo_pme/shared/storage/app/private
 chmod -R g+rwX /var/www/memo_pme/shared/storage/app/private

@@ -96,6 +96,8 @@ Toutes les variables sont décrites dans [`.env.example`](.env.example). Dans `.
 | `EMBED_MODEL` | `nomic-embed-text` |
 | `EMBED_DIM` | `768` |
 
+Si MariaDB n'écoute pas sur `127.0.0.1:3306`, adapter aussi `DB_HOST` et `DB_PORT`.
+
 Les lignes `LLM_*` et `EMBED_*` existent déjà, vides : les compléter. `LLM_API_KEY` et `EMBED_API_KEY` restent
 vides avec Ollama. **`EMBED_DIM` doit être rempli avant l'étape 4** : il fixe la taille de la colonne des
 vecteurs.
@@ -124,7 +126,8 @@ Ce compte sert au développement seulement. Ne jamais lancer `db:seed` sur un se
 php artisan ai:check
 ```
 
-Chaque ligne doit commencer par `OK` ou `INFO`. La première mesure charge le modèle et peut être longue.
+La commande doit se terminer par « Tout est en ordre. », chaque contrôle commençant par `OK` ou `INFO` (`KO` ou
+`ATTN` demandent une correction). La première mesure charge le modèle et peut être longue.
 
 ## Lancer l'application
 
@@ -173,7 +176,9 @@ php artisan demo:import-corpus 1
 Elle demande une confirmation. La limite de 20 dépôts par heure s'applique : il faut la relancer l'heure
 suivante, deux fois, pour déposer les 42 fichiers. Le courrier scanné ne peut pas être lu : c'est attendu.
 
-**Administration (facultatif).** Pour donner le rôle administrateur au compte du seeder :
+**Administration (facultatif).** Pour donner le rôle administrateur au compte du seeder. Si vous voulez le corpus,
+terminez d'abord ses trois dépôts : un compte administrateur est refusé par `demo:import-corpus`, et aucune
+commande ne retire le rôle.
 
 ```bash
 php artisan memo:make-admin test@example.com
