@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Cache;
 use Throwable;
 
 /**
- * Drapeau « arrêter cette réponse » (tâche 21.2).
+ * Drapeau « arrêter cette réponse » (docs/ai.md § 20).
  *
  * La réponse est diffusée par une requête Livewire qui reste ouverte : une seconde requête (la route
  * `assistant.stop`) ne peut pas l'atteindre autrement que par un état partagé. Le drapeau vit dans le

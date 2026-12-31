@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 
+/** Redemande le mot de passe actuel avant une action sensible, avec une limite d'essais par compte. */
 trait ConfirmsCurrentPassword
 {
     private const PASSWORD_MAX_ATTEMPTS = 5;

@@ -12,6 +12,7 @@ use Livewire\Attributes\Title;
 use Livewire\Component;
 use Throwable;
 
+/** Page d'attente d'un compte à l'adresse non validée : renvoi de l'email, avec une limite par compte. */
 #[Layout('components.layouts.guest')]
 #[Title('Vérifiez votre boîte mail')]
 class VerifyEmail extends Component

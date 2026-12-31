@@ -20,6 +20,10 @@ use Livewire\Attributes\Title;
 use Livewire\Component;
 use Throwable;
 
+/**
+ * Création d'un compte, limitée par IP. Les règles d'un nouveau mot de passe (`newPasswordRules()`)
+ * servent aussi à la réinitialisation et au profil.
+ */
 #[Layout('components.layouts.guest')]
 #[Title('Créer un compte')]
 class Register extends Component

@@ -8,8 +8,8 @@ use App\Models\User;
 /**
  * Droits sur les documents : chaque utilisateur ne voit et ne modifie que ses
  * propres documents. L'administrateur actif peut les consulter et les supprimer
- * (cahier des charges, section 14), mais pas les modifier : ce droit est réservé au
- * futur espace d'administration (`can:access-admin`).
+ * (cahier des charges, section 14), mais pas les modifier. L'espace d'administration a
+ * ses propres pages, protégées par `can:access-admin` (docs/security.md § 6).
  *
  * La Policy contrôle un document précis. Les pages `/documents` chargent en plus
  * chaque document par la relation (`$user->documents()->findOrFail()`) : le document
@@ -21,7 +21,7 @@ class DocumentPolicy
     /**
      * Un compte désactivé n'a aucun droit, même sur ses propres documents
      * (défense en profondeur : le middleware `active` le déconnecte déjà côté web,
-     * mais l'API par jeton ne passera pas forcément par lui).
+     * et `api.account` le refuse sur l'API par jeton).
      */
     public function before(User $user): ?bool
     {

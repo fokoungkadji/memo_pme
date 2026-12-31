@@ -11,6 +11,10 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
+/**
+ * Morceau d'un document avec son vecteur. `user_id` est recopié du document pour que les
+ * recherches filtrent par compte dans la requête elle-même (docs/ai.md § 11).
+ */
 #[Fillable(['position', 'content', 'start_offset', 'end_offset', 'section', 'table_header', 'embedding_model', 'embedding'])]
 #[Hidden(['embedding'])]
 class DocumentChunk extends Model

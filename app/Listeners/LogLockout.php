@@ -8,16 +8,16 @@ use App\Services\ActivityLogger;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Support\Facades\Cache;
 
+/**
+ * Journalise le verrouillage temporaire après trop d'échecs (l'événement ne porte aucun utilisateur).
+ *
+ * `Lockout` est émis à chaque requête tant que le blocage dure : on n'écrit qu'une ligne
+ * par IP et par fenêtre, sinon un robot pourrait remplir la table.
+ */
 class LogLockout
 {
     public function __construct(private ActivityLogger $activityLogger) {}
 
-    /**
-     * Journalise le verrouillage temporaire après trop d'échecs (l'événement ne porte aucun utilisateur).
-     *
-     * `Lockout` est émis à chaque requête tant que le blocage dure : on n'écrit qu'une ligne
-     * par IP et par fenêtre, sinon un robot pourrait remplir la table.
-     */
     public function handle(Lockout $event): void
     {
         $isFirstLockoutOfWindow = Cache::add(

@@ -6,7 +6,7 @@ use App\Models\Conversation;
 use App\Models\User;
 
 /**
- * Droits sur les conversations de l'assistant (tâche 20.4) : seul le propriétaire voit, continue
+ * Droits sur les conversations de l'assistant (docs/security.md § 15) : seul le propriétaire voit, continue
  * ou supprime une conversation. Aucun droit pour l'administrateur : ce que les gens demandent à
  * leurs documents reste privé (contrairement aux documents, qu'il peut consulter pour la modération).
  *

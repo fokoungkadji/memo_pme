@@ -5,7 +5,7 @@ namespace App\Enums;
 /**
  * Actions écrites dans le journal d'activité (`activity_logs.action`).
  *
- * Les cas liés à l'IA sont prêts pour les tâches à venir : elles appelleront `ActivityLogger::record()`.
+ * Toute écriture passe par `ActivityLogger::record()` (docs/security.md § 10).
  */
 enum ActivityAction: string
 {
@@ -22,7 +22,7 @@ enum ActivityAction: string
     case EmailChanged = 'email.changed';
     case PasswordChanged = 'password.changed';
     case AccountDeleted = 'account.deleted';
-    // Jetons personnels de l'API REST (page Profil, tâche 17). Jamais le jeton lui-même.
+    // Jetons personnels de l'API REST (page Profil, docs/api.md). Jamais le jeton lui-même.
     case ApiTokenCreated = 'api_token.created';
     case ApiTokenRevoked = 'api_token.revoked';
     case DocumentUpload = 'document.upload';
@@ -47,9 +47,9 @@ enum ActivityAction: string
     case AdminDocumentDeleted = 'admin.document_deleted';
     case AdminDocumentReindexed = 'admin.document_reindexed';
     case AdminInvoiceDownloaded = 'admin.invoice_downloaded';
-    // Prix de l'IA ajouté à la grille (tâche 22.2) : l'identifiant de la ligne seulement, jamais le modèle ni les montants.
+    // Prix de l'IA ajouté à la grille : l'identifiant de la ligne seulement, jamais le modèle ni les montants.
     case AdminAiPriceAdded = 'admin.ai_price_added';
-    // Export CSV des coûts IA (tâche 22.4) : seulement l'administrateur et l'heure, ni filtres ni nombre de lignes.
+    // Export CSV des coûts IA (docs/security.md § 16) : seulement l'administrateur et l'heure, ni filtres ni nombre de lignes.
     case AdminAiCostsExported = 'admin.ai_costs_exported';
     case InvoiceEmailAbandoned = 'invoice.email_abandoned';
     // Rôle admin donné par la commande `memo:make-admin` (console : pas d'auteur ni d'IP).

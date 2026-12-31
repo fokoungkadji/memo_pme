@@ -19,6 +19,9 @@ use Illuminate\Support\Carbon;
 use Laravel\Sanctum\HasApiTokens;
 
 /**
+ * Compte : rôle, état actif, adresse de facturation. Le dernier administrateur actif est
+ * protégé ici, et les jetons de l'API disparaissent avec le compte.
+ *
  * @property UserRole $role
  * @property Theme $theme Écrit seulement par ThemePreference::save() (hors #[Fillable]).
  * @property Carbon|null $email_verified_at

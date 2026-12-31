@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
+/** Conversation de l'assistant, propre à un compte (ConversationPolicy). */
 #[Fillable(['title'])]
 class Conversation extends Model
 {

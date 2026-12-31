@@ -26,6 +26,7 @@ use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Throwable;
 
+/** Modification du nom et de l'adresse email du compte connecté (profil). */
 class UpdateProfile extends Component
 {
     use ConfirmsCurrentPassword;

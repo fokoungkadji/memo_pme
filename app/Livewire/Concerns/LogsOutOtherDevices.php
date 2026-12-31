@@ -4,6 +4,7 @@ namespace App\Livewire\Concerns;
 
 use Illuminate\Support\Facades\Auth;
 
+/** Déconnexion des autres sessions depuis un composant Livewire, sans perdre la session courante. */
 trait LogsOutOtherDevices
 {
     /**
