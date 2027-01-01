@@ -1,6 +1,6 @@
 # Mémo_PME — Tâches restantes
 
-Mis à jour le 31/12/2026. Soutenance le 04/01/2027, gel des fusions dans `main` à partir du 03/01/2027 à 20 h. Ce fichier remplace le tableau Notion tant que l'espace n'accepte plus la création de contenu (blocs gratuits épuisés depuis le 26/12/2026). Les états des tâches existantes peuvent encore être changés dans Notion.
+Mis à jour le 01/01/2027. Soutenance le 04/01/2027, gel des fusions dans `main` à partir du 03/01/2027 à 20 h. Ce fichier remplace le tableau Notion tant que l'espace n'accepte plus la création de contenu (blocs gratuits épuisés depuis le 26/12/2026). Les états des tâches existantes peuvent encore être changés dans Notion.
 
 ## Où en est le projet
 
@@ -13,7 +13,7 @@ Mis à jour le 31/12/2026. Soutenance le 04/01/2027, gel des fusions dans `main`
 | 22 (coûts IA) | Terminée (voir `22-couts-ia.md`) |
 | 23 (facture XML) | Terminée (voir `23-facture-xml.md`) |
 | 25 (corpus de démonstration) | Terminée (voir `25-corpus-demo.md`) |
-| 26 (documentation et présentation) | En cours (voir `26-documentation.md`) |
+| 26 (documentation et présentation) | Terminée (voir `26-documentation.md`) |
 | 27 (bonus) | Pas commencée, seulement s'il reste du temps avant le gel |
 | 24 et 24.5 (HTTPS, déploiement automatique) | Terminées |
 
@@ -37,7 +37,7 @@ Page d'accueil, pages légales, parcours d'un nouvel utilisateur, recette finale
 
 Extension du corpus à au moins 50 pages, réévaluation complète du RAG, compte de démonstration en production et guide de soutenance. Détail dans `25-corpus-demo.md`.
 
-### 26. Documentation et présentation (en cours)
+### 26. Documentation et présentation (terminée)
 
 Architecture et RAG, installation, guides utilisateur et administrateur, code commenté, support de présentation. Détail dans `26-documentation.md`.
 
