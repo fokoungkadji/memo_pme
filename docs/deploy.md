@@ -495,6 +495,10 @@ rm -rf "$verif"
 
 Sur un SSD, `shred` ne garantit pas l'effacement physique : garder le disque du poste chiffré reste préférable.
 
+La copie du 31/12/2026 est chiffrée ainsi : son dossier ne contient plus que `sauvegarde.tar.gpg` et `SHA256SUMS`, et la
+base jetable des essais a été supprimée avec son volume Docker le 01/01/2027. Pour un essai dans un conteneur, le
+supprimer avec `docker rm -f -v`, sinon le volume, donc la copie de la base, reste sur le poste.
+
 **Déchiffrer** avant une restauration, dans un dossier en mémoire, à copier ensuite sur le serveur puis à
 supprimer :
 
