@@ -225,7 +225,9 @@ seulement » : la demande est courte et sans effet de bord.
 serveur en 2 minutes l'ouvrent 15 s ; ensuite un seul appel d'essai passe, un succès le referme. Un délai de génération,
 un quota ou une réponse invalide ne l'ouvrent jamais. **File d'attente** : en base (`ai_queue_tickets`), sans
 texte stocké ; un ticket abandonné expire seul (10 s sans signe de vie s'il attend, délai du modèle + 10 s
-s'il a commencé).
+s'il a commencé). Une fois le texte arrivé, le délai tombe à 60 s sans signe de vie
+(`ai.queue.streaming_stale_seconds` : le flux en donne un chaque seconde), pour qu'un processus tué au milieu d'une
+réponse ne bloque pas la file.
 
 ## 5. Vitesse et réglages retenus
 

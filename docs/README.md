@@ -21,6 +21,7 @@
 | [`facturation.md`](facturation.md) | factures électroniques Factur-X : analyse, choix, vérifications | jury, développeur |
 | [`deploy.md`](deploy.md) | installation sur le serveur, déploiement continu, retour arrière, dépannage | exploitant |
 | [`demo.md`](demo.md) | démonstration de la soutenance | auteur du projet |
+| [`presentation/memo_pme-soutenance.pdf`](presentation/memo_pme-soutenance.pdf) | diapositives de la soutenance | jury |
 | [`legal.md`](legal.md) | sources des pages légales du site | développeur |
 | [`comptes-rendus/`](comptes-rendus/) | comptes rendus des tâches récentes : fait, comment, choix, limites | suivi du projet |
 | [`reste_taches/`](reste_taches/) | suivi des tâches découpées | suivi du projet |

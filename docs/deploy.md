@@ -485,7 +485,8 @@ déchiffré correspond aux empreintes, et la copie de vérification reste en mé
 # Sur le poste, dans un terminal, depuis le dossier de la sauvegarde.
 export GPG_TTY=$(tty)
 tar -cf - memo_pme.sql fichiers.tar.gz |
-    gpg --no-symkey-cache --symmetric --cipher-algo AES256 --s2k-digest-algo SHA512 -o sauvegarde.tar.gpg
+    gpg --no-symkey-cache --symmetric --cipher-algo AES256 --s2k-digest-algo SHA512 --s2k-count 65011712 \
+        -o sauvegarde.tar.gpg
 verif=$(mktemp -d "$XDG_RUNTIME_DIR/verif.XXXXXX")
 gpg --no-symkey-cache --decrypt sauvegarde.tar.gpg | tar -xf - -C "$verif" &&
     (cd "$verif" && sha256sum -c "$OLDPWD/SHA256SUMS") &&
@@ -494,6 +495,10 @@ rm -rf "$verif"
 ```
 
 Sur un SSD, `shred` ne garantit pas l'effacement physique : garder le disque du poste chiffré reste préférable.
+
+La copie du 31/12/2026 est chiffrée ainsi : son dossier ne contient plus que `sauvegarde.tar.gpg` et `SHA256SUMS`, et la
+base jetable des essais a été supprimée avec son volume Docker le 01/01/2027. Pour un essai dans un conteneur, le
+supprimer avec `docker rm -f -v`, sinon le volume, donc la copie de la base, reste sur le poste.
 
 **Déchiffrer** avant une restauration, dans un dossier en mémoire, à copier ensuite sur le serveur puis à
 supprimer :
