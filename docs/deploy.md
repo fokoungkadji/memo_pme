@@ -485,7 +485,8 @@ déchiffré correspond aux empreintes, et la copie de vérification reste en mé
 # Sur le poste, dans un terminal, depuis le dossier de la sauvegarde.
 export GPG_TTY=$(tty)
 tar -cf - memo_pme.sql fichiers.tar.gz |
-    gpg --no-symkey-cache --symmetric --cipher-algo AES256 --s2k-digest-algo SHA512 -o sauvegarde.tar.gpg
+    gpg --no-symkey-cache --symmetric --cipher-algo AES256 --s2k-digest-algo SHA512 --s2k-count 65011712 \
+        -o sauvegarde.tar.gpg
 verif=$(mktemp -d "$XDG_RUNTIME_DIR/verif.XXXXXX")
 gpg --no-symkey-cache --decrypt sauvegarde.tar.gpg | tar -xf - -C "$verif" &&
     (cd "$verif" && sha256sum -c "$OLDPWD/SHA256SUMS") &&
