@@ -96,9 +96,9 @@ Compte rendu : `docs/comptes-rendus/26.4.md`
 
 ---
 
-## - [ ] 26.5 Support de présentation
+## - [x] 26.5 Support de présentation
 
-État : à faire · Difficulté : moyenne · Dépend de : 26.1
+État : terminée le 01/01/2027, PR #121 · Difficulté : moyenne · Dépend de : 26.1
 
 - Le format du support est à décider avec Bezout avant de commencer.
 - Contenu proposé : le problème et la solution, la démonstration (renvoi au guide `docs/demo.md`), l'architecture, la chaîne RAG, les mesures (avec les choix rejetés et pourquoi), la sécurité et la vie privée, la facturation électronique, le déploiement continu, les limites et les évolutions possibles (reclassement des passages, fournisseur d'IA en ligne en option).
